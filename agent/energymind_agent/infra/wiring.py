@@ -33,4 +33,5 @@ def build_ports(settings: Settings, clock: Clock, policy: dict) -> Ports:
         policy=HttpPolicyPort(settings.policy_url, timeout_s=t) if settings.policy_url else PolicyFilePort(policy, clock),
         execution=HttpExecutionPort(settings.executor_url, timeout_s=t) if settings.executor_url else None,
         approvals=HttpApprovalPort(settings.approvals_url, timeout_s=t),
-        grid=grid, estimates=feeder, node_context=node_context, laws=laws)
+        grid=grid, estimates=feeder, node_context=node_context, laws=laws, measurements=feeder,
+        graph_explore=node_context)

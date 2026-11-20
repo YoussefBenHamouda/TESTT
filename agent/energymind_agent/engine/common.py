@@ -43,12 +43,13 @@ from ..infra.store import Store
 
 
 
-NODES = ["validate", "context", "assess", "law_screen", "plan", "act", "retrieve", "propose", "policy", "dispatch"]
+# sypen: `investigate` is the agent loop (one LLM turn per step, routing to itself until a proposal is submitted)
+NODES = ["validate", "context", "assess", "investigate", "propose", "policy", "dispatch"]
 GRAPH_NODES = [*NODES, "await"]
 ALL_CRASH_POINTS = [f"{w}:{n}" for n in NODES for w in ("before", "after")] + ["after_reserve", "after_intent",
                                                                                "after_submit"]
 STEP_STATUS = {"validate": "evidence_received", "context": "evidence_received", "assess": "investigating",
-               "law_screen": "investigating",
+               "investigate": "investigating", "law_screen": "investigating",
                "plan": "investigating", "act": "investigating",
                "retrieve": "retrieving", "propose": "proposing", "policy": "policy_evaluated",
                "dispatch": "policy_evaluated", "await": "awaiting_approval"}

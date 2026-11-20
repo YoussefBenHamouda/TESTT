@@ -231,3 +231,45 @@ class FakeGrid:
                         for n in self.neighbours if n != asset_id],
             topology_snapshot_id=self.snapshot, snapshot_hash=c.sha256_of({"s": self.snapshot}),
             valid_from=_EPOCH)
+
+
+class PlannerLLM:
+    """Test double for the AGENT's LLM (tests only, never production): on each turn it asks the engine's former rules
+    planner (`_n_plan` on a copy of the live state) what it would have done and calls that tool, so the carried safety
+    tests keep exercising the same evidence order through the real agent loop. Its draft is not claim-checked text, so
+    the published explanation is the template (as it was without an LLM)."""
+
+    def __init__(self, engine_ref, *, proposed_action: str = "quarantine_channel"):
+        self.engine_ref, self.proposed_action, self.calls = engine_ref, proposed_action, 0
+
+    def _turn(self, name: str, args: dict):
+        import json as _json
+        from energymind_agent.harness.groq_client import LLMTurn, ToolCallReq
+        self.calls += 1
+        return LLMTurn(content=None, reasoning=f"planner double: {name}",
+                       tool_calls=[ToolCallReq(id=f"call-{self.calls}", name=name, arguments=_json.dumps(args))],
+                       prompt_tokens=10, completion_tokens=5, model="planner-double", latency_ms=0)
+
+    def complete(self, messages, tools, *, tool_choice="auto", priority=1, deadline):
+        import copy as _copy
+        from energymind_agent.case.inquiry import primary_of
+        eng = self.engine_ref()
+        st = eng.agent_state()
+        offered = [t["function"]["name"] for t in tools]
+        v = primary_of(eng._req(st).incident)
+        if offered != ["submit_proposal"]:
+            if st.get("law_screen") is None and "evaluate_laws" in offered:
+                return self._turn("evaluate_laws", {"node_id": v.node_id})
+            s = _copy.deepcopy(st)
+            s["step"] = "plan"
+            eng._n_plan(s)
+            if s["step"] == "act":
+                if s.get("pending_sim"):
+                    return self._turn("simulate_hypothesis", {"hypothesis": s["pending_sim"]["hypothesis"]})
+                return self._turn("run_check", {"check_id": s["pending_check"], "node_id": v.node_id})
+            if not st.get("retrieval_attempted") and "search_cases" in offered:
+                return self._turn("search_cases", {"query": "reviewed cases like this one"})
+        return self._turn("submit_proposal", {
+            "summary": "Planner double: evidence gathered in the rules order.",
+            "explanation": "Planner double draft; the template explanation is published instead.",
+            "proposed_action": self.proposed_action})

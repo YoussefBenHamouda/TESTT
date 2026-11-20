@@ -62,20 +62,22 @@ from .execution import ExecutionSteps
 from .intake import IntakeSteps
 from .investigation import InvestigationSteps
 from .proposal import ProposalSteps
+from .agentic import AgenticSteps, AgentRuntime
 
 
-class Engine(IntakeSteps, InvestigationSteps, ProposalSteps, ExecutionSteps):
+class Engine(IntakeSteps, AgenticSteps, InvestigationSteps, ProposalSteps, ExecutionSteps):
     def __init__(self, ports: Ports, store: Store, clock: Clock, audit, policy: dict, scope: HmacScope, *,
                  crash=None, repeat_counter=None, coordinator=None, llm=None, language: str = "fr", checkpointer=None,
                  lease_ttl_s: float | None = None, lease_wait_s: float | None = None, execution_mode: str = "active",
-                 config: RuntimeConfig | None = None):
+                 config: RuntimeConfig | None = None, agent: AgentRuntime | None = None):
         if execution_mode not in ("active", "shadow"):
             raise ValueError("execution_mode must be 'active' or 'shadow'")
         self.execution_mode = execution_mode    # shadow: policy is evaluated and logged, nothing is ever executed
         self.cfg = config or default_config()   # every number the engine acts on (configs/agent.yaml)
         self._llm_health = {"ok": True, "last_error": "", "at": None}
         self.ports, self.store, self.clock, self.audit, self.policy, self.scope = ports, store, clock, audit, policy, scope
-        self.llm = llm      # optional: the deterministic planner and template are the production path without it
+        self.llm = llm      # legacy structured client (unused by the agent loop)
+        self.agent = agent  # the agent loop; None = every investigation ends "agent unavailable" (never scripted)
         self.gateway = ToolGateway(ports, clock, audit, store, scope)
         self.crash = crash or (lambda point: None)
         self.coordinator = coordinator

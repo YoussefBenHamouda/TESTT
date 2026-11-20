@@ -35,6 +35,8 @@ class Ports:
     estimates: object = None     # EstimateRequest -> EstimateResult (feeder service; contract 2.1.0)
     node_context: object = None  # NodeContext as raw JSON (graph service; contract 2.2.0), parsed tolerantly
     laws: object = None          # LawRequest -> LawReport (our physics service; contract 2.2.0)
+    measurements: object = None  # MeasurementQuery -> MeasurementBatch (measurement store; sypen agent tool)
+    graph_explore: object = None # explore(asset, relation, depth, scope) -> dict (Neo4j graph service; sypen)
 
 
 @dataclass

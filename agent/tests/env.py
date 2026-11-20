@@ -112,17 +112,22 @@ class Env:
         return Ports(**base)
 
     def engine(self, *, crash=None, ports=None, policy_dict=None, coordinator=None, llm=None, lease_ttl_s=None,
-               lease_wait_s=None, config=None, language="fr", **ports_override) -> Engine:
+               lease_wait_s=None, config=None, language="fr", agent="planner", **ports_override) -> Engine:
         """`policy=`, `checks=`, ... override a PORT; `policy_dict=` overrides the policy file contents;
         `config=` a RuntimeConfig (default: configs/agent.yaml)."""
         cp = None
         if self.checkpoint_target:                 # a new connection per engine = a process restart on the same DB
             cp = make_checkpointer(self.checkpoint_target)
             OPEN_SAVERS.append((self.checkpoint_target.rsplit("/", 1)[1], cp))
-        return Engine(ports or self.ports(**ports_override), self.store, self.clock, self.audit,
-                      policy_dict or self.policy, self.scope, crash=crash, coordinator=coordinator, llm=llm,
-                      lease_ttl_s=lease_ttl_s, lease_wait_s=lease_wait_s, config=config, language=language,
-                      checkpointer=cp)
+        holder: list = []
+        if agent == "planner":                    # the agent loop driven by the rules planner (tests/doubles.py)
+            agent = planner_agent(lambda: holder[0], self.audit, config)
+        eng = Engine(ports or self.ports(**ports_override), self.store, self.clock, self.audit,
+                     policy_dict or self.policy, self.scope, crash=crash, coordinator=coordinator, llm=llm,
+                     lease_ttl_s=lease_ttl_s, lease_wait_s=lease_wait_s, config=config, language=language,
+                     checkpointer=cp, agent=agent)
+        holder.append(eng)
+        return eng
 
     # ---- helpers for approvals ----
     def pending(self, res: c.InvestigationResource) -> list[str]:
@@ -151,3 +156,19 @@ def effect_actions(env: Env) -> set[str]:
     res = env.engine().resource(env.thread)
     hashes = {k.rsplit(":v", 1)[0] for k in env.effects()}
     return {a.action for a in res.proposal.proposed_actions if a.action_hash in hashes} if res.proposal else set()
+
+
+def planner_agent(engine_ref, audit, config=None, llm=None):
+    """An AgentRuntime with the real loop, tools and prompt, and a test LLM (default: the rules-planner double)."""
+    from doubles import PlannerLLM
+    from energymind_agent.engine.agentic import AgentRuntime
+    from energymind_agent.harness.loop import AgentLoop
+    from energymind_agent.harness.spec import load_specs
+    from energymind_agent.harness.toolset import build_registry
+    from energymind_agent.infra.runtime_config import default_config
+    cfg = config or default_config()
+    agent_dir = Path(__file__).resolve().parents[1]
+    spec = load_specs(agent_dir / "configs" / "agents.yaml", llm_cfg=cfg.llm.model_dump())["investigator"]
+    loop = AgentLoop(spec, llm or PlannerLLM(engine_ref), build_registry(), audit,
+                     prompts_dir=agent_dir / "energymind_agent" / "llm" / "prompts")
+    return AgentRuntime(loop=loop, spec=spec)

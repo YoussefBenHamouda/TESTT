@@ -69,6 +69,14 @@ class HttpFeederPort(_Http):
         params = {"scope_token": scope_token, **({"snapshot": snapshot} if snapshot else {})}
         return self._call("GET", f"/v1/nodes/{asset_id}/context", params=params)
 
+    def measurements(self, query: c.MeasurementQuery) -> c.MeasurementBatch:
+        return c.MeasurementBatch.model_validate(
+            self._call("POST", "/v1/measurements:query", json=query.model_dump(mode="json")))
+
+    def explore(self, asset_id: str, relation: str, depth: int, scope_token: str) -> dict:
+        return self._call("GET", f"/v1/nodes/{asset_id}/explore",
+                          params={"relation": relation, "depth": depth, "scope_token": scope_token})
+
     def evaluate_laws(self, req: c.LawRequest) -> c.LawReport:
         return c.LawReport.model_validate(self._call("POST", "/v1/laws/evaluate", json=req.model_dump(mode="json")))
 

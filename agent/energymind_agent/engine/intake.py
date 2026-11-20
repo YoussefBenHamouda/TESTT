@@ -218,7 +218,7 @@ class IntakeSteps:
         self._footprint(state, req, ctx)
         self._trace({"type": "inventory", "incident_id": req.incident.incident_id,
                      "applicable": sorted(k for k, x in laws.items() if not x[0])})
-        state["step"] = "law_screen"
+        state["step"] = "investigate"
 
     def _footprint(self, state: dict, req: c.InvestigationRequest, ctx: c.NodeContext) -> None:
         """How many houses of the node's zone alarm in this incident: supports causes, never rules one out, never a
