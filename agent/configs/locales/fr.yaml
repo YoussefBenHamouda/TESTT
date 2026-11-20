@@ -1,0 +1,36 @@
+# Texte du gabarit d'explication et des justifications d'actions (français). Aucun chiffre ni identifiant ici :
+# tout ce qui est factuel vient des preuves de l'enquête.
+labels:
+  method_unknown: "méthode non précisée"
+  normal: normal
+  measurement_problem: problème de mesure
+  physical_event: événement réel du réseau
+  unresolved: non résolu
+  law_status: {verified: vérifiée, violated: violée}
+template:
+  verdict: "Verdict du détecteur : {label}, confiance {conf} (copiée, jamais recalculée)."
+  opened_physics: "Ouvert par la physique : {laws} violée(s) (preuve {eid})."
+  opened_model_only: "Ouvert par le détecteur ; aucune loi physique n'est violée : simple soupçon du modèle, une personne vérifie."
+  verdict_unscored: "Aucun score du détecteur pour cette fenêtre : pas de confiance calibrée."
+  check: "Vérification {check} : résultat {outcome} (preuve {eid}){obs}."
+  obs: ", valeur observée {v:g}"
+  unsupported: "Non évaluée : {check} (n'est pas une preuve)."
+  law: "Loi physique {law} : {status} (preuve {eid}), observé {obs}{unit}, attendu de {lo} à {hi}{unit}."
+  law_na: "Lois physiques non vérifiables avec les données reçues : {items}."
+  attribution: "Comportement du modèle ({method}, pas une cause physique) : {items}."
+  ruled_out: "Causes écartées : {items}."
+  remaining: "Causes restantes : {items}."
+  missing: "Mesure manquante : {items}."
+  stop: "Enquête arrêtée : {reason}."
+  no_action: "Aucune action nécessaire : une seule cause bénigne reste soutenue."
+  ev: "{kind} (preuve {ids})"
+  case: "Cas passé {case} (indice seulement, non validé ici) : cause vérifiée {cause}."
+  contradiction: "Contradiction signalée par la recherche : {items}."
+  simulation: "Simulation {template} ({hypothesis}) : écart de prédiction {res:g} sur les compteurs non utilisés pour l'ajustement, {status} (preuve {eid}) ; une simulation n'est jamais une source."
+rationale:
+  flag_sample: "Lectures suspectes : marquage réversible, valeur brute conservée."
+  advisory_estimate: "Estimation indicative séparée de la mesure ; la valeur brute est conservée."
+  quarantine_channel: "Cause de mesure établie par une preuve indépendante ; mise en quarantaine réversible."
+  request_inspection: "Une mesure sur site est nécessaire pour trancher entre les causes restantes."
+  recalibrate_meter: "Une seule cause d'étalonnage reste ; décision humaine avant toute modification."
+  isolate_load: "Action physique : décision humaine et autorisation exacte requises ; bac à sable dans le prototype."

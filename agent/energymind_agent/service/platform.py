@@ -1,0 +1,218 @@
+"""The EnergyMind platform (/platform): the project's one web deliverable.
+
+Live: the feeder, incidents opening as verdicts arrive, the agent's reasoning as it happens (its own audit trail), the
+replay of the ML team's detector output and a form to send any verdict. Incidents: the full case file with the
+operator's controls. Evidence: the impact study. Integrations: every external piece, its owner, what is plugged in
+and whether it answers (configs/platform.yaml).
+
+Reading needs the `operator` or `ops` key. A DECISION is never taken here: the page calls /v1/operator/decisions, which
+forwards it to the approval service under the operator's own key.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import httpx
+import yaml
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse, RedirectResponse
+
+from .evidence import last_version, load_case, load_impact
+from .operator import ALL_STATES, _origin, investigation_detail
+
+STATIC = Path(__file__).resolve().parent / "static" / "platform"
+DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "configs" / "platform.yaml"
+_HIDDEN = {"prev_hash", "hash", "kind"}          # chain bookkeeping, not information
+
+
+def load_platform_config(path: str | None = None) -> dict:
+    return yaml.safe_load(Path(path or os.environ.get("EM_PLATFORM_CONFIG_PATH") or DEFAULT_CONFIG)
+                          .read_text(encoding="utf-8"))
+
+
+def _url(settings, port: dict) -> str | None:
+    if not port.get("setting"):
+        return None
+    v = getattr(settings, port["setting"], None)
+    if v is None and port.get("fallback"):
+        v = getattr(settings, port["fallback"], None)
+    return v if isinstance(v, str) else None
+
+
+def build_router(engine, store, audit, settings, require, ports, cfg_path: str | None = None,
+                 scope=None) -> APIRouter:
+    pcfg = load_platform_config(cfg_path or settings.platform_config_path)
+    live = pcfg["live"]
+    r = APIRouter()
+    read = [Depends(require("operator", "ops"))]
+
+    # ---------------- the page ----------------
+    @r.get("/", include_in_schema=False)
+    def root():
+        return RedirectResponse("/platform")
+
+    @r.get("/platform", include_in_schema=False)
+    def page():
+        return FileResponse(STATIC / "index.html", media_type="text/html")
+
+    @r.get("/platform/{name}", include_in_schema=False)
+    def asset(name: str):
+        f = STATIC / name
+        if f.parent != STATIC or not f.is_file() or f.suffix not in (".js", ".css", ".svg"):
+            raise HTTPException(404)
+        return FileResponse(f, media_type={"js": "text/javascript", "css": "text/css",
+                                           "svg": "image/svg+xml"}[f.suffix[1:]])
+
+    # ---------------- live ----------------
+    @r.get("/v1/platform/incidents", dependencies=read)
+    def incidents():
+        rows = []
+        for thread, status, deadline in store.list_investigations(ALL_STATES):
+            try:
+                res = engine.resource(thread)
+            except Exception:  # noqa: BLE001 - a broken row never hides the others
+                continue
+            st = engine.snapshot(thread) or {}
+            inc = (st.get("request") or {}).get("incident", {})
+            v = (inc.get("verdicts") or [{}])[0]
+            lead = (inc.get("leads") or [{}])[0]           # a physics-led case has no verdict (contract 2.5.0)
+            p = res.proposal
+            rows.append({
+                "investigation_id": thread, "incident_id": res.incident_id, "version": res.incident_version,
+                "state": res.state, "step": st.get("step"), "node": v.get("node_id") or lead.get("node_id"),
+                "nodes": inc.get("node_ids", []), "origin": _origin(inc),       # who opened it: physics | both | model
+                "label": v.get("label"), "confidence": v.get("confidence"), "start": v.get("start") or lead.get("start"),
+                "proposal_status": p.status if p else None, "escalation": p.escalation_reason if p else None,
+                "actions": [a.action for a in p.proposed_actions] if p else [],
+                "generator": p.explanation.generator if p else None,
+                "pending": len(res.pending_approval_action_hashes), "checks_used": res.checks_used,
+                "llm_calls": res.llm_calls_used, "updated_at": res.updated_at.isoformat(),
+                "causes": {s: sorted({h.kind for h in p.hypotheses if h.status == s})
+                           for s in ("supported", "open", "eliminated")} if p else {},
+                "laws": st.get("law_screen") or {}, "footprint": st.get("footprint")})
+        rows.sort(key=lambda x: x["updated_at"], reverse=True)
+        return rows[:live["incidents"]]
+
+    @r.get("/v1/platform/incidents/{investigation_id}", dependencies=read)
+    def incident(investigation_id: str):
+        d = investigation_detail(engine, investigation_id)
+        iid = d["resource"]["incident_id"]
+        trace = [{k: v for k, v in e.items() if k not in _HIDDEN} for e in audit.read() if e.get("incident_id") == iid]
+        return {**d, "trace": last_version(trace)}
+
+    @r.get("/v1/platform/events", dependencies=read)
+    def events(after: int = 0):
+        """The agent's audit trail from position `after` on (the page polls with the `next` it was given). A restart
+        of the agent keeps the trail, so a cursor stays valid."""
+        rows = audit.read()
+        after = max(0, min(after, len(rows)))
+        page_ = rows[after:after + live["events_page"]]
+        return {"events": [{"seq": after + i, **{k: v for k, v in e.items() if k not in _HIDDEN}}
+                           for i, e in enumerate(page_)], "next": after + len(page_), "total": len(rows)}
+
+    @r.get("/v1/platform/feeder", dependencies=read)
+    def feeder():
+        """The feeder as the node context describes it: buses, branches, houses on their buses."""
+        nc = getattr(ports, "node_context", None)
+        houses = sorted({x["node"] for x in incidents() if x.get("node")})
+        probe = houses[0] if houses else os.environ.get("EM_PLATFORM_PROBE_NODE", "house_01")
+        if nc is None:
+            return {"source": "none", "houses": [{"house": h, "bus": None} for h in houses], "buses": [], "branches": []}
+        # a read-only token for this one house, as short-lived as the platform config says (the node context service
+        # refuses unsigned reads)
+        token = scope.issue("platform-feeder", 1, [probe], None, ttl_s=live["scope_ttl_s"]) if scope else ""
+        try:
+            d = nc.get_node_context(probe, token)
+        except Exception as exc:  # noqa: BLE001 - no graph: the platform still lists houses
+            return {"source": f"unavailable ({type(exc).__name__})",
+                    "houses": [{"house": h, "bus": None} for h in houses], "buses": [], "branches": []}
+        zone = (d or {}).get("zone") or {}
+        members = ((d or {}).get("boundary") or {}).get("zone_members") or []
+        asset_buses = zone.get("asset_buses") or {}
+        hs = sorted(set(members) | set(asset_buses) | set(houses))
+        return {"source": "node_context", "snapshot": (d or {}).get("topology_snapshot_id"),
+                "houses": [{"house": h, "bus": asset_buses.get(h)} for h in hs],
+                "buses": [b["bus_id"] for b in zone.get("buses", [])],
+                "branches": [{"id": b["branch_id"], "from": b["from_bus"], "to": b["to_bus"], "type": b.get("type")}
+                             for b in zone.get("branches", [])],
+                "ext_grids": [e["bus_id"] for e in zone.get("ext_grids", [])],
+                "boundary": ((d or {}).get("boundary") or {}).get("meter_id")}
+
+    # ---------------- integrations ----------------
+    @r.get("/v1/platform/integrations", dependencies=read)
+    def integrations():
+        out = []
+        for port in pcfg["ports"]:
+            row = {k: port.get(k) for k in ("port", "title", "owner", "env", "contract", "plug_in")}
+            if port["port"] == "llm":
+                h = engine.llm_health()
+                row.update(url=settings.llm_model if h["configured"] else None,
+                           status="off" if not h["configured"] else ("ok" if h["ok"] else "error"),
+                           detail=h.get("last_error") or ("templates only" if not h["configured"] else ""),
+                           plugged="Groq" if h["configured"] else "none")
+                out.append(row)
+                continue
+            url = _url(settings, port)
+            if not url:
+                built_in = {"policy": "versioned policy file", "executor": "sandbox executor"}.get(port["port"])
+                row.update(url=None, status="built-in" if built_in else "missing", plugged=built_in or "nothing",
+                           detail=built_in or f"set {port['env']}")
+                out.append(row)
+                continue
+            try:
+                resp = httpx.get(url.rstrip("/") + port["probe"], timeout=live["probe_timeout_s"])
+                if resp.status_code == 404 and port["probe"] != "/healthz":     # a teammate's service may have only this
+                    resp = httpx.get(url.rstrip("/") + "/healthz", timeout=live["probe_timeout_s"])
+                body = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+                row.update(url=url, status="ok" if resp.status_code < 400 else "error",
+                           plugged="our stand-in" if body.get("stand_in") or port["port"] == "detector_source"
+                           and body.get("replay") else "connected", detail=f"HTTP {resp.status_code}")
+            except Exception as exc:  # noqa: BLE001 - a dead service is shown red, the page keeps working
+                row.update(url=url, status="down", plugged="unreachable", detail=type(exc).__name__)
+            out.append(row)
+        return {"ports": out, "contract": __import__("energymind_contracts").CONTRACT_VERSION,
+                "policy": {"version": engine.policy["version"], "thresholds": engine.policy["thresholds"]}}
+
+    # ---------------- the replay of the ML team's detector output ----------------
+    def _replay(method: str, path: str, body: dict | None = None):
+        if not settings.replay_url or settings.replay_admin_key is None:
+            raise HTTPException(503, "no replay service configured (EM_REPLAY_URL, EM_REPLAY_ADMIN_KEY)")
+        try:
+            resp = httpx.request(method, settings.replay_url.rstrip("/") + path, json=body, timeout=10,
+                                 headers={"X-API-Key": settings.replay_admin_key.get_secret_value()})
+        except httpx.TransportError as exc:
+            raise HTTPException(503, f"replay service unreachable ({type(exc).__name__})") from None
+        if resp.status_code >= 400:
+            raise HTTPException(resp.status_code, resp.text[:300])
+        return resp.json()
+
+    @r.get("/v1/platform/replay", dependencies=read)
+    def replay_status():
+        return _replay("GET", "/v1/replay")
+
+    @r.post("/v1/platform/replay/start", dependencies=read)
+    def replay_start(body: dict):
+        return _replay("POST", "/v1/replay/start", {k: body.get(k) for k in ("from", "to", "nodes", "limit")
+                                                    if body.get(k) is not None})
+
+    @r.post("/v1/platform/replay/stop", dependencies=read)
+    def replay_stop():
+        return _replay("POST", "/v1/replay/stop")
+
+    # ---------------- evidence: the impact study ----------------
+    @r.get("/v1/platform/evidence", dependencies=read)
+    def evidence():
+        return load_impact()
+
+    @r.get("/v1/platform/evidence/cases/{event}", dependencies=read)
+    def evidence_case(event: int):
+        got = load_case(event)
+        if got is None:
+            raise HTTPException(404, f"no case {event} in the impact study")
+        return got
+
+    return r
+
+
+__all__ = ["build_router", "load_platform_config"]

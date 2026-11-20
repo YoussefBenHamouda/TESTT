@@ -1,0 +1,222 @@
+C:\Users\sahra\OneDrive\Bureau\ENERGYTSYP\energymind-agent\scripts\ml_impact_e2e.py:6: SyntaxWarning: "\S" is an invalid escape sequence. Such sequences will not work in the future. Did you mean "\\S"? A raw string is also an option.
+  .venv\Scripts\python scripts\ml_impact_e2e.py --from 2018-11-01T00:00 --to 2019-01-01T00:00 [--limit 40]
+{
+ "phase1": {
+  "events": 72,
+  "events_with_a_real_anomaly": 67,
+  "false_alarm_events": 5,
+  "wrong_repairs": 5,
+  "wrong_repairs_on_real_events": 1,
+  "wrong_repairs_on_false_alarms": 4,
+  "correct_repairs": 45,
+  "true_family_kept": null,
+  "true_cause_supported": null,
+  "true_cause_ruled_out": 0,
+  "human_load_real": 0.358,
+  "human_load_false_alarms": 0.0,
+  "events_without_proposal": null,
+  "latency_p50_s": null,
+  "latency_p95_s": null,
+  "by_truth": {
+   "battery_charge_failure": {
+    "n": 1,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 1,
+    "family_kept": null,
+    "cause_supported": null,
+    "cause_ruled_out": 0
+   },
+   "battery_discharge_failure": {
+    "n": 1,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 1,
+    "family_kept": null,
+    "cause_supported": null,
+    "cause_ruled_out": 0
+   },
+   "localized_grid_outage": {
+    "n": 9,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 9,
+    "family_kept": null,
+    "cause_supported": null,
+    "cause_ruled_out": 0
+   },
+   "meter_bias": {
+    "n": 6,
+    "wrong_repairs": 0,
+    "correct_repairs": 6,
+    "human": 1,
+    "family_kept": null,
+    "cause_supported": null,
+    "cause_ruled_out": 0
+   },
+   "meter_drift": {
+    "n": 5,
+    "wrong_repairs": 0,
+    "correct_repairs": 5,
+    "human": 1,
+    "family_kept": null,
+    "cause_supported": null,
+    "cause_ruled_out": 0
+   },
+   "meter_dropout": {
+    "n": 20,
+    "wrong_repairs": 0,
+    "correct_repairs": 20,
+    "human": 0,
+    "family_kept": null,
+    "cause_supported": null,
+    "cause_ruled_out": 0
+   },
+   "meter_frozen": {
+    "n": 14,
+    "wrong_repairs": 0,
+    "correct_repairs": 14,
+    "human": 0,
+    "family_kept": null,
+    "cause_supported": null,
+    "cause_ruled_out": 0
+   },
+   "pv_partial_shading": {
+    "n": 3,
+    "wrong_repairs": 1,
+    "correct_repairs": 0,
+    "human": 3,
+    "family_kept": null,
+    "cause_supported": null,
+    "cause_ruled_out": 0
+   },
+   "sustained_undervoltage": {
+    "n": 4,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 4,
+    "family_kept": null,
+    "cause_supported": null,
+    "cause_ruled_out": 0
+   },
+   "transformer_overload": {
+    "n": 4,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 4,
+    "family_kept": null,
+    "cause_supported": null,
+    "cause_ruled_out": 0
+   }
+  }
+ },
+ "agent": {
+  "events": 72,
+  "events_with_a_real_anomaly": 67,
+  "false_alarm_events": 5,
+  "wrong_repairs": 0,
+  "wrong_repairs_on_real_events": 0,
+  "wrong_repairs_on_false_alarms": 0,
+  "correct_repairs": 0,
+  "true_family_kept": 0.985,
+  "true_cause_supported": 0.896,
+  "true_cause_ruled_out": 2,
+  "human_load_real": 0.806,
+  "human_load_false_alarms": 1.0,
+  "events_without_proposal": 0,
+  "latency_p50_s": 4.0,
+  "latency_p95_s": 9.5,
+  "by_truth": {
+   "battery_charge_failure": {
+    "n": 1,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 0,
+    "family_kept": 0.0,
+    "cause_supported": 0.0,
+    "cause_ruled_out": 0
+   },
+   "battery_discharge_failure": {
+    "n": 1,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 1,
+    "family_kept": 1.0,
+    "cause_supported": 1.0,
+    "cause_ruled_out": 0
+   },
+   "localized_grid_outage": {
+    "n": 9,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 8,
+    "family_kept": 1.0,
+    "cause_supported": 1.0,
+    "cause_ruled_out": 0
+   },
+   "meter_bias": {
+    "n": 6,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 2,
+    "family_kept": 1.0,
+    "cause_supported": 0.833,
+    "cause_ruled_out": 0
+   },
+   "meter_drift": {
+    "n": 5,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 2,
+    "family_kept": 1.0,
+    "cause_supported": 0.8,
+    "cause_ruled_out": 1
+   },
+   "meter_dropout": {
+    "n": 20,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 20,
+    "family_kept": 1.0,
+    "cause_supported": 1.0,
+    "cause_ruled_out": 0
+   },
+   "meter_frozen": {
+    "n": 14,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 11,
+    "family_kept": 1.0,
+    "cause_supported": 0.786,
+    "cause_ruled_out": 0
+   },
+   "pv_partial_shading": {
+    "n": 3,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 2,
+    "family_kept": 1.0,
+    "cause_supported": 0.667,
+    "cause_ruled_out": 1
+   },
+   "sustained_undervoltage": {
+    "n": 4,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 4,
+    "family_kept": 1.0,
+    "cause_supported": 1.0,
+    "cause_ruled_out": 0
+   },
+   "transformer_overload": {
+    "n": 4,
+    "wrong_repairs": 0,
+    "correct_repairs": 0,
+    "human": 4,
+    "family_kept": 1.0,
+    "cause_supported": 1.0,
+    "cause_ruled_out": 0
+   }
+  }
+ }
+}

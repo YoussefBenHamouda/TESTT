@@ -1,0 +1,59 @@
+# EnergyMind agent: runtime values. Every number the agent acts on lives here or in policy.yaml, never in code.
+# The content hash of this file is pinned in each investigation: an approval given under other values is refused.
+# Report values are marked; changing them changes the behaviour the report describes.
+name: agent-config-2
+
+identity:
+  agent_version: investigator-1.0.0
+  workflow_version: wf-3     # wf-3 (2026-11-10): context + assess steps
+
+investigation:
+  deadline_s: 180            # report 1.2: "three minutes before the evening peak"
+  reserve_s: 30              # below this time left, no new check starts
+  watchdog_margin_s: 30      # a thread past deadline + margin gets its fallback proposal
+  max_checks: 3              # report 8.1: at most three approved checks (contract ceiling)
+  max_attempts: 5            # failed tool calls per investigation
+  recursion_limit: 40        # graph steps per invocation
+  retrieval_top_k: 3         # past cases asked for (hints only)
+
+coordination:
+  group_margin_s: 900        # verdict windows within 15 minutes belong to the same incident
+  repeat_window_h: 24        # window for repeated low-confidence detections (report 8.3 under-trust)
+  scope_ttl_extra_s: 600     # scope token lifetime beyond the deadline
+  episode:                   # 2026-11-13: one verdict per house and 15-minute window; a drift lasts days
+    growth_factor: 2.0       # a house's episode is re-investigated when it has doubled since its last investigation
+    confidence_step: 0.2     # ... or when the detector's confidence moved by 0.2 (a label change always is)
+    policy_lines: [abstain_below, advisory_min, auto_quarantine_min]   # ... or crossed a line of policy.yaml thresholds
+
+leases:
+  ttl_s: 60                  # wall-clock: a dead worker's lease expires after this
+  wait_s: 10                 # how long a worker waits for a busy investigation
+
+claims:
+  rel_tol: 0.01              # a number in an explanation must match the evidence within 1 %
+  top_attributions: 3        # strongest model attributions (SHAP/LIME) shown, labelled as model behaviour
+
+curation:
+  card_ttl_days: 30          # report 9 (Phase 1 prototype: 30-day expiry of shared cards)
+
+retention:
+  checkpoint_days: 90        # finished investigations keep their step-by-step replay detail this long; the
+                             # audit log stays forever (waiting ones are never pruned)
+
+footprint:
+  zone_share: 0.5            # half the zone's houses alarming in one incident = the shared grid is the likely place
+
+laws:
+  min_neighbours: 2          # verified neighbours with a voltage meter needed for the neighbour laws (L7)
+
+api:
+  events_page: 100           # default page of GET /v1/events
+  events_page_max: 500
+  operator_queue: 100        # incidents listed in the operator interface
+
+watch:                       # 2026-11-18: the physics watch evaluates every house every window and opens a case on a broken law
+  enabled: false             # off until switched on: it calls the law service once per house per window
+  window_s: 900              # one evaluated window = the detector's 15 minutes (at least 60)
+  min_consecutive: 1         # windows in a row with a violated law before a case opens (not_applicable and symptoms never count)
+  keep_windows: 8            # reports kept per house in memory (at least min_consecutive)
+  nodes: []                  # house ids to watch; empty with enabled: true refuses to start (run_stack fills it from EM_WATCH_NODES)

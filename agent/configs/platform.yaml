@@ -1,0 +1,84 @@
+# The platform (/platform): its integration registry and its live view. Every external piece of EnergyMind is a URL
+# behind a contract; this list says who owns each one, which variable plugs it in, what contract it must speak and how
+# the platform checks it. Plugging a teammate's service in = setting that variable; nothing else changes.
+name: platform-1
+live:
+  events_page: 300          # newest audit entries sent per poll of /v1/platform/events
+  incidents: 200            # investigations listed, newest first
+  probe_timeout_s: 3        # how long the integrations page waits for each service
+  scope_ttl_s: 60           # life of the read token the platform signs to draw the feeder from the node context
+ports:
+  - port: detector_source
+    title: Detector verdicts (the ML model on each node)
+    owner: ML teammate
+    setting: replay_url
+    env: EM_REPLAY_URL
+    contract: "VerdictV1 + ExplanationArtifact -> POST /v1/verdicts, POST /v1/attributions"
+    probe: /readyz
+    plug_in: "Their producer posts to the agent's /v1/verdicts with the detector key. Until then: our replay service runs their detector unchanged on their data."
+  - port: node_context
+    title: Node context (grid graph, Neo4j)
+    owner: GraphRAG / backbone teammate
+    setting: node_context_url
+    fallback: feeder_url
+    env: EM_NODE_CONTEXT_URL
+    contract: "NodeContext 2.4.0 -> GET /v1/nodes/{id}/context"
+    probe: /readyz
+    plug_in: "Serve GET /v1/nodes/{id}/context; pass contracts/conformance/test_node_context_service.py."
+  - port: measurements_and_laws
+    title: Measurement store and physical-law engine
+    owner: backbone teammate (store) / us (laws)
+    setting: physics_url
+    fallback: feeder_url
+    env: EM_PHYSICS_URL
+    contract: "MeasurementBatch (POST /v1/measurements:query), LawRequest -> LawReport (POST /v1/laws/evaluate)"
+    probe: /readyz
+    plug_in: "The store serves POST /v1/measurements:query (conformance/test_measurement_service.py); our law engine reads it when EMS_MEASUREMENTS_URL is set."
+  - port: checks
+    title: Feeder checks, evidence, simulation
+    owner: us
+    setting: feeder_url
+    env: EM_FEEDER_URL
+    contract: "CheckRequest -> CheckResult, EvidenceRequest, SimulationRequest"
+    probe: /readyz
+    plug_in: "Ours; reads the store and the node context through their URLs."
+  - port: cases
+    title: Reviewed cases (Qdrant retrieval)
+    owner: GraphRAG / backbone teammate
+    setting: cases_url
+    env: EM_CASES_URL
+    contract: "CaseQuery -> EvidenceCertificate"
+    probe: /healthz
+    plug_in: "Serve POST /v1/cases:query; pass conformance/test_grid_and_retrieval_service.py."
+  - port: approvals
+    title: Approval service (human decisions)
+    owner: us
+    setting: approvals_url
+    env: EM_APPROVALS_URL
+    contract: "ApprovalRecord, ResumeRequest"
+    probe: /healthz
+    plug_in: "Ours; operators authenticate with their own key."
+  - port: policy
+    title: Policy (who may do what)
+    owner: governance (policy file now, OPA later)
+    setting: policy_url
+    env: EM_POLICY_URL
+    contract: "PolicyRequest -> PolicyDecision"
+    probe: /healthz
+    plug_in: "Unset = the versioned policy file configs/policy.yaml; set it to an OPA gateway that answers PolicyDecision."
+  - port: executor
+    title: Executor (applies allowed actions)
+    owner: governance
+    setting: executor_url
+    env: EM_EXECUTOR_URL
+    contract: "ExecutionRequest -> ExecutionState"
+    probe: /healthz
+    plug_in: "Unset = the agent's sandbox executor (reversible data actions only)."
+  - port: llm
+    title: Language model (orders checks, writes explanations)
+    owner: us (Groq)
+    setting: groq_api_key
+    env: GROQ_API_KEY, EM_LLM_ENABLED
+    contract: "structured outputs only; every explanation passes the claim checker"
+    probe: null
+    plug_in: "Set GROQ_API_KEY in agent/.env; EM_LLM_ENABLED=true."

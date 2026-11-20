@@ -1,0 +1,36 @@
+# Explanation template and action rationale text (English). No number or identifier here: every fact comes from the
+# investigation's evidence.
+labels:
+  method_unknown: "method not stated"
+  normal: normal
+  measurement_problem: measurement problem
+  physical_event: real grid event
+  unresolved: unresolved
+  law_status: {verified: verified, violated: violated}
+template:
+  verdict: "Detector verdict: {label}, confidence {conf} (copied, never recomputed)."
+  opened_physics: "Opened by physics: {laws} violated (evidence {eid})."
+  opened_model_only: "Opened by the detector; no physical law was broken: model suspicion only, a human verifies."
+  verdict_unscored: "No detector score for this window: no calibrated confidence."
+  check: "Check {check}: result {outcome} (evidence {eid}){obs}."
+  obs: ", observed value {v:g}"
+  unsupported: "Not evaluated: {check} (not counted as evidence)."
+  law: "Physical law {law}: {status} (evidence {eid}), observed {obs}{unit}, expected {lo} to {hi}{unit}."
+  law_na: "Physical laws not checkable with the data received: {items}."
+  attribution: "Model behaviour ({method}, not a physical cause): {items}."
+  ruled_out: "Ruled out: {items}."
+  remaining: "Remaining causes: {items}."
+  missing: "Missing measurement: {items}."
+  stop: "Investigation stopped: {reason}."
+  no_action: "No action is needed: a single benign cause remains supported."
+  ev: "{kind} (evidence {ids})"
+  case: "Past case {case} (hint only, not validated here): verified cause {cause}."
+  contradiction: "Contradiction reported by retrieval: {items}."
+  simulation: "Simulation {template} ({hypothesis}): prediction error {res:g} on meters not used for the fit, {status} (evidence {eid}); a simulation is never a source."
+rationale:
+  flag_sample: "Suspicious readings: reversible flag, raw value kept."
+  advisory_estimate: "Indicative estimate kept apart from the measurement; the raw value is kept."
+  quarantine_channel: "Measurement cause established by independent evidence; reversible quarantine."
+  request_inspection: "An on-site measurement is needed to decide between the remaining causes."
+  recalibrate_meter: "A single calibration cause remains; a human decides before any change."
+  isolate_load: "Physical action: human decision and exact authorisation required; sandbox in the prototype."

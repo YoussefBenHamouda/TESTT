@@ -1,0 +1,37 @@
+# نص قالب الشرح ومبررات الإجراءات (العربية). لا يوجد هنا أي رقم أو معرّف: كل حقيقة تأتي من أدلة التحقيق.
+# Arabic template text: to be reviewed by a native speaker of the team (FINISH_PLAN Task 15). Identifiers of causes and
+# checks stay in their contract form (sensor_bias, neighbour_voltage_consistency) so an operator can search them.
+labels:
+  method_unknown: "الطريقة غير محددة"
+  normal: عادي
+  measurement_problem: مشكلة قياس
+  physical_event: حدث حقيقي في الشبكة
+  unresolved: غير محسوم
+  law_status: {verified: محقَّق, violated: مخالَف}
+template:
+  verdict: "حكم الكاشف: {label}، الثقة {conf} (منسوخة، ولا يُعاد حسابها أبدًا)."
+  opened_physics: "فُتحت الحالة بسبب الفيزياء: {laws} مخالَفة (الدليل {eid})."
+  opened_model_only: "فتحها الكاشف؛ لم يُخالَف أي قانون فيزيائي: مجرد اشتباه من النموذج، ويتحقق منه إنسان."
+  verdict_unscored: "لا توجد درجة من الكاشف لهذه النافذة: لا ثقة معايَرة."
+  check: "الفحص {check}: النتيجة {outcome} (الدليل {eid}){obs}."
+  obs: "، القيمة المقاسة {v:g}"
+  unsupported: "لم يُقيَّم: {check} (لا يُحسب دليلًا)."
+  law: "القانون الفيزيائي {law}: {status} (الدليل {eid})، القيمة المرصودة {obs}{unit}، المتوقعة من {lo} إلى {hi}{unit}."
+  law_na: "قوانين فيزيائية لا يمكن التحقق منها بالبيانات المستلمة: {items}."
+  attribution: "سلوك النموذج ({method}، وليس سببا فيزيائيا): {items}."
+  ruled_out: "أسباب مستبعدة: {items}."
+  remaining: "أسباب ما زالت قائمة: {items}."
+  missing: "قياس ناقص: {items}."
+  stop: "توقف التحقيق: {reason}."
+  no_action: "لا حاجة إلى أي إجراء: سبب واحد غير ضار ما زال مدعومًا."
+  ev: "{kind} (الدليل {ids})"
+  case: "حالة سابقة {case} (تلميح فقط، لم يُتحقق منه هنا): السبب المؤكد {cause}."
+  contradiction: "تناقض أبلغ عنه البحث: {items}."
+  simulation: "المحاكاة {template} ({hypothesis}): خطأ التنبؤ {res:g} على العدادات غير المستعملة في الملاءمة، {status} (الدليل {eid})؛ المحاكاة ليست مصدرًا أبدًا."
+rationale:
+  flag_sample: "قراءات مشبوهة: وسم قابل للتراجع، والقيمة الخام محفوظة."
+  advisory_estimate: "تقدير إرشادي منفصل عن القياس؛ والقيمة الخام محفوظة."
+  quarantine_channel: "سبب قياس ثبت بدليل مستقل؛ عزل قابل للتراجع."
+  request_inspection: "يلزم قياس في الموقع للفصل بين الأسباب المتبقية."
+  recalibrate_meter: "يبقى سبب معايرة واحد؛ يقرر إنسان قبل أي تعديل."
+  isolate_load: "إجراء مادي: يلزم قرار بشري وترخيص دقيق؛ بيئة معزولة في النموذج الأولي."

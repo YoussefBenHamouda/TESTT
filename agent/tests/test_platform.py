@@ -1,0 +1,117 @@
+"""The platform (/platform): the project's one web deliverable. Its data endpoints read the agent's own state and audit
+trail; a decision still goes through the approval service; the integration registry says what is plugged in."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from energymind_agent.adapters.policy_file import PolicyFilePort as LocalPolicyPort
+from energymind_agent.infra.clock import FakeClock
+from energymind_agent.infra.config import Settings
+from energymind_agent.infra.gateway import Ports
+from energymind_agent.coordination.policy import load_policy
+from energymind_agent.service.app import create_app
+
+from doubles import FakeApprovals, FakeWorld
+from helpers import NOW, POLICY_PATH
+from test_service import DET, KEYS, verdict_body
+
+OPR, OPS = {"X-API-Key": "k-operator"}, {"X-API-Key": "k-ops"}
+EX = Path(__file__).resolve().parents[2] / "contracts" / "examples"
+
+
+class NodeContext:
+    def get_node_context(self, asset_id, scope_token, snapshot=None):
+        d = json.loads((EX / "26_node_context.json").read_text(encoding="utf-8"))
+        d["asset"]["asset_id"] = asset_id
+        return d
+
+
+class Replay:
+    """The replay service as the platform proxies it."""
+    def __init__(self):
+        self.state, self.calls = {"state": "idle", "events_done": 0, "events_total": None, "recent": []}, []
+
+
+@pytest.fixture()
+def app_client(tmp_path, monkeypatch):
+    clock = FakeClock(NOW)
+    world = FakeWorld(truth="sensor_bias", clock=clock)
+    policy = load_policy(POLICY_PATH)
+    settings = Settings(data_dir=str(tmp_path), hmac_secret="service-test-secret", llm_enabled=False, groq_api_key=None,
+                        operator_api_key="k-operator", feeder_url="http://feeder.test", cases_url="http://cases.test",
+                        approvals_url="http://approvals.test", **KEYS)
+    ports = Ports(context=world, evidence=world, checks=world, simulation=world, retrieval=world,
+                  policy=LocalPolicyPort(policy, clock), approvals=FakeApprovals(), node_context=NodeContext())
+    app = create_app(settings, ports=ports, clock=clock, policy=policy)
+    return TestClient(app)
+
+
+def test_the_root_opens_the_platform(app_client):
+    r = app_client.get("/", follow_redirects=False)
+    assert r.status_code in (302, 307) and r.headers["location"] == "/platform"
+    assert app_client.get("/platform").status_code == 200
+    assert app_client.get("/platform/platform.js").status_code == 200
+    assert app_client.get("/platform/../app.py").status_code == 404
+
+
+def test_reading_needs_an_operator_or_ops_key(app_client):
+    assert app_client.get("/v1/platform/incidents").status_code == 401
+    assert app_client.get("/v1/platform/incidents", headers=OPR).status_code == 200
+    assert app_client.get("/v1/platform/incidents", headers=OPS).status_code == 200
+    assert app_client.get("/v1/platform/incidents", headers=DET).status_code == 403
+
+
+def test_a_verdict_opens_an_incident_the_platform_lists_and_explains(app_client):
+    app_client.post("/v1/verdicts", json=verdict_body(), headers=DET)
+    rows = app_client.get("/v1/platform/incidents", headers=OPR).json()
+    assert len(rows) == 1 and rows[0]["node"] and rows[0]["state"]
+    d = app_client.get(f"/v1/platform/incidents/{rows[0]['investigation_id']}", headers=OPR).json()
+    assert d["resource"]["investigation_id"] == rows[0]["investigation_id"]
+    assert d["trace"] and all(t.get("incident_id") == rows[0]["incident_id"] for t in d["trace"])
+    assert any(t["type"] == "proposal" for t in d["trace"])
+
+
+def test_the_event_feed_resumes_from_a_cursor(app_client):
+    first = app_client.get("/v1/platform/events?after=0", headers=OPR).json()
+    app_client.post("/v1/verdicts", json=verdict_body(), headers=DET)
+    more = app_client.get(f"/v1/platform/events?after={first['next']}", headers=OPR).json()
+    assert more["events"] and more["next"] > first["next"]
+    assert all("prev_hash" not in e for e in more["events"])
+    again = app_client.get(f"/v1/platform/events?after={more['next']}", headers=OPR).json()
+    assert again["events"] == []
+
+
+def test_the_feeder_is_drawn_from_the_node_context(app_client):
+    f = app_client.get("/v1/platform/feeder", headers=OPR).json()
+    assert f["source"] == "node_context" and f["buses"] and f["branches"] and f["houses"]
+    assert all({"house", "bus"} <= set(h) for h in f["houses"])
+
+
+def test_the_integration_registry_names_every_port_and_its_owner(app_client):
+    rows = app_client.get("/v1/platform/integrations", headers=OPR).json()["ports"]
+    names = {r["port"] for r in rows}
+    assert {"detector_source", "node_context", "measurements_and_laws", "cases", "approvals", "policy", "llm"} <= names
+    for r in rows:
+        assert r["owner"] and r["contract"] and "status" in r and r["env"]
+    assert next(r for r in rows if r["port"] == "llm")["status"] in ("off", "ok", "error")
+
+
+def test_without_a_replay_service_the_controls_say_so(app_client):
+    r = app_client.get("/v1/platform/replay", headers=OPR)
+    assert r.status_code == 503 and "EM_REPLAY_URL" in r.json()["detail"]
+
+
+def test_the_live_feed_has_a_sentence_for_every_step_the_agent_records():
+    """Every trace type the engine writes is told in words on the platform, never shown as a raw code."""
+    import re
+    pkg = Path(__file__).resolve().parents[1] / "energymind_agent"
+    sources = [*pkg.joinpath("engine").glob("*.py"), pkg / "infra" / "gateway.py", pkg / "service" / "app.py"]
+    types = {m for f in sources for m in re.findall(r'"type":\s*"([a-z_]+)"', f.read_text(encoding="utf-8"))}
+    types.discard("json_schema")
+    js = (pkg / "service" / "static" / "platform" / "platform.js").read_text(encoding="utf-8")
+    told = set(re.findall(r'case "([a-z_]+)":', js))
+    assert types and not types - told, f"no sentence for {sorted(types - told)}"
