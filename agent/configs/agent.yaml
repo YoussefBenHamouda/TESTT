@@ -57,3 +57,16 @@ watch:                       # 2026-11-18: the physics watch evaluates every hou
   min_consecutive: 1         # windows in a row with a violated law before a case opens (not_applicable and symptoms never count)
   keep_windows: 8            # reports kept per house in memory (at least min_consecutive)
   nodes: []                  # house ids to watch; empty with enabled: true refuses to start (run_stack fills it from EM_WATCH_NODES)
+
+llm:                         # sypen 2026-11-20: the agent loop's model (harness/groq_client.py). Limits are only the
+  provider: groq             # starting assumption: Groq's x-ratelimit-* headers replace them on the first reply
+  model: openai/gpt-oss-120b
+  fallback_model: qwen/qwen3.8-27b
+  reasoning_effort: medium
+  temperature: 0.2
+  max_completion_tokens: 2048
+  assumed_tpm: 8000          # measured 2026-11-20 on the team key (free tier), every model
+  assumed_rpd: 1000
+  max_wait_s: 90
+  transient_retries: 3
+  timeout_s: 60

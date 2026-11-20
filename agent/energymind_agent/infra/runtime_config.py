@@ -97,6 +97,21 @@ class Watch(_Section):
         return self
 
 
+class LLM(_Section):
+    """The agent loop's model (sypen design 5.4). Limits are the starting assumption; Groq's headers replace them."""
+    provider: str = Field(pattern="^groq$")
+    model: str = Field(min_length=1)
+    fallback_model: str | None = None
+    reasoning_effort: str | None = Field(default=None, pattern="^(low|medium|high)$")
+    temperature: float = Field(ge=0, le=2)
+    max_completion_tokens: int = Field(gt=0)
+    assumed_tpm: int = Field(gt=0)
+    assumed_rpd: int = Field(gt=0)
+    max_wait_s: float = Field(gt=0)
+    transient_retries: int = Field(ge=0)
+    timeout_s: float = Field(gt=0)
+
+
 class RuntimeConfig(_Section):
     name: str
     identity: Identity
@@ -110,6 +125,7 @@ class RuntimeConfig(_Section):
     footprint: Footprint
     api: Api
     watch: Watch = Field(default_factory=Watch)
+    llm: LLM | None = None                   # None: no agent loop can start (the engine refuses, it never scripts)
     version: str = ""                        # filled by load(): hash of the file content
 
     @model_validator(mode="after")
