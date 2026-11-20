@@ -1,0 +1,98 @@
+"""The case file: the agent's working memory for one investigation, kept in the checkpointed graph state.
+
+Each turn the LLM is shown a fresh rendering of it (the incident, the causes with the evidence the harness applied,
+the newest tool results first-kept, notes, operator questions, budget left) instead of an ever-growing chat history:
+the memory is the case file, so a long investigation stays within the per-minute token cap.
+"""
+from __future__ import annotations
+
+import json
+
+from pydantic import BaseModel
+
+_CHARS_PER_TOKEN = 4
+
+
+class TurnRecord(BaseModel):
+    n: int = 0
+    reasoning: str | None = None
+    content: str | None = None
+    tool: str | None = None
+    args: dict | None = None
+    result_summary: str | None = None
+    evidence_id: str | None = None
+    ok: bool = True
+    tokens: int = 0
+    latency_ms: int = 0
+
+
+class CaseFile(BaseModel):
+    incident_id: str
+    brief: dict
+    turns: list[TurnRecord] = []
+    notes: list[str] = []
+    operator_questions: list[str] = []
+    steps: int = 0                    # LLM calls made
+    tokens_used: int = 0
+    nudge: str | None = None
+
+    def record_result(self, *, tool: str | None, args: dict | None, ok: bool, summary: str | None,
+                      evidence_id: str | None = None, reasoning: str | None = None, content: str | None = None,
+                      tokens: int = 0, latency_ms: int = 0) -> TurnRecord:
+        rec = TurnRecord(n=self.steps, reasoning=reasoning, content=content, tool=tool, args=args,
+                         result_summary=summary, evidence_id=evidence_id, ok=ok, tokens=tokens, latency_ms=latency_ms)
+        self.turns.append(rec)
+        return rec
+
+    # ------------------------------------------------------------------ what the LLM reads
+    @staticmethod
+    def _causes(state: dict) -> str:
+        rows = []
+        for h in state.get("hyps") or []:
+            name = f"{h['kind']}:{h['channel']}" if h.get("channel") else h["kind"]
+            ids = [*(h.get("supporting_evidence_ids") or []), *(h.get("eliminating_evidence_ids") or [])]
+            rows.append(f"- {name}: {h.get('status', 'open')}" + (f" (evidence {', '.join(ids[-3:])})" if ids else ""))
+        return "\n".join(rows) or "- none listed yet"
+
+    @staticmethod
+    def _budget(state: dict, turns_left: int | None) -> str:
+        parts = []
+        if turns_left is not None:
+            parts.append(f"turns left: {turns_left}")
+        if "checks_used" in state and state.get("max_checks") is not None:
+            parts.append(f"diagnostics left (laws/checks/simulation): {state['max_checks'] - state['checks_used']}")
+        if state.get("used_checks"):
+            parts.append(f"checks already run: {', '.join(state['used_checks'])}")
+        if state.get("supported_checks"):
+            parts.append(f"checks this node supports: {', '.join(state['supported_checks'])}")
+        return "; ".join(parts) or "unknown"
+
+    def render(self, state: dict, max_tokens: int, *, turns_left: int | None = None) -> str:
+        budget = max_tokens * _CHARS_PER_TOKEN
+        head = [f"# Incident {self.incident_id}", json.dumps(self.brief, ensure_ascii=False, default=str),
+                "## Causes (status set only by evidence the system applied)", self._causes(state)]
+        if state.get("missing"):
+            head += ["## Data the system could not use", ", ".join(map(str, state["missing"][:15]))]
+        if self.operator_questions:
+            head += ["## Operator questions (answer them)", *[f"- {q}" for q in self.operator_questions[-3:]]]
+        if self.notes:
+            head += ["## Your notes", *[f"- {n}" for n in self.notes[-5:]]]
+        tail = ["## Budget", self._budget(state, turns_left)]
+        fixed = "\n".join(head + tail)
+        room = budget - len(fixed) - 200
+        results: list[str] = []
+        for t in reversed(self.turns):            # newest first: the oldest results are the first to go
+            if t.tool is None and not t.content:
+                continue
+            line = (f"- turn {t.n} {t.tool}({json.dumps(t.args, ensure_ascii=False)}) -> {t.result_summary}"
+                    if t.tool else f"- turn {t.n} you said: {t.content[:300]}")
+            if len(line) > room:
+                break
+            results.append(line)
+            room -= len(line) + 1
+        omitted = len([t for t in self.turns if t.tool or t.content]) - len(results)
+        body = ["## Tool results so far (newest last)"]
+        if omitted:
+            body.append(f"({omitted} older results omitted; their evidence is applied to the causes above)")
+        body += list(reversed(results)) or ["- none yet"]
+        return "\n".join(head + body + tail)[:budget]

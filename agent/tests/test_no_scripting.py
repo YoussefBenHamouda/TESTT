@@ -24,6 +24,10 @@ NEUTRAL_NUMBERS = {0, 1, -1}
 ALLOWED_CONSTANTS = {
     ("infra/audit.py", "MAX_NUMERIC_LIST"): "log formatting bound, not a decision value",
     ("llm/packet.py", "SUMMARY_MAX"): "privacy bound on untrusted text sent to the LLM, not a decision value",
+    ("harness/case_file.py", "_CHARS_PER_TOKEN"): "token estimate for sizing text, not a decision value",
+    ("harness/summaries.py", "_MAX_LIST"): "privacy/format bound: longer number lists reach the LLM as statistics",
+    ("harness/ratelimit.py", "_RESET_PAD_S"): "Groq rounds its reset durations: wait past them (implementation bound)",
+    ("harness/ratelimit.py", "poll_s"): "how often a queued waiter rechecks its turn (implementation bound)",
 }
 
 
