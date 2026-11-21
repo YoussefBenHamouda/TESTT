@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import math
 import uuid
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Callable, Protocol
 
@@ -32,17 +33,46 @@ class Embedder(Protocol):
 
 
 class FastEmbedEmbedder:
-    """intfloat/multilingual-e5-small through fastembed (local ONNX; French, Arabic, English case text)."""
+    """A sentence encoder through fastembed (local ONNX). A model outside fastembed's list is registered from its
+    Hugging Face source; e5 models want "query: " / "passage: " prefixes."""
 
-    def __init__(self, model_name: str, dim: int):
+    def __init__(self, model_name: str, dim: int, *, hf_source: str | None = None, model_file: str | None = None,
+                 pooling: str = "mean", normalize: bool = True, cache_dir: str | None = None):
         self.model_name, self.dim, self._model = model_name, dim, None
+        self._custom = (hf_source, model_file, pooling, normalize)
+        self.cache_dir = cache_dir
+
+    def _load(self):
+        from fastembed import TextEmbedding
+        hf, file, pooling, normalize = self._custom
+        known = {m["model"] for m in TextEmbedding.list_supported_models()}
+        if hf and self.model_name not in known:
+            from fastembed.common.model_description import ModelSource, PoolingType
+            try:
+                TextEmbedding.add_custom_model(model=self.model_name, pooling=PoolingType[pooling.upper()],
+                                               normalization=normalize, sources=ModelSource(hf=hf), dim=self.dim,
+                                               model_file=file)
+            except ValueError:
+                pass                                    # already registered in this process
+        return TextEmbedding(self.model_name, cache_dir=self.cache_dir)
 
     def embed(self, texts: list[str], *, kind: str) -> list[list[float]]:
         if self._model is None:
-            from fastembed import TextEmbedding
-            self._model = TextEmbedding(self.model_name)
+            self._model = self._load()
         prefix = "query: " if kind == "query" else "passage: "
         return [list(map(float, v)) for v in self._model.embed([prefix + t for t in texts])]
+
+
+def embedder_from_config(path: str | Path | None = None) -> FastEmbedEmbedder:
+    import os
+    import yaml
+    cfg = yaml.safe_load(Path(path or Path(__file__).with_name("embedder.yaml")).read_text(encoding="utf-8"))
+    root = Path(__file__).resolve().parents[2]
+    cache = Path(os.environ.get("EM_MODELS_DIR") or cfg["cache_dir"])
+    cache = cache if cache.is_absolute() else root / cache
+    return FastEmbedEmbedder(cfg["model"], int(cfg["dim"]), hf_source=cfg.get("hf_source"),
+                             model_file=cfg.get("model_file"), pooling=cfg.get("pooling", "mean"),
+                             normalize=bool(cfg.get("normalize", True)), cache_dir=str(cache))
 
 
 def signature_vector(sig: dict[str, float]) -> list[float]:

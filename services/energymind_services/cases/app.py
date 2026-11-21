@@ -159,10 +159,10 @@ def index_from_env():
     url, path = os.environ.get("QDRANT_URL"), os.environ.get("EMS_QDRANT_PATH")
     if not (url or path):
         return None
-    from energymind_knowledge.cases_index import CasesIndex, FastEmbedEmbedder
+    from energymind_knowledge.cases_index import CasesIndex, embedder_from_config
     from ..settings import load_yaml
     cfg = load_yaml("cases.yaml")
-    emb = FastEmbedEmbedder(cfg["embedder"]["model"], int(cfg["embedder"]["dim"]))
+    emb = embedder_from_config()
     return CasesIndex(embedder=emb, url=url, timeout_s=cfg["timeout_s"]) if url else CasesIndex(embedder=emb, path=path)
 
 

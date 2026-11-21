@@ -1,6 +1,4 @@
 # The shared case library's index (sypen design 5.6). Used when QDRANT_URL (server) or EMS_QDRANT_PATH (embedded
 # folder) is set; otherwise the library ranks its JSON cards by signature distance (the Phase 1 stand-in).
-embedder:
-  model: intfloat/multilingual-e5-small     # multilingual (fr, ar, en): case text is written in the operator's language
-  dim: 384
+# The text encoder is configured by the knowledge package (energymind_knowledge/embedder.yaml).
 timeout_s: 5
