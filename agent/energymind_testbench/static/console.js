@@ -1,6 +1,6 @@
 // EnergyMind test bench console: plain JS, no build step. Everything shown comes from the running service.
 const $ = (id) => document.getElementById(id);
-const STEPS = ["validate", "context", "assess", "law_screen", "plan", "act", "retrieve", "propose", "policy", "dispatch", "await"];
+const STEPS = ["validate", "context", "assess", "investigate", "propose", "policy", "dispatch", "await"];
 let current = null, examples = [], history = [], streamAbort = null;
 
 function key() { return $("key").value.trim(); }
@@ -113,6 +113,12 @@ function describe(e) {
     case "inventory": return (e.applicable || []).length
       ? `Physical laws this context allows: <b>${esc(e.applicable.join(", "))}</b>`
       : `<span class="warn-text">No physical law can be checked with what arrived (the proposal will say what is missing)</span>`;
+    case "agent_turn": return e.tool ? `Agent turn ${e.n}: <code>${esc(e.tool)}</code> → ${e.ok ? "ok" : esc(String(e.error || "error").slice(0, 100))}${e.evidence_id ? ` (${esc(e.evidence_id)})` : ""}` : `Agent turn ${e.n}: thinks aloud`;
+    case "agent_finished": return e.submitted ? `The agent concluded after ${e.turns} turns (${e.tokens} tokens)` : `Agent unavailable: ${esc(e.unavailable || "")}`;
+    case "agent_unavailable": return `The LLM could not answer: ${esc(e.reason || "")}`;
+    case "agent_recommendation": return `The agent recommends <code>${esc(e.proposed)}</code>: ${esc(e.outcome)} (${esc(e.reason || "")})`;
+    case "claim_check": return e.passed ? "Explanation passed the claim checker" : `Claim checker rejected the agent's explanation${e.repair ? " (one repair turn)" : ""}`;
+    case "operator_question": return `An operator asked the agent: ${esc(e.question || "")}`;
     case "law_screen": {
       const laws = Object.entries(e).filter(([k]) => /^L\d+_/.test(k));
       const mark = { verified: "held", violated: "VIOLATED", not_applicable: "n/a" };

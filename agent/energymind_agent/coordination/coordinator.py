@@ -355,6 +355,17 @@ class LocalIncidentCoordinator:
             inc["extra_evidence"] = sorted({*inc["extra_evidence"], *evidence_ids})
             return self._bump(inc, max_checks=max(0, min(self.cfg.investigation.max_checks, remaining_checks)))
 
+    def add_question(self, incident_id: str, question: str, previous: dict, *, remaining_checks: int
+                     ) -> c.InvestigationRequest:
+        """New incident version carrying an operator's question to the agent (sypen design 5.8). The diagnostic budget is
+        not renewed: the agent answers with what is left and the free tools (context, graph, measurements, cases)."""
+        with self._lock:
+            inc = self.store.incident_get(incident_id)
+            if inc is None:
+                raise KeyError(incident_id)
+            inc.setdefault("operator_questions", []).append({"question": question, "previous": previous})
+            return self._bump(inc, max_checks=max(0, min(self.cfg.investigation.max_checks, remaining_checks)))
+
     # ---- internals ----
     def _find(self, feeder_id: str, start: datetime, end: datetime) -> dict | None:
         for inc in self.store.incidents_of_feeder(feeder_id):

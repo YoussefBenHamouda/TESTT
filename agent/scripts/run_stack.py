@@ -3,7 +3,7 @@
     .venv\\Scripts\\python scripts\\run_stack.py            # Ctrl+C stops everything
 
 Secrets are generated once into agent/.stack.env (git-ignored) and shared where they must match (scope
-secret, approvals key, curation key). The Groq key is read from agent/.env as usual and never printed.
+secret, approvals key, curation key). The Groq key is read from the root .env as usual and never printed.
 EM_WATCH_ENABLED=1 turns the agent's physics watch on for every house of the served dataset (EM_WATCH_NODES overrides the list).
 Ports: agent 8000, feeder 8101, cases 8102, approvals 8103, bench 8105, replay 8106 (override with EM_STACK_BASE_PORT).
 
@@ -25,7 +25,7 @@ import httpx
 AGENT = Path(__file__).resolve().parents[1]
 ROOT = AGENT.parent                           # the workspace root (AGENT is <root>/agent)
 SERVICES = ROOT / "services"
-SPY = SERVICES / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+SPY = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")   # sypen: one venv
 APY = Path(sys.executable)
 STACK_ENV = AGENT / ".stack.env"
 

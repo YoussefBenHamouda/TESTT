@@ -45,7 +45,7 @@ def _close(a: float, b: float, rel_tol: float) -> bool:
 
 
 def _norm(text: str) -> str:
-    return re.sub(r"[\s_\-]+", " ", text.lower())
+    return re.sub(r"[\s_\-‐-―−]+", " ", text.lower())   # LLMs write typographic hyphens/dashes
 
 
 def missing_mentions(text: str, terms: Iterable[str]) -> list[str]:

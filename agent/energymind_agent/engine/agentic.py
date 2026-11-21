@@ -81,7 +81,55 @@ class AgenticSteps:
         att = self._attribution(state)
         if att:
             brief["detector_top_features (model behaviour, not a cause)"] = att
-        return CaseFile(incident_id=req.incident.incident_id, brief=brief)
+        case = CaseFile(incident_id=req.incident.incident_id, brief=brief)
+        asked = (self.store.incident_get(req.incident.incident_id) or {}).get("operator_questions") or []
+        for q in asked:
+            case.operator_questions.append(q["question"])
+            prev = q.get("previous") or {}
+            if prev.get("summary"):
+                case.notes.append(f"Your conclusion on version {prev.get('version')}: {prev['summary']}"[:500])
+        return case
+
+    def ask(self, thread: str, question: str, operator_id: str) -> c.InvestigationRequest:
+        """An operator's question to the agent: a new incident version whose case file starts with the question and
+        the previous conclusion; the old version is superseded (an approval is bound to its version). Returns the new
+        request; the caller investigates it."""
+        from .common import EngineError
+        state = self._state(thread)
+        if state is None:
+            raise EngineError("NOT_FOUND", f"no investigation {thread}")
+        status = self._status_of(state)
+        if status not in ("awaiting_approval", "closed", "unresolved"):
+            raise EngineError("PRECONDITION_FAILED", f"investigation is {status}: ask once the agent has concluded")
+        if self.coordinator is None:
+            raise EngineError("DEPENDENCY_UNAVAILABLE", "questions need the incident coordinator")
+        req = self._req(state)
+        draft = state.get("agent_draft") or state.get("agent_draft_rejected") or {}
+        previous = {"version": req.incident.incident_version, "summary": draft.get("summary"),
+                    "recommendation": state.get("agent_recommendation")}
+        self._trace({"type": "operator_question", "incident_id": req.incident.incident_id, "investigation_id": thread,
+                     "operator_id": operator_id, "question": question[:500]})
+        remaining = max(0, req.constraints.max_checks - state["checks_used"])
+        newer = self.coordinator.add_question(req.incident.incident_id, question, previous, remaining_checks=remaining)
+        if status == "awaiting_approval":
+            self._supersede(thread, f"superseded by version {newer.incident.incident_version}: operator question")
+        return newer
+
+    def trace_of(self, thread: str) -> dict:
+        """What the operator page shows of the agent: every turn (reasoning, tool, arguments, result, evidence id)."""
+        from .common import EngineError
+        state = self._state(thread)
+        if state is None:
+            raise EngineError("NOT_FOUND", f"no investigation {thread}")
+        case = state.get("case_file") or {}
+        return {"investigation_id": thread, "state": self._status_of(state), "turns": case.get("turns", []),
+                "steps": case.get("steps", 0), "tokens": case.get("tokens_used", 0),
+                "operator_questions": case.get("operator_questions", []), "notes": case.get("notes", []),
+                "recommendation": state.get("agent_recommendation"), "draft": state.get("agent_draft"),
+                "claim_checks": state.get("claim_checks", []),
+                "agent_unavailable": state.get("agent_unavailable"), "error": state.get("error"),
+                "agent": {"model": self.agent.spec.model if self.agent else None,
+                          "spec": self.agent.spec.name if self.agent else None}}
 
     def _agent_stop_reason(self, state: dict, req: c.InvestigationRequest) -> str | None:
         """Why the investigation stopped short, for the proposal: the same rule the planner used (deadline, tool

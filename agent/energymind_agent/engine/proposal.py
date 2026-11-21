@@ -129,6 +129,8 @@ class ProposalSteps:
                 return
             if proposal.status != "fallback":
                 wording, failures = self._agent_explanation(state, inq, draft) if state.get("agent_draft") else (None, [])
+                if state.get("agent_draft"):
+                    state.setdefault("claim_checks", []).append({"passed": not failures, "failures": failures[:8]})
                 if failures:
                     self._trace({"type": "claim_check", "incident_id": inc.incident_id, "passed": False,
                                  "failures": failures[:8], "repair": not state.get("agent_repair_used")})

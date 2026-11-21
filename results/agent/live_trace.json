@@ -1,0 +1,128 @@
+{
+  "note": "live Groq model, test-double grid services",
+  "trace": {
+    "investigation_id": "INV-I17-1",
+    "state": "awaiting_approval",
+    "turns": [
+      {
+        "n": 1,
+        "reasoning": "We need to investigate incident I17. Node H12, suspect channel v (voltage). Open causes: sensor_bias, service_connection_fault, grid_voltage_event. Missing data: neighbour_voltage. We have 12 turns, 3 diagnostics left (laws/checks/simulation). Checks supported include neighbour_voltage_consistency etc.\n\nGoal: determine cause. Need to separate sensor bias vs real grid event vs service connection fault.\n\nWe need evidence from neighbours: voltage on neighbouring nodes. Use explore_grid to get neighbours and get_measurements.\n\nFirst, get node context.",
+        "content": null,
+        "tool": "get_node_context",
+        "args": {
+          "node_id": "H12"
+        },
+        "result_summary": "{\"ok\": true, \"node\": \"H12\", \"asset_type\": \"other\", \"feeder\": null, \"zone\": null, \"equipment_class\": \"\", \"pv_kwp\": null, \"battery_kwh\": null, \"snapshot\": null, \"own_meter\": null, \"boundary_meter\": null, \"supply_path\": [], \"neighbours\": [], \"neighbours_total\": 0, \"zone_members\": 0, \"source\": \"verdict_only\", \"gaps\": [], \"checks_supported\": [\"frozen_run\", \"replay_match\", \"noise_level\", \"load_context\", \"neighbour_voltage_consistency\", \"neighbour_pv_consistency\", \"upstream_voltage_consistency\", \"feeder_power_balance\"]}",
+        "evidence_id": null,
+        "ok": true,
+        "tokens": 2862,
+        "latency_ms": 1011
+      },
+      {
+        "n": 2,
+        "reasoning": "We need to investigate incident I17. Node H12, suspect channel v (voltage). Open causes: sensor_bias, service_connection_fault, grid_voltage_event. No neighbour voltage data; verdict missing neighbour_voltage. Node context shows own_meter null, no neighbours, no supply_path info. So we lack context. We have limited diagnostics: 3 checks possible. Need to separate sensor bias vs real grid event vs service connection fault.\n\nWe can run checks: neighbour_voltage_consistency (needs neighbours, but none). upstream_voltage_consistency maybe can compare upstream meter if exists, but node context shows no boundary meter. feeder_power_balance maybe can use zone? Not available. load_context maybe uses load patterns.\n\nWe could try run_check \"load_context\" to see if load pattern matches expected; could indicate sensor bias? Not sure.\n\nWe could also run_check \"frozen_run\" to see if meter stuck. That would indicate measurement problem.\n\nAlso \"replay_match\" to see if values replayed.\n\nWe have 3 diagnostics left. Probably run frozen_run, replay_match, noise_level to test measurement problem. If those are ok, then likely real event or service fault.\n\nBut we also need to consider service_connection_fault: that would affect voltage at node but not upstream? Could cause sag. Need neighbour voltage to see if upstream also sees sag. Not available.\n\nWe could try \"upstream_voltage_consistency\" check; maybe it can fetch upstream meter even if not in context? Might still work.\n\nLet's run run_check \"upstream_voltage_consistency\" on H12.",
+        "content": null,
+        "tool": "run_check",
+        "args": {
+          "check_id": "upstream_voltage_consistency",
+          "node_id": "H12"
+        },
+        "result_summary": "{\"evidence_id\": \"E101\", \"ok\": true, \"check\": \"upstream_voltage_consistency\", \"outcome\": \"upstream_normal\", \"supported\": true, \"statistic\": null, \"causes_changed\": {\"grid_voltage_event\": \"eliminated\"}}",
+        "evidence_id": "E101",
+        "ok": true,
+        "tokens": 3245,
+        "latency_ms": 1754
+      },
+      {
+        "n": 3,
+        "reasoning": "We need to decide between sensor_bias and service_connection_fault. Grid voltage event already eliminated. We have limited diagnostics: 2 left. Need to gather evidence to separate sensor bias vs service connection fault.\n\nWe have node context lacking meter info; own_meter null. So we cannot evaluate many laws. We can run checks: neighbour_voltage_consistency, frozen_run, replay_match, noise_level, load_context, feeder_power_balance, neighbour_pv_consistency.\n\nService connection fault would affect voltage at node and possibly upstream? Upstream voltage consistency already normal, meaning upstream voltage is normal. Service connection fault could cause voltage sag at node but upstream normal. Sensor bias would cause measured voltage deviating while actual voltage normal. To differentiate, we need neighbor voltage consistency: if neighbor sees normal voltage, then node's measured voltage abnormal could be sensor bias or service fault. But service fault would affect node voltage physically, neighbors downstream maybe also see sag if same branch? If node is leaf, neighbor may be upstream meter (but we already have upstream normal). So service fault could be at service connection (e.g., high resistance) causing drop at node only, upstream normal. That would also cause neighbor (upstream) normal. So neighbor voltage consistency may not help.\n\nWe could run load_context check: maybe detect abnormal load vs expected? Not sure.\n\nWe could run frozen_run: detect if meter stuck? Could indicate sensor fault.\n\nWe could run replay_match: detect delayed/replayed values.\n\nWe could run noise_level: detect high noise.\n\nGiven limited diagnostics, perhaps run frozen_run to see if meter is frozen (sensor fault). If not frozen, still ambiguous.\n\nAlso run neighbour_voltage_consistency: but we have no neighbor data (verdict_missing neighbour_voltage). Might still run but likely no data.\n\nWe could also run feeder_power_balance: compare node's power with feeder; but we only have voltage channel suspect, not power.\n\nProbably best to run frozen_run check. Let's do that.",
+        "content": null,
+        "tool": "run_check",
+        "args": {
+          "check_id": "frozen_run",
+          "node_id": "H12"
+        },
+        "result_summary": "{\"evidence_id\": \"E102\", \"ok\": true, \"check\": \"frozen_run\", \"outcome\": \"not_frozen\", \"supported\": true, \"statistic\": null, \"causes_changed\": {}}",
+        "evidence_id": "E102",
+        "ok": true,
+        "tokens": 3418,
+        "latency_ms": 1554
+      },
+      {
+        "n": 4,
+        "reasoning": "We need to decide between sensor_bias and service_connection_fault. Grid voltage event already eliminated. We have limited diagnostics: only 1 left (laws/checks/simulation). We have already run upstream_voltage_consistency (shows upstream normal) and frozen_run (not frozen). We still have checks: replay_match, noise_level, load_context, neighbour_voltage_consistency, neighbour_pv_consistency, feeder_power_balance.\n\nWe need evidence to separate sensor bias vs service connection fault. Service connection fault would affect voltage at node, possibly cause sag or overvoltage, but upstream voltage normal suggests fault downstream of upstream meter, maybe at service connection. Sensor bias would be meter error only.\n\nWe could run neighbour_voltage_consistency check: compare node's voltage reading with neighbour nodes on same cable. However node context shows no neighbours (neighbours list empty). So that check may not be applicable. But maybe there are neighbours on same bus? The node context says neighbours_total 0, zone null. So no independent witness. So cannot separate.\n\nWe could run load_context check: see if load change explains voltage dip? But we only have voltage channel flagged, no power. Might not help.\n\nFeeder_power_balance could indicate mismatch between sum of loads and upstream reading; but we have no other meters.\n\nReplay_match could detect delayed/replayed values; sensor bias is static offset, not replay. Replay_match could help rule out sensor bias? Not directly.\n\nNoise_level could detect high noise; sensor bias is constant offset, not noise.\n\nGiven limited options, perhaps we cannot definitively separate. We may need to request inspection.\n\nWe have 1 diagnostic left; maybe run load_context to see if demand change could explain voltage reading (but cause list doesn't include demand_change as open). Could still help rule out service connection fault? If load context shows high load causing voltage drop, that would be benign demand change, but not open cause. However we could still get evidence.\n\nBut we need to produce proposal. Since we cannot rule out sensor bias vs service connection fault, both remain open. We need to recommend action: likely request inspection because could be real fault.\n\nWe must cite evidence IDs: we have E101 and E102. Also maybe include that neighbour_voltage missing prevents further check.\n\nWe have used 2 checks, 1 diagnostic left but we may not need to use it. We can submit proposal now.\n\nOpen causes: sensor_bias, service_connection_fault.\n\nProposed action: request_inspection (least invasive? Actually inspection is needed). Could also flag sample? But we need to act. Since uncertain, request inspection.\n\nProvide summary: Upstream voltage normal and meter not frozen, but voltage reading still anomalous; could be sensor bias or service connection fault; need field inspection.\n\nLet's submit.",
+        "content": null,
+        "tool": "submit_proposal",
+        "args": {
+          "evidence_ids": [
+            "E101",
+            "E102"
+          ],
+          "explanation": "Upstream voltage consistency check (E101) shows the upstream feeder voltage was normal during the incident, eliminating a grid voltage event. The frozen run check (E102) confirms the meter was not frozen, so the reading was not due to a frozen register. No neighbour voltage data is available, so we cannot compare the node's voltage to independent witnesses. With only the node's own voltage measurement, the remaining possibilities are a sensor bias (meter offset) or a service‑connection fault that affects only this node. Both causes remain open.",
+          "open_causes": [
+            "sensor_bias",
+            "service_connection_fault"
+          ],
+          "proposed_action": "request_inspection",
+          "summary": "Upstream voltage was normal and the meter was active, but the voltage anomaly could be a meter bias or a service‑connection fault; a field inspection is required to determine the true cause."
+        },
+        "result_summary": "{\"ok\": true, \"submitted\": true}",
+        "evidence_id": null,
+        "ok": true,
+        "tokens": 3835,
+        "latency_ms": 2012
+      }
+    ],
+    "steps": 4,
+    "tokens": 13360,
+    "operator_questions": [],
+    "notes": [],
+    "recommendation": {
+      "proposed": "request_inspection",
+      "outcome": "accepted",
+      "reason": "the evidence allows it",
+      "recommended_check": null,
+      "escalation_reason": null
+    },
+    "draft": {
+      "summary": "Upstream voltage was normal and the meter was active, but the voltage anomaly could be a meter bias or a service‑connection fault; a field inspection is required to determine the true cause.",
+      "explanation": "Upstream voltage consistency check (E101) shows the upstream feeder voltage was normal during the incident, eliminating a grid voltage event. The frozen run check (E102) confirms the meter was not frozen, so the reading was not due to a frozen register. No neighbour voltage data is available, so we cannot compare the node's voltage to independent witnesses. With only the node's own voltage measurement, the remaining possibilities are a sensor bias (meter offset) or a service‑connection fault that affects only this node. Both causes remain open.",
+      "proposed_action": "request_inspection",
+      "open_causes": [
+        "sensor_bias",
+        "service_connection_fault"
+      ],
+      "evidence_ids": [
+        "E101",
+        "E102"
+      ],
+      "recommended_check": null,
+      "escalation_reason": null
+    },
+    "claim_checks": [
+      {
+        "passed": true,
+        "failures": []
+      }
+    ],
+    "agent_unavailable": null,
+    "error": null,
+    "agent": {
+      "model": "openai/gpt-oss-120b",
+      "spec": "investigator"
+    }
+  },
+  "actions": [
+    "flag_sample",
+    "request_inspection"
+  ],
+  "explanation": {
+    "text": "Upstream voltage was normal and the meter was active, but the voltage anomaly could be a meter bias or a service‑connection fault; a field inspection is required to determine the true cause.\n\nUpstream voltage consistency check (E101) shows the upstream feeder voltage was normal during the incident, eliminating a grid voltage event. The frozen run check (E102) confirms the meter was not frozen, so the reading was not due to a frozen register. No neighbour voltage data is available, so we cannot compare the node's voltage to independent witnesses. With only the node's own voltage measurement, the remaining possibilities are a sensor bias (meter offset) or a service‑connection fault that affects only this node. Both causes remain open.",
+    "language": "en",
+    "claims": [],
+    "generator": "llm",
+    "claim_check": "passed",
+    "llm_model": "openai/gpt-oss-120b",
+    "prompt_version": "investigator.md"
+  }
+}

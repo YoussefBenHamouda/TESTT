@@ -64,7 +64,12 @@ def test_crash_at_every_point_loses_nothing_and_executes_at_most_once(tmp_path, 
 def test_a_crash_between_the_check_and_the_save_does_not_repeat_the_check(tmp_path):
     env = Env(tmp_path, version=3)
     try:
-        env.engine(crash=CrashOnce("after:act")).investigate(env.request)
+        # sypen: the check runs inside an agent turn; crash right after the turn that ran it, before its checkpoint
+        def after_check(point, fired=[]):
+            if point == "after:investigate" and sum(env.world.check_calls.values()) >= 1 and not fired:
+                fired.append(1)
+                raise SimulatedCrash(point)
+        env.engine(crash=after_check).investigate(env.request)
     except SimulatedCrash:
         pass
     env.engine().recover_all()
@@ -181,7 +186,7 @@ def test_new_version_during_dispatch_is_rejected_by_the_executor(tmp_path):
 def test_hung_investigation_gets_a_fallback_proposal_from_the_watchdog(tmp_path):
     env = Env(tmp_path, version=3)
     try:
-        env.engine(crash=CrashOnce("before:act")).investigate(env.request)
+        env.engine(crash=CrashOnce("before:investigate")).investigate(env.request)
     except SimulatedCrash:
         pass                                            # the worker is gone mid-investigation
     env.clock.advance(180 + 31)
@@ -194,7 +199,7 @@ def test_hung_investigation_gets_a_fallback_proposal_from_the_watchdog(tmp_path)
 
 def test_a_zombie_worker_cannot_overwrite_the_watchdog_nor_repeat_actions(tmp_path):
     env = Env(tmp_path, version=3)
-    zombie = env.engine(crash=CrashOnce("before:act"))
+    zombie = env.engine(crash=CrashOnce("before:investigate"))
     try:
         zombie.investigate(env.request)
     except SimulatedCrash:

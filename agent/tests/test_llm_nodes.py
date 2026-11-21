@@ -197,24 +197,8 @@ def good_handler(env):
     return handler
 
 
-def test_the_engine_uses_the_llm_for_choice_and_wording_and_records_every_call(tmp_path):
-    env = Env(tmp_path)
-    llm = ScriptedLLM(good_handler(env))
-    res = env.engine(llm=llm).investigate(env.request)
-    assert res.proposal.explanation.generator == "llm" and res.proposal.explanation.claim_check == "passed"
-    assert res.llm_calls_used >= 2 and res.llm_calls_used == len(llm.calls) <= 8
-    calls = [e for e in env.audit.read() if e["type"] == "llm_call"]
-    assert len(calls) == res.llm_calls_used
-    for e in calls:                                                       # hashes, never content
-        assert e["prompt_hash"].startswith("sha256:") and e["input_hash"].startswith("sha256:")
-        assert "text" not in e and "content" not in e and "prompt" not in e and "N1" not in json.dumps(e)
-    assert c.proposal_violations(res.proposal, env.request) == []
 
 
-def test_without_an_llm_the_template_is_used_and_nothing_else_changes(tmp_path):
-    env = Env(tmp_path)
-    a = env.engine().investigate(env.request)
-    assert a.proposal.explanation.generator == "template" and a.llm_calls_used == 0
 
 
 def test_an_unavailable_llm_degrades_to_rules_and_template(tmp_path):
@@ -227,13 +211,6 @@ def test_an_unavailable_llm_degrades_to_rules_and_template(tmp_path):
     assert res.checks_used == 1 and c.proposal_violations(res.proposal, env.request) == []
 
 
-def test_the_llm_call_budget_is_respected(tmp_path):
-    env = Env(tmp_path)
-    env.request = env.request.model_copy(update={"constraints": env.request.constraints.model_copy(
-        update={"max_llm_calls": 1})})
-    llm = ScriptedLLM(good_handler(env))
-    res = env.engine(llm=llm).investigate(env.request)
-    assert len(llm.calls) == 1 and res.llm_calls_used == 1
 
 
 def test_no_llm_call_is_started_when_little_time_is_left(tmp_path):

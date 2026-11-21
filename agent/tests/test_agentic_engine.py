@@ -37,3 +37,62 @@ def test_the_agent_trace_is_in_the_audit(tmp_path):
     turns = [r for r in env.audit.read() if r["type"] == "agent_turn"]
     assert turns and turns[-1]["tool"] == "submit_proposal"
     assert env.audit.verify()
+
+
+class _SubmitTwice(PlannerLLM):
+    """Investigates like the planner, then submits a draft with an invented number, then a grounded one."""
+
+    def __init__(self, engine_ref):
+        super().__init__(engine_ref, proposed_action="flag_sample")
+        self.submits = 0
+
+    def _turn(self, name, args):
+        if name != "submit_proposal":
+            return super()._turn(name, args)
+        from energymind_agent.llm.explainer import must_mention
+        self.submits += 1
+        eng = self.engine_ref()
+        terms = must_mention(eng._inquiry(eng.agent_state()))
+        text = ("The meter reads 999 V above its neighbours." if self.submits == 1 else
+                "The evidence does not separate the causes; still open or unevaluated: " + ", ".join(terms) + ".")
+        return super()._turn(name, {"summary": "Readings flagged pending a person's review.", "explanation": text,
+                                    "proposed_action": "flag_sample"})
+
+
+def test_claim_check_failure_gets_one_repair_turn(tmp_path):
+    env = Env(tmp_path)
+    holder: list = []
+    llm = _SubmitTwice(lambda: holder[0])
+    eng = env.engine(agent=planner_agent(lambda: holder[0], env.audit, llm=llm))
+    holder.append(eng)
+    res = eng.investigate(env.request)
+    checks = [r for r in env.audit.read() if r["type"] == "claim_check"]
+    assert checks and checks[0]["passed"] is False and checks[0]["repair"] is True
+    assert any("999" in f for f in checks[0]["failures"])
+    assert llm.submits == 2
+    assert res.proposal.explanation.generator == "llm" and res.proposal.explanation.claim_check == "passed"
+
+
+def test_each_agent_turn_is_a_checkpoint(tmp_path):
+    from energymind_agent.engine.common import SimulatedCrash
+    env = Env(tmp_path)
+    seen = {"n": 0}
+
+    def crash(point):
+        if point == "before:investigate":
+            seen["n"] += 1
+            if seen["n"] == 3:
+                raise SimulatedCrash(point)
+
+    try:
+        env.engine(crash=crash).investigate(env.request)
+    except SimulatedCrash:
+        pass
+    eng = env.engine()
+    mid = eng.snapshot(env.thread)
+    assert mid["case_file"]["steps"] == 2                 # two turns saved before the crash
+    done_tools = [t["tool"] for t in mid["case_file"]["turns"]]
+    res = eng.investigate(env.request)                    # resumes from the checkpoint
+    final = eng.snapshot(env.thread)["case_file"]["turns"]
+    assert [t["tool"] for t in final][:2] == done_tools    # the saved turns are not redone
+    assert res.proposal is not None

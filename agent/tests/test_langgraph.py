@@ -20,7 +20,7 @@ def cfg(eng, thread):
 def test_the_engine_is_a_compiled_langgraph_with_the_investigation_nodes(tmp_path):
     eng = Env(tmp_path).engine()
     assert isinstance(eng.graph, CompiledStateGraph)
-    assert {"validate", "plan", "act", "retrieve", "propose", "policy", "dispatch", "await"} <= set(eng.graph.get_graph().nodes)
+    assert {"validate", "context", "assess", "investigate", "propose", "policy", "dispatch", "await"} <= set(eng.graph.get_graph().nodes)
 
 
 def test_the_human_pause_is_a_langgraph_interrupt(tmp_path):
@@ -53,7 +53,8 @@ def test_every_node_is_checkpointed_before_the_next_one_runs(tmp_path):
     eng.investigate(env.request)
     history = list(eng.graph.get_state_history(cfg(eng, env.thread)))
     steps = [h.values["s"]["step"] for h in reversed(history) if h.values]
-    assert len(history) >= 8 and "retrieve" in steps and "policy" in steps and steps[-1] == "await"
+    assert len(history) >= 8 and "investigate" in steps and "policy" in steps and steps[-1] == "await"
+    assert steps.count("investigate") >= 2               # one checkpoint per agent turn
 
 
 def test_a_crash_resumes_from_the_last_checkpoint_not_from_the_start(tmp_path):
@@ -76,7 +77,7 @@ def test_a_worker_that_lost_its_lease_stops_before_touching_the_state(tmp_path):
     name = lease_name(env.thread)
 
     def stall(point):
-        if point == "before:act":
+        if point == "before:investigate":
             time.sleep(0.15)                            # a long GC pause / a frozen VM: the lease expires
             assert env.store.acquire_lease(name, "intruder", 60.0)
     slow = env.engine(lease_ttl_s=0.05, crash=stall)

@@ -338,6 +338,7 @@ class InvestigationSteps:
             r = self.gateway.call(c.ToolName.RETRIEVE_CASES, c.CaseQuery(
                 incident_id=req.incident.incident_id, incident_version=req.incident.incident_version,
                 signature=build_signature(v, results), equipment_class=state.get("equipment_class") or None,
+                text_query=(state.get("case_query_text") or None),
                 top_k=self.cfg.investigation.retrieval_top_k, scope_token=req.scope_token), ctx=ctx)
             if r.status == "ok":   # cases are hints: they never eliminate a hypothesis or count as a source
                 cert: c.EvidenceCertificate = r.value
