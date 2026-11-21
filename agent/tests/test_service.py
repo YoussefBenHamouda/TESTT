@@ -30,7 +30,8 @@ def build(tmp_path, *, truth="sensor_bias", ports_kw=None, **settings_kw):
                         **{**KEYS, **settings_kw})
     ports = Ports(context=world, evidence=world, checks=world, simulation=world, retrieval=world,
                   policy=LocalPolicyPort(policy, clock), approvals=approvals, **(ports_kw or {}))
-    app = create_app(settings, ports=ports, clock=clock, policy=policy)
+    from env import planner_agent
+    app = create_app(settings, ports=ports, clock=clock, policy=policy, agent=planner_agent)
     return TestClient(app), app, clock, approvals, world
 
 
@@ -191,7 +192,7 @@ def test_maintenance_gives_a_hung_investigation_its_fallback_proposal(tmp_path):
     from energymind_agent.engine import SimulatedCrash
 
     def stall(point):
-        if point == "before:act":
+        if point == "before:investigate":
             raise SimulatedCrash(point)
     req = app.state.coordinator.ingest(normalise_verdict(verdict_body()["verdict"], source_tz="UTC"), feeder_id="F1")
     app.state.engine.crash = stall

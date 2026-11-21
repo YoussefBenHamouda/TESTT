@@ -46,7 +46,8 @@ def app_client(tmp_path, monkeypatch):
                         approvals_url="http://approvals.test", **KEYS)
     ports = Ports(context=world, evidence=world, checks=world, simulation=world, retrieval=world,
                   policy=LocalPolicyPort(policy, clock), approvals=FakeApprovals(), node_context=NodeContext())
-    app = create_app(settings, ports=ports, clock=clock, policy=policy)
+    from env import planner_agent
+    app = create_app(settings, ports=ports, clock=clock, policy=policy, agent=planner_agent)
     return TestClient(app)
 
 

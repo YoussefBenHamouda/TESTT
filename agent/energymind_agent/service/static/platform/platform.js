@@ -58,6 +58,17 @@ function sentence(e) {
       const cut = (e.eliminated || []).length, sup = (e.supported || []).length;
       return [cut ? "cut" : sup ? "sup" : "", `<b>${esc(sp(e.source))}</b>${e.outcome ? ` <span class="muted">(${esc(String(e.outcome).slice(0, 120))})</span>` : ""}: ${sup ? `supports ${list(e.supported)}` : ""}${sup && cut ? "; " : ""}${cut ? `<span class="bad">rules out</span> ${list(e.eliminated)}` : ""}${!sup && !cut ? `<span class="muted">changes nothing</span>` : ""} <span class="ev">${(e.still_open || []).length} open</span>`];
     }
+    case "agent_turn": {
+      const why = e.reasoning ? `<details><summary class="muted">its reasoning</summary><div class="reason">${esc(e.reasoning)}</div></details>` : "";
+      if (!e.tool) return ["llm", `Agent turn ${e.n}: thinks aloud <span class="muted">${esc(String(e.said || "").slice(0, 160))}</span>${why}`];
+      const args = e.args ? Object.entries(e.args).map(([k, v]) => `${esc(k)}=<code>${esc(typeof v === "string" ? v : JSON.stringify(v))}</code>`).join(" ") : "";
+      return [e.ok ? "llm" : "cut", `Agent turn ${e.n}: calls <code>${esc(e.tool)}</code> ${args} → ${e.ok ? `<span class="good">ok</span>` : `<span class="warn">${esc(String(e.error || "error").slice(0, 120))}</span>`}${e.evidence_id ? ` <span class="ev">${esc(e.evidence_id)}</span>` : ""}${e.tokens ? ` <span class="ev">${e.tokens} tok</span>` : ""}${why}`];
+    }
+    case "agent_finished": return [e.submitted ? "sup" : "cut", e.submitted ? `The agent concluded after <b>${e.turns}</b> turns (${e.tokens} tokens)` : `Agent unavailable: ${esc(e.unavailable || "")}`];
+    case "agent_unavailable": return ["cut", `The LLM could not answer: ${esc(e.reason || "")}`];
+    case "agent_recommendation": return ["pol", `The agent recommends <code>${esc(e.proposed)}</code>: <b>${esc(e.outcome)}</b> <span class="muted">${esc(e.reason || "")}</span>`];
+    case "claim_check": return [e.passed ? "sup" : "cut", e.passed ? `Explanation passed the claim checker` : `Claim checker rejected the agent's explanation${e.repair ? " (one repair turn)" : ""}: <span class="muted">${esc((e.failures || []).slice(0, 2).join("; "))}</span>`];
+    case "operator_question": return ["pol", `An operator asked the agent: <b>${esc(e.question || "")}</b>`];
     case "plan": return ["", e.next === "run_check"
       ? `Chooses check <code>${esc(e.check)}</code>${e.chosen_by === "llm" ? ` <span class="tag llm">LLM</span>` : ""}: ${esc(e.reason || "")}`
       : e.next === "simulate" ? `Simulates a hypothesis: ${esc(e.reason || "")}` : `Stops investigating: ${esc(sp(e.reason || ""))}`];
@@ -304,6 +315,7 @@ function caseFile(d, extra = {}) {
         <ul>${acts || `<li class="muted">no action yet</li>`}</ul><div id="decOut" class="hint"></div></div>
     </div>
     <h4>How the agent reasoned</h4><ol class="timeline">${steps || `<li class="muted">no trace yet</li>`}</ol>
+    ${extra.readOnly ? "" : `<div class="ask"><input id="askIn" maxlength="500" placeholder="Ask the agent a question about this case (operator key)"> <button id="askBtn" class="small">ask</button> <span id="askOut" class="hint"></span></div>`}
     <h4>Physical laws on this house and window</h4>${lawTable(d.law_report)}
     <h4>Causes</h4>${board(p)}
     <h4>Explanation for the operator ${ex.generator ? `<span class="tag ${ex.generator === "llm" ? "llm" : "tpl"}">${ex.generator === "llm" ? `written by ${esc(ex.llm_model || "the LLM")}, claim-checked` : "template"}</span>` : ""}</h4>
@@ -319,7 +331,19 @@ async function openIncident(id) {
     const res = d.resource;
     $("caseFile").innerHTML = caseFile(d, { header: `<h3>${esc(res.incident_id)} · version ${res.incident_version} · ${esc(sp(res.state))} <span class="muted">${esc(id)}</span></h3>` });
     $("caseFile").querySelectorAll("button[data-dec]").forEach((b) => b.onclick = () => decide(id, b.dataset.h, b.dataset.dec));
+    const ab = $("askBtn"); if (ab) ab.onclick = () => askAgent(id);
   } catch (e) { $("caseFile").innerHTML = `<div class="empty bad">${esc(e.message)}</div>`; }
+}
+async function askAgent(id) {
+  const q = ($("askIn").value || "").trim();
+  if (!q) return;
+  try {
+    const r = await api(`/v1/investigations/${encodeURIComponent(id)}/questions`, { method: "POST", body: JSON.stringify({ question: q }) });
+    $("askOut").innerHTML = `<span class="good">The agent is investigating again (version ${r.incident_version}).</span>`;
+    setTimeout(() => openIncident(r.investigation_id), 1500);
+  } catch (e) {
+    $("askOut").innerHTML = `<span class="bad">${e.status === 403 ? "Asking needs the OPERATOR key." : esc(e.message)}</span>`;
+  }
 }
 async function decide(id, hash, decision) {
   let reason = "";

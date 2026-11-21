@@ -137,3 +137,6 @@ h4 { margin: 18px 0 8px; font-size: 13px; }
 .int .dot.built-in { background: var(--accent); } .int .dot.off { background: var(--warn); }
 .int dl { display: grid; grid-template-columns: 90px 1fr; gap: 3px 10px; font-size: 12px; margin: 8px 0 0; }
 .int dt { color: var(--muted); } .int dd { margin: 0; word-break: break-word; }
+
+.ask{margin:8px 0 16px;display:flex;gap:6px;align-items:center}.ask input{flex:1;min-width:0}
+.reason{white-space:pre-wrap;font-size:12px;opacity:.8;margin:4px 0 0 12px}

@@ -23,7 +23,7 @@ from pathlib import Path
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 import energymind_contracts as c
 
@@ -45,6 +45,18 @@ from .metrics import Metrics, MeteredAudit
 log = logging.getLogger("energymind.service")
 
 
+class QuestionIn(BaseModel):
+    """An operator's question to the agent (sypen design 5.8)."""
+    question: str = Field(min_length=1, max_length=500)
+
+    @field_validator("question")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("the question is empty")
+        return v
+
+
 class VerdictIn(BaseModel):
     verdict: dict
     feeder_id: str | None = None      # optional: the grid service is authoritative; a disagreeing claim is refused
@@ -52,7 +64,7 @@ class VerdictIn(BaseModel):
 
 
 def create_app(settings: Settings, *, ports: Ports, clock=None, policy=None, llm=None,
-               config: RuntimeConfig | None = None) -> FastAPI:
+               config: RuntimeConfig | None = None, agent="build") -> FastAPI:
     # scope tokens travel in query strings (contract): httpx would log them with every request URL at INFO
     logging.getLogger("httpx").setLevel(logging.WARNING)
     # a setting may hold several comma-separated keys: a key is rotated by adding the new one next to the old, moving
@@ -82,7 +94,12 @@ def create_app(settings: Settings, *, ports: Ports, clock=None, policy=None, llm
     executor = SandboxExecutor(store, clock, estimates=ports.estimates, scope=scope)
     ports = dataclasses.replace(ports, execution=ports.execution or executor)
     coordinator = LocalIncidentCoordinator(store, clock, scope, policy, config=cfg, grid=ports.grid)
-    engine = Engine(ports, store, clock, audit, policy, scope, coordinator=coordinator,
+    if agent == "build":                 # production builds the real one; tests pass an AgentRuntime, None, or a factory
+        from ..harness.wiring import build_agent
+        agent = build_agent(settings, cfg, audit)
+    elif callable(agent):                # factory(engine_ref, audit, cfg): a test agent that needs the engine
+        agent = agent(lambda: engine, audit, cfg)
+    engine = Engine(ports, store, clock, audit, policy, scope, coordinator=coordinator, agent=agent,
                     llm=llm if llm is not None else build_llm(settings, clock), language=settings.language,
                     execution_mode=settings.execution_mode, config=cfg,
                     checkpointer=make_checkpointer(settings.checkpoint_target, pool_max=settings.checkpoint_pool_max)
@@ -165,6 +182,7 @@ def create_app(settings: Settings, *, ports: Ports, clock=None, policy=None, llm
     app.state.store, app.state.audit, app.state.engine = store, audit, engine
     app.state.executor, app.state.metrics, app.state.coordinator = executor, metrics, coordinator
     app.state.clock, app.state.maintenance = clock, maintenance
+    app.state.settings, app.state.ports, app.state.policy = settings, ports, policy
     app.state.watch, app.state.watch_pool, app.state.watch_thread = watch, watch_pool, None
 
     @app.middleware("http")
@@ -215,6 +233,8 @@ def create_app(settings: Settings, *, ports: Ports, clock=None, policy=None, llm
         if reasons:
             return JSONResponse(status_code=503, content={"ready": False, "reasons": reasons})
         degraded = []
+        if engine.agent is None:
+            degraded.append("agent: no LLM configured, every case ends 'agent unavailable' (flag + inspection)")
         health = engine.llm_health()
         if not health["configured"]:
             degraded.append("llm: not configured (templates only)")
@@ -267,6 +287,19 @@ def create_app(settings: Settings, *, ports: Ports, clock=None, policy=None, llm
         if ports.approvals is None:
             raise EngineError("DEPENDENCY_UNAVAILABLE", "no approval service configured")
         return engine.resume(investigation_id, body).model_dump(mode="json")
+
+    @app.get("/v1/investigations/{investigation_id}/trace")
+    def trace(investigation_id: str, _: str = Depends(require())):
+        return engine.trace_of(investigation_id)
+
+    @app.post("/v1/investigations/{investigation_id}/questions", status_code=202)
+    def ask(investigation_id: str, body: QuestionIn, background: BackgroundTasks,
+            role: str = Depends(require("operator", "ops"))):
+        newer = engine.ask(investigation_id, body.question.strip(), operator_id=role)
+        thread = engine.accept(newer)
+        background.add_task(investigate_safely, newer)
+        return {"incident_id": newer.incident.incident_id, "incident_version": newer.incident.incident_version,
+                "investigation_id": thread}
 
     # ---------------- events (report Table 9): outbox, at-least-once ----------------
     @app.get("/v1/events")
