@@ -8,7 +8,7 @@ try {
     $py = Join-Path $root ".venv\Scripts\python.exe"
     & $py -m pip install -q --upgrade pip
     & $py -m pip install -q -r detector\bundle\requirements.txt
-    & $py -m pip install -q -e "contracts[dev]" -e "physics[dev]" -e "services[dev,ml]" -e "agent[dev,postgres]"
+    & $py -m pip install -q -e "contracts[dev]" -e "physics[dev]" -e "knowledge[dev]" -e "services[dev,ml]" -e "agent[dev,postgres]"
     & $py -m pip install -q "neo4j==6.4.1" "qdrant-client==1.20.0" "fastembed==0.9.1"
     if (-not (Test-Path .env)) { Copy-Item .env.example .env; Write-Host "created .env from .env.example: fill it in" }
     Write-Host "bootstrap done: $py"
