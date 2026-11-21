@@ -46,10 +46,16 @@ def _distance(a: dict[str, float], b: dict[str, float]) -> float:
     return float(np.linalg.norm(va - vb) / np.sqrt(len(keys)))
 
 
+def _card_summary(case: dict) -> str:
+    return (f"Reviewed case: verified cause {case['verified_cause']}; checks that separated it: "
+            f"{', '.join(case['supported_checks']) or 'none'}; scope {case['scope']}.")
+
+
 class CaseLibrary:
-    def __init__(self, state_dir: Path, *, certificate_ttl_s: int = 900):
+    def __init__(self, state_dir: Path, *, certificate_ttl_s: int = 900, index=None):
         self.kv = KV(Path(state_dir) / "cases.db")
         self.ttl = certificate_ttl_s
+        self.index = index          # energymind_knowledge.cases_index.CasesIndex, or None (JSON-card ranking)
 
     # ---- candidates and review
     def submit(self, cand: c.CaseCandidate) -> dict:
@@ -86,6 +92,9 @@ class CaseLibrary:
                 "reviewer_id": reviewer, "valid_until": cand["expires_at"],
                 "source_hash": c.sha256_of({k: cand[k] for k in ("verified_cause", "equipment_class", "signature",
                                                                  "supported_checks")})}
+        case["summary"] = _card_summary(case)
+        if self.index is not None:
+            self.index.upsert(case)                          # indexed before it is announced as approved
         self.kv.put("cases", case_id, case)
         cand["status"] = "approved"
         self.kv.put("candidates", candidate_id, cand)
@@ -95,6 +104,8 @@ class CaseLibrary:
         case = self.kv.get("cases", case_id)
         if case is None:
             raise KeyError(case_id)
+        if self.index is not None:
+            self.index.revoke(case_id)                       # retrieval is blocked in the index first
         case.update(status="revoked", revoked_reason=reason, revoked_by=reviewer)
         self.kv.put("cases", case_id, case)               # retrieval is blocked from this write on
         return self._reference(case, reason=reason)
@@ -110,6 +121,11 @@ class CaseLibrary:
     # ---- retrieval
     def query(self, q: c.CaseQuery) -> c.EvidenceCertificate:
         now = datetime.now(timezone.utc)
+        if self.index is not None:                           # Qdrant: text + signature, fused (raises if down)
+            found = self.index.search(q.text_query or "", q.signature, equipment_class=q.equipment_class, k=q.top_k)
+            return c.EvidenceCertificate(certificate_id="CERT-" + uuid.uuid4().hex[:10], incident_id=q.incident_id,
+                                         incident_version=q.incident_version, hits=found,
+                                         expires_at=now + timedelta(seconds=self.ttl))
         hits = []
         for case in self.kv.all("cases"):
             if case["status"] != "approved" or datetime.fromisoformat(case["valid_until"]) <= now:
@@ -126,8 +142,7 @@ class CaseLibrary:
                 verified_cause=case["verified_cause"], equipment_class=case["equipment_class"],
                 supported_checks=case["supported_checks"], review_status="approved", valid_until=case["valid_until"],
                 source_hash=case["source_hash"], staged_gate_passed=gate,
-                summary=f"Reviewed case: verified cause {case['verified_cause']}; checks that separated it: "
-                        f"{', '.join(case['supported_checks']) or 'none'}; scope {case['scope']}.")))
+                summary=case.get("summary") or _card_summary(case))))
         hits.sort(key=lambda x: x[0])
         return c.EvidenceCertificate(certificate_id="CERT-" + uuid.uuid4().hex[:10], incident_id=q.incident_id,
                                      incident_version=q.incident_version, hits=[h for _, h in hits[:q.top_k]],
@@ -139,9 +154,22 @@ def _reviewers() -> dict[str, str]:
     return {key: rid for rid, key in (x.split(":", 1) for x in raw.split(",") if ":" in x)}
 
 
+def index_from_env():
+    """The Qdrant index when QDRANT_URL (server) or EMS_QDRANT_PATH (embedded folder) is set, else None."""
+    url, path = os.environ.get("QDRANT_URL"), os.environ.get("EMS_QDRANT_PATH")
+    if not (url or path):
+        return None
+    from energymind_knowledge.cases_index import CasesIndex, FastEmbedEmbedder
+    from ..settings import load_yaml
+    cfg = load_yaml("cases.yaml")
+    emb = FastEmbedEmbedder(cfg["embedder"]["model"], int(cfg["embedder"]["dim"]))
+    return CasesIndex(embedder=emb, url=url, timeout_s=cfg["timeout_s"]) if url else CasesIndex(embedder=emb, path=path)
+
+
 def create_app(lib: CaseLibrary | None = None, scope: ScopeVerifier | None = None,
                reviewers: dict[str, str] | None = None) -> FastAPI:
-    lib = lib or CaseLibrary(Path(os.environ.get("EMS_STATE_DIR") or ROOT / "data" / "work" / "cases"))
+    lib = lib or CaseLibrary(Path(os.environ.get("EMS_STATE_DIR") or ROOT / "data" / "work" / "cases"),
+                             index=index_from_env())
     scope = scope or scope_from_env()
     reviewers = reviewers if reviewers is not None else _reviewers()
     app = FastAPI(title="EnergyMind shared case library (stand-in)", version=c.CONTRACT_VERSION)
@@ -190,7 +218,12 @@ def create_app(lib: CaseLibrary | None = None, scope: ScopeVerifier | None = Non
     def query(q: c.CaseQuery, request: Request):
         if not scope.covers(q.scope_token, None):
             return error("UNAUTHORIZED_SCOPE", "invalid scope token", request)
-        return lib.query(q).model_dump(mode="json")
+        try:
+            return lib.query(q).model_dump(mode="json")
+        except Exception as exc:  # noqa: BLE001 - CasesUnavailable or a transport failure: say so, never "no hit"
+            if type(exc).__name__ != "CasesUnavailable":
+                raise
+            return error("DEPENDENCY_UNAVAILABLE", str(exc)[:300], request)
 
     install_chaos(app)
     return app
