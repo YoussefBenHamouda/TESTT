@@ -47,10 +47,29 @@ def secrets_file() -> dict[str, str]:
     return have
 
 
+def root_env() -> dict[str, str]:
+    """The repository's .env (git-ignored): the Groq key and the knowledge stores' addresses and passwords."""
+    out = {}
+    path = ROOT / ".env"
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if "=" in line and not line.strip().startswith("#"):
+                k, v = line.split("=", 1)
+                if v.strip():
+                    out[k.strip()] = v.strip()
+    return out
+
+
+def knowledge_env() -> dict[str, str]:
+    """NEO4J_* and QDRANT_URL when .env (or the shell) configures them; empty = the stand-ins serve context and cases."""
+    e = {**root_env(), **{k: v for k, v in os.environ.items() if k.startswith(("NEO4J_", "QDRANT_"))}}
+    return {k: e[k] for k in ("NEO4J_URI", "NEO4J_USER", "NEO4J_PASSWORD", "QDRANT_URL") if e.get(k)}
+
+
 def ports() -> dict[str, int]:
     base = int(os.environ.get("EM_STACK_BASE_PORT", "8100"))
     return {"agent": int(os.environ.get("EM_STACK_AGENT_PORT", "8000")), "feeder": base + 1, "cases": base + 2,
-            "approvals": base + 3, "bench": base + 5, "replay": base + 6}
+            "approvals": base + 3, "bench": base + 5, "replay": base + 6, "graph": base + 7}
 
 
 _HOUSE_IDS = ("import csv; from pathlib import Path; from energymind_services.settings import load_dataset_config; "
@@ -89,9 +108,14 @@ def env_for(s: dict[str, str], p: dict[str, int], state: Path) -> dict[str, dict
     # contract's integration path; here our own endpoints) instead of the local files
     http_store = {"EMS_MEASUREMENTS_URL": url["feeder"], "EMS_NODE_CONTEXT_URL": url["feeder"]} \
         if os.environ.get("EM_STACK_HTTP_STORE") else {}
+    k = knowledge_env()
+    neo4j = {x: k[x] for x in ("NEO4J_URI", "NEO4J_USER", "NEO4J_PASSWORD") if x in k} if "NEO4J_PASSWORD" in k else {}
+    graph_urls = {"EM_NODE_CONTEXT_URL": url["graph"]} if neo4j else {}      # node context + explorer from Neo4j
     return {
+        "graph": {**svc, **neo4j},
         "feeder": {**svc, "EMS_STATE_DIR": str(state / "feeder"), **http_store},
         "cases": {**svc, "EMS_STATE_DIR": str(state / "cases"), "EMS_CURATION_KEY": s["CURATION_KEY"],
+                  **({"QDRANT_URL": k["QDRANT_URL"]} if "QDRANT_URL" in k else {}),
                   "EMS_REVIEWER_KEYS": f"rev-1:{s['REVIEWER_KEY']}"},
         "approvals": {**svc, "EMS_STATE_DIR": str(state / "approvals"), "EMS_AGENT_URL": url["agent"],
                       "EMS_AGENT_APPROVALS_KEY": s["APPROVALS_KEY"], "EMS_OPERATOR_KEYS": f"op-console:{s['OPERATOR_KEY']}"},
@@ -109,7 +133,7 @@ def env_for(s: dict[str, str], p: dict[str, int], state: Path) -> dict[str, dict
                   "EM_BENCH_API_KEY": s["BENCH_KEY"], "EM_SERVICES_ADMIN_KEY": s["ADMIN_KEY"],
                   "EM_TESTBENCH_OPERATOR_KEY": s["OPERATOR_KEY"], "EM_OPERATOR_API_KEY": s["OPERATOR_KEY"], "EM_PORT": str(p["agent"]),
                   "EM_MAINTENANCE_INTERVAL_S": "5", "EM_REPLAY_URL": url["replay"],
-                  "EM_REPLAY_ADMIN_KEY": s["ADMIN_KEY"], **watch_env()},
+                  "EM_REPLAY_ADMIN_KEY": s["ADMIN_KEY"], **graph_urls, **watch_env()},
     }
 
 
@@ -143,6 +167,13 @@ def start(state: Path | None = None, *, quiet: bool = False) -> tuple[list[subpr
                                       cwd=SERVICES, env=envs["replay"], stdout=out, stderr=out))
         for name in ("feeder", "cases", "approvals", "bench", "replay"):
             wait(f"http://127.0.0.1:{p[name]}/healthz", name)
+        if envs["graph"].get("NEO4J_PASSWORD"):         # the grid graph: load the served feeder, then serve it
+            subprocess.run([str(SPY), "-m", "energymind_services.graph.load"], cwd=SERVICES, env=envs["graph"],
+                           check=True, stdout=out, stderr=out)
+            procs.append(subprocess.Popen([str(SPY), "-m", "uvicorn", "energymind_services.graph.app:app",
+                                           "--port", str(p["graph"]), "--log-level", "warning"],
+                                          cwd=SERVICES, env=envs["graph"], stdout=out, stderr=out))
+            wait(f"http://127.0.0.1:{p['graph']}/healthz", "graph")
         procs.append(subprocess.Popen([str(APY), "-m", "energymind_agent.service"], cwd=AGENT, env=envs["agent"],
                                       stdout=out, stderr=out))
         wait(f"http://127.0.0.1:{p['agent']}/healthz", "agent")
