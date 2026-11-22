@@ -15,8 +15,12 @@ from pathlib import Path
 
 import httpx
 import yaml
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse, RedirectResponse
+import json
+import queue
+import time
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 
 from .evidence import last_version, load_case, load_impact
 from .operator import ALL_STATES, _origin, investigation_detail
@@ -41,7 +45,7 @@ def _url(settings, port: dict) -> str | None:
 
 
 def build_router(engine, store, audit, settings, require, ports, cfg_path: str | None = None,
-                 scope=None) -> APIRouter:
+                 scope=None, bus=None, role_of=None) -> APIRouter:
     pcfg = load_platform_config(cfg_path or settings.platform_config_path)
     live = pcfg["live"]
     r = APIRouter()
@@ -110,6 +114,69 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
         page_ = rows[after:after + live["events_page"]]
         return {"events": [{"seq": after + i, **{k: v for k, v in e.items() if k not in _HIDDEN}}
                            for i, e in enumerate(page_)], "next": after + len(page_), "total": len(rows)}
+
+    # ---------------- the live stream (server-sent events) ----------------
+    @r.get("/v1/platform/stream")
+    def stream(request: Request, key: str | None = None, after: int | None = None, budget: int = 1,
+               max_events: int | None = None, last_event_id: str | None = Header(default=None)):
+        """Audit entries pushed as they are written (`id:` = their position in the log, so a reconnecting browser's
+        Last-Event-ID resumes exactly), and the LLM budget every few seconds. EventSource cannot send headers: the
+        key comes in the query."""
+        if role_of is None or bus is None:
+            raise HTTPException(503, "live stream not available")
+        role = role_of(key or request.headers.get("x-api-key"))
+        if role not in ("operator", "ops"):
+            raise HTTPException(403, f"role '{role}' may not read the platform")
+        q = bus.subscribe()                          # before reading the backlog: nothing falls in between
+        rows = audit.read()
+        if last_event_id and last_event_id.strip().isdigit():
+            start = int(last_event_id) + 1
+        elif after is not None:
+            start = after
+        else:
+            start = max(0, len(rows) - live["events_page"])
+        every, keep = float(live["stream_budget_s"]), float(live["stream_keepalive_s"])
+
+        def msg(event: str, data: dict, seq: int | None = None) -> str:
+            head = f"id: {seq}\n" if seq is not None else ""
+            return f"{head}event: {event}\ndata: {json.dumps(data, default=str, ensure_ascii=False)}\n\n"
+
+        def gen():
+            sent, last = 0, start - 1
+            try:
+                for seq in range(max(start, 0), len(rows)):
+                    yield msg("audit", {"seq": seq, **{k: v for k, v in rows[seq].items() if k not in _HIDDEN}}, seq)
+                    last, sent = seq, sent + 1
+                    if max_events and sent >= max_events:
+                        return
+                next_budget = time.monotonic()
+                quiet_since = time.monotonic()
+                while True:
+                    now = time.monotonic()
+                    if budget and now >= next_budget:
+                        yield msg("budget", engine.agent_budget())
+                        next_budget, sent = now + every, sent + 1
+                        if max_events and sent >= max_events:
+                            return
+                    try:
+                        seq, entry = q.get(timeout=max(0.05, min(next_budget - time.monotonic() if budget else keep,
+                                                                    keep)))
+                    except queue.Empty:
+                        if time.monotonic() - quiet_since >= keep:
+                            yield ": keep-alive\n\n"
+                            quiet_since = time.monotonic()
+                        continue
+                    if seq <= last:
+                        continue
+                    yield msg("audit", {"seq": seq, **{k: v for k, v in entry.items() if k not in _HIDDEN}}, seq)
+                    last, sent, quiet_since = seq, sent + 1, time.monotonic()
+                    if max_events and sent >= max_events:
+                        return
+            finally:
+                bus.unsubscribe(q)
+
+        return StreamingResponse(gen(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     @r.get("/v1/platform/feeder", dependencies=read)
     def feeder():

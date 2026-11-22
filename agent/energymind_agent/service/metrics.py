@@ -99,12 +99,18 @@ class Metrics:
 class MeteredAudit:
     """Audit log wrapper: counts each successfully written entry, delegates everything else."""
 
-    def __init__(self, audit, metrics: Metrics):
-        self._audit, self._metrics = audit, metrics
+    def __init__(self, audit, metrics: Metrics, bus=None):
+        self._audit, self._metrics, self._bus = audit, metrics, bus
+        self._seq_lock = threading.Lock()
+        self._seq = len(audit.read()) if bus is not None else 0       # the next entry's position in the log
 
     def append(self, entry: dict) -> str:
-        h = self._audit.append(entry)
+        with self._seq_lock:                  # the position and the write stay in step for the live stream
+            h = self._audit.append(entry)
+            seq, self._seq = self._seq, self._seq + 1
         self._metrics.observe(entry)
+        if self._bus is not None:
+            self._bus.publish(seq, entry)
         return h
 
     def __getattr__(self, name):

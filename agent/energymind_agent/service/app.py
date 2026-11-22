@@ -88,7 +88,9 @@ def create_app(settings: Settings, *, ports: Ports, clock=None, policy=None, llm
     data.mkdir(parents=True, exist_ok=True)
     store = Store(data / "agent.db")
     metrics = Metrics(store, clock)
-    audit = MeteredAudit(JsonlAudit(data / "audit.jsonl", clock), metrics)
+    from .bus import AuditBus
+    bus = AuditBus(max_queue=1000)
+    audit = MeteredAudit(JsonlAudit(data / "audit.jsonl", clock), metrics, bus=bus)
     scope = HmacScope(settings.hmac_secret.get_secret_value().encode(), clock,
                       default_ttl_s=cfg.investigation.deadline_s + cfg.coordination.scope_ttl_extra_s)
     executor = SandboxExecutor(store, clock, estimates=ports.estimates, scope=scope)
@@ -350,7 +352,8 @@ def create_app(settings: Settings, *, ports: Ports, clock=None, policy=None, llm
         from .operator import build_router as operator_router
         from .platform import build_router as platform_router
         app.include_router(operator_router(engine, store, settings, require, cfg))
-        app.include_router(platform_router(engine, store, audit, settings, require, ports, scope=scope))
+        app.include_router(platform_router(engine, store, audit, settings, require, ports, scope=scope, bus=bus,
+                                           role_of=role_of))
 
     # ---------------- test bench (dev / demo only) ----------------
     if settings.testbench:

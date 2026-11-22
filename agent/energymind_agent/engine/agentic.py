@@ -149,6 +149,14 @@ class AgenticSteps:
             return forced
         return None
 
+    def agent_budget(self) -> dict:
+        """The agent's model and its live LLM budget (the platform's header)."""
+        if self.agent is None:
+            return {"model": None, "spec": None}
+        lim = getattr(self.agent.loop.llm, "limiter", None)
+        return {"model": self.agent.spec.model, "spec": self.agent.spec.name,
+                **(lim.snapshot() if lim is not None else {})}
+
     def agent_state(self) -> dict | None:
         """The investigation state while an agent turn runs on this thread (None otherwise)."""
         return getattr(self._agent_local, "state", None)

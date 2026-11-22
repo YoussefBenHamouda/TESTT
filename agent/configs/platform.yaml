@@ -7,6 +7,8 @@ live:
   incidents: 200            # investigations listed, newest first
   probe_timeout_s: 3        # how long the integrations page waits for each service
   scope_ttl_s: 60           # life of the read token the platform signs to draw the feeder from the node context
+  stream_budget_s: 3        # the live stream sends the LLM budget this often
+  stream_keepalive_s: 15    # a comment line this often keeps proxies from closing a quiet stream
 ports:
   - port: detector_source
     title: Detector verdicts (the ML model on each node)

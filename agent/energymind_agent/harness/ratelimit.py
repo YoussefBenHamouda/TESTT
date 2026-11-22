@@ -44,6 +44,16 @@ class RateLimiter:
     def __repr__(self) -> str:
         return f"RateLimiter(tokens={self._tokens:.0f}/{self.limit_tokens}, requests={self._requests:.0f})"
 
+    def snapshot(self) -> dict:
+        """What the platform shows of the LLM budget right now."""
+        with self._lock:
+            now = self._now()
+            self._refill(now)
+            return {"tokens_remaining": int(max(self._tokens, 0)), "tokens_limit": self.limit_tokens,
+                    "reset_in_s": round(max(self._tokens_reset - now, 0.0), 1) if self._tokens_reset else None,
+                    "requests_remaining": int(max(self._requests, 0)), "requests_limit": self.limit_requests,
+                    "waiting": len(self._queue)}
+
     # ------------------------------------------------------------------ state
     def _refill(self, now: float) -> None:
         if self._tokens_reset is not None and now >= self._tokens_reset:
