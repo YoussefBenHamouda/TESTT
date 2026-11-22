@@ -19,4 +19,5 @@ stream:
   windows_posted_per_node: 1    # newest windows of each house per event; every post is an incident version (an
                                 # investigation, maybe LLM calls) until sub-project 3 adds episode memory
   explain: {methods: [shap], attach: best_fidelity}      # methods: [] = no explanations
-  wait: {poll_s: 2, wait_s: 240, settled: [awaiting_approval, closed, unresolved, superseded, rejected_input]}
+  wait: {poll_s: 2, wait_s: 720,   # sypen: the LLM agent on the free Groq tier needs up to deadline_s (600 s)
+         settled: [awaiting_approval, closed, unresolved, superseded, rejected_input]}

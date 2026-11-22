@@ -32,7 +32,9 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--out", default=str(SERVICES_RESULTS_DIR / "ml_impact.json"))
     a = ap.parse_args()
-    os.environ["EM_LLM_ENABLED"], os.environ["EM_LLM_REQUIRED"] = "false", "false"
+    # sypen: the LLM agent investigates (there is no rules-only agent any more); its cases are counted as concluded or
+    # unavailable in the summary, so a run that hits the Groq quota says so instead of scoring fallbacks as the agent
+    os.environ["EM_LLM_ENABLED"], os.environ["EM_LLM_REQUIRED"] = "true", "true"
     state = Path(tempfile.mkdtemp(prefix="em-ml-impact-"))
     procs, s, p = run_stack.start(state, quiet=True)
     try:

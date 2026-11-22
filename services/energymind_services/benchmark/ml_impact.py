@@ -118,7 +118,10 @@ def score_events(events: list[dict], labels: pd.DataFrame, tz: str, th: dict) ->
             "cause_supported": any(h["status"] == "supported" for h in rel) if truth in CELLS else None,
             "cause_ruled_out": (bool(rel) and all(h["status"] == "eliminated" for h in rel)) if truth in CELLS else None,
             "status": prop.get("status"), "state": res.get("state"), "no_proposal": not prop,
-            "seconds": ev.get("seconds"), "errors": len(ev.get("errors") or [])})
+            "seconds": ev.get("seconds"), "errors": len(ev.get("errors") or []),
+            # sypen: did the LLM agent conclude, or did the case fall back (no key, quota or deadline)?
+            "agent_concluded": bool(prop) and not str(res.get("error") or "").startswith("agent unavailable"),
+            "llm_calls": res.get("llm_calls_used")})
     return rows
 
 
@@ -156,6 +159,14 @@ def summarise(rows: dict[str, list[dict]]) -> dict:
             "latency_p50_s": round(float(np.percentile(secs, 50)), 1) if secs else None,
             "latency_p95_s": round(float(np.percentile(secs, 95)), 1) if secs else None,
             "by_truth": by}
+        if arm == "agent":
+            done = [r for r in rs if r.get("agent_concluded")]
+            calls = [r["llm_calls"] for r in done if r.get("llm_calls")]
+            out[arm]["agent_concluded"] = len(done)
+            out[arm]["agent_unavailable"] = len(rs) - len(done)
+            out[arm]["llm_calls_p50"] = float(np.percentile(calls, 50)) if calls else None
+            if done and len(done) < len(rs):        # the same metrics on the cases the agent itself concluded
+                out["agent_concluded_only"] = summarise({"agent": done})["agent"]
     return out
 
 
