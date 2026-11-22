@@ -107,6 +107,7 @@ class AgentLoop:
             self._audit({"type": "agent_turn", "incident_id": case.incident_id, "n": case.steps, "tool": call.name,
                          "args": args if call.name != "submit_proposal" else {"proposed_action": args.get("proposed_action")},
                          "ok": out.ok, "error": (out.error or "")[:300], "evidence_id": out.evidence_id,
+                         "result": summarise(out, self.spec.result_chars) if call.name != "submit_proposal" else "",
                          "tokens": share, "latency_ms": reply.latency_ms if i == 0 else 0,
                          "reasoning": (reply.reasoning or "")[:1000] if i == 0 else ""})
             if out.ok and out.terminal_payload is not None:

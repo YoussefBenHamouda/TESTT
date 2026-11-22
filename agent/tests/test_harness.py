@@ -227,3 +227,11 @@ def test_plenty_of_time_offers_every_tool(tmp_path):
     import time
     loop.step(case, env, deadline=time.monotonic() + loop.spec.finish_reserve_s * 10)
     assert len(llm.offered[-1]) > 1
+
+
+def test_each_audited_turn_carries_its_result_summary_for_the_live_page(tmp_path):
+    llm = ReplayLLM([turn(tc("evaluate_laws", {"node_id": "house_07"})), turn(tc("submit_proposal", DRAFT))])
+    loop, case, env, audit = setup(tmp_path, llm)
+    run(loop, case, env)
+    first = next(r for r in audit.read() if r["type"] == "agent_turn")
+    assert "E-L1" in first["result"] and "L6_branch_kvl" in first["result"]

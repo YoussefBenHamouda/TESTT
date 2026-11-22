@@ -1,0 +1,230 @@
+// The case column: what the detector said, every agent turn as it lands, what the agent concluded, and the gate
+// (claim check, policy, you). Live turns come from the stream; the rest is read from the service.
+
+import { get, post, ApiError } from "./api.js";
+import { esc, toolSentence, causeName, lawName, checkName, actionName, LABELS, pct } from "./words.js";
+import { trailHtml } from "./trail.js";
+
+const turnFrom = (t) => ({
+  n: t.n, tool: t.tool, args: t.args || {}, ok: t.ok !== false, error: t.error || "",
+  evidence: t.evidence_id || null, tokens: t.tokens || 0, reasoning: t.reasoning || "",
+  said: t.content || t.said || "", result: t.result_summary ?? t.result ?? "",
+});
+
+function parse(text) { try { return JSON.parse(text); } catch { return null; } }
+
+// what the tool answered, said the way an engineer would read it
+function found(tool, text) {
+  const r = parse(text);
+  if (!r) return text ? esc(String(text).slice(0, 180)) : "";
+  if (r.ok === false) return "";
+  switch (tool) {
+    case "evaluate_laws": {
+      const laws = Object.entries(r.laws || {});
+      const by = (s) => laws.filter(([, v]) => v.status === s).map(([k]) => esc(lawName(k)));
+      const v = by("violated"), ok = by("verified"), na = laws.length - v.length - ok.length;
+      return [v.length ? `<b>violated</b>: ${v.join(", ")}` : "no law violated",
+        ok.length ? `held: ${ok.join(", ")}` : "", na ? `${na} could not be checked with this grid data` : ""]
+        .filter(Boolean).join("; ");
+    }
+    case "run_check": {
+      const moved = Object.entries(r.causes_changed || {}).map(([c, s]) =>
+        `${s === "eliminated" ? "ruled out" : s} ${esc(causeName(c))}`);
+      return `${esc(String(r.outcome || "").replaceAll("_", " "))}${moved.length ? `: ${moved.join(", ")}` : ""}`;
+    }
+    case "get_node_context":
+      return `${esc(r.neighbours_total ?? (r.neighbours || []).length)} electrical neighbours, ${esc((r.supply_path || []).length)} cable sections to the transformer${r.own_meter ? `, meter ${esc(r.own_meter.meter_id)}` : ""}`;
+    case "explore_grid":
+      return r.path ? `${esc(r.path.length)} cable sections` : r.assets ? `${esc(r.assets.length)} houses nearby`
+        : r.meters ? `${esc(r.meters.length)} meters` : "the graph answered";
+    case "get_measurements": {
+      const n = Object.keys(r.series || {}).length;
+      return `${n} series${(r.unavailable || []).length ? `, ${r.unavailable.length} not measured` : ""}`;
+    }
+    case "search_cases": return `${esc((r.cases || []).length)} reviewed case${(r.cases || []).length === 1 ? "" : "s"}`;
+    case "simulate_hypothesis": return `fit residual ${esc(r.fit_residual)}`;
+    default: return "";
+  }
+}
+
+function turnHtml(t, { landing = false } = {}) {
+  const ans = found(t.tool, t.result);
+  const final = t.tool === "submit_proposal";
+  return `<li class="turn${landing ? " landing" : ""}${final ? " final" : ""}" data-ok="${t.ok}" data-n="${t.n}">
+    <span class="n">${esc(t.n)}</span>
+    <div>
+      <div class="act">${t.tool ? toolSentence(t.tool, t.args) : "Thought it over"}</div>
+      ${!t.tool && t.said ? `<p class="thought">${esc(t.said.slice(0, 400))}</p>` : ""}
+      ${ans ? `<p class="found">${ans}${t.evidence ? ` <span class="ev">${esc(t.evidence)}</span>` : ""}</p>` : ""}
+      ${!t.ok && t.error ? `<p class="err">${esc(t.error)}</p>` : ""}
+      ${t.reasoning ? `<details><summary>Its reasoning</summary><p class="thought">${esc(t.reasoning)}</p></details>` : ""}
+      ${t.tokens ? `<span class="cost">${esc(t.tokens.toLocaleString())} tokens</span>` : ""}
+    </div></li>`;
+}
+
+export function houseList(t) {
+  const a = t.args || {};
+  return [a.node_id, ...(a.node_ids || [])].filter(Boolean);
+}
+
+export function createStage(root, { onLook, onDecided }) {
+  let id = null, detail = null, trace = null, turns = new Map(), refreshTimer = null;
+
+  const subjectHtml = () => {
+    const v = detail.verdict || {};
+    const others = (detail.verdicts || []).filter((x) => x.node_id !== v.node_id).length;
+    const opened = detail.origin === "physics" ? "a broken physical law" : "the detector";
+    return `<header class="subject">
+      <h2>${esc(v.node_id || "")}</h2>
+      <p class="said">Opened by ${opened}${v.label ? `: it reads <b>${esc(LABELS[v.label] || v.label)}</b>${v.confidence != null ? ` at ${pct(v.confidence)}` : ""}` : ""}.
+        ${others ? `${others} other house${others === 1 ? "" : "s"} alarmed in the same window.` : ""}</p></header>`;
+  };
+
+  const conclusionHtml = () => {
+    const d = trace?.draft;
+    const res = detail.resource || {}, p = res.proposal || {};
+    if (d?.summary) return `<section><h2>What the agent concluded</h2><p class="conclusion">${esc(d.summary)}</p></section>`;
+    if (trace?.agent_unavailable) return `<section><h2>The agent could not conclude</h2>
+      <p class="conclusion">${esc(trace.agent_unavailable)}. The readings are flagged and an inspection is requested, the safe minimum.</p></section>`;
+    if (p.status && !d) return "";
+    return `<p class="thinking" id="thinking">The agent is investigating.</p>`;
+  };
+
+  const gateHtml = () => {
+    const res = detail.resource || {}, p = res.proposal;
+    if (!p) return "";
+    const checks = trace?.claim_checks || [];
+    const lastCheck = checks.at(-1);
+    const ex = p.explanation || {};
+    const claim = ex.generator === "llm"
+      ? `<p class="verdict-held">The agent's explanation passed: every number and identifier in it was found in the evidence.</p>
+         ${checks.length > 1 ? `<p class="note">Its first draft was rejected (${esc((checks[0].failures || []).length)} problems) and it corrected it.</p>` : ""}`
+      : lastCheck && !lastCheck.passed
+        ? `<p class="verdict-fault">The agent's explanation was rejected, so the checked template is shown instead.</p>
+           <ul>${(lastCheck.failures || []).slice(0, 3).map((f) => `<li>${esc(f)}</li>`).join("")}</ul>`
+        : `<p class="note">No agent explanation to check: the template wording is shown.</p>`;
+    const decisions = detail.decisions || {}, executed = new Set(detail.executed || []);
+    const pending = new Set(res.pending_approval_action_hashes || []);
+    const acts = (p.proposed_actions || []).map((a) => {
+      const d = decisions[a.action_hash] || {};
+      const o = executed.has(a.action_hash) ? "allow" : d.outcome || "review";
+      const label = executed.has(a.action_hash) ? "done automatically" : o === "allow" ? "allowed" : o === "deny" ? "refused" : "waiting for you";
+      return `<li class="action"><span>${esc(actionName(a.action))}</span><span class="outcome" data-o="${o}">${label}</span>
+        ${d.reason ? `<span class="why">${esc(d.reason)}</span>` : ""}</li>`;
+    }).join("");
+    const mine = (p.proposed_actions || []).filter((a) => pending.has(a.action_hash));
+    return `<div class="gate" id="gate">
+      <section><h3>1. The claim check</h3>${claim}</section>
+      <section><h3>2. The policy decides, not the model</h3><ul class="actions">${acts}</ul></section>
+      <section class="you"><h3>3. You decide</h3>
+        ${mine.length ? mine.map((a) => `<p>${esc(actionName(a.action))} on ${esc(a.scope?.node_id || "")}</p>
+          <div class="decide"><button class="approve" data-dec="approved" data-h="${a.action_hash}">Approve<kbd>A</kbd></button>
+          <button class="reject" data-dec="rejected" data-h="${a.action_hash}">Reject<kbd>R</kbd></button></div>`).join("")
+          : `<p class="note">${res.state === "superseded" ? "A newer version of this incident replaced this one." : "Nothing waits for a decision."}</p>`}
+        <form class="ask" id="ask"><input id="askIn" maxlength="500" placeholder="Ask the agent about this case" aria-label="Question for the agent">
+          <button>Ask<kbd>Q</kbd></button></form>
+        <p class="note" id="gateNote"></p>
+      </section></div>`;
+  };
+
+  const explanationHtml = () => {
+    const ex = (detail.resource?.proposal || {}).explanation;
+    if (!ex?.text) return "";
+    return `<section><h2>The explanation for the operator</h2><p class="thought">${esc(ex.text)}</p></section>`;
+  };
+
+  const render = () => {
+    if (!detail) return;
+    const list = [...turns.values()].sort((a, b) => a.n - b.n || (a.tool === "submit_proposal") - (b.tool === "submit_proposal"));
+    root.innerHTML = `${subjectHtml()}
+      <section><h2>How the agent investigated</h2>
+        <ol class="turns" id="turns">${list.map((t) => turnHtml(t)).join("")}</ol></section>
+      ${conclusionHtml()}${gateHtml()}${explanationHtml()}${trailHtml(detail.trace)}`;
+    wire();
+  };
+
+  const wire = () => {
+    root.querySelectorAll("button[data-dec]").forEach((b) => b.onclick = () => decide(b.dataset.h, b.dataset.dec));
+    const ask = root.querySelector("#ask");
+    if (ask) ask.onsubmit = (ev) => { ev.preventDefault(); askAgent(); };
+  };
+
+  const note = (html) => { const n = root.querySelector("#gateNote"); if (n) n.innerHTML = html; };
+
+  async function decide(hash, decision) {
+    let reason = "";
+    if (decision === "rejected") {
+      reason = window.prompt("Why do you reject it? It is recorded in the audit trail.") || "";
+      if (!reason.trim()) return;
+    }
+    try {
+      await post("/v1/operator/decisions", { investigation_id: id, action_hash: hash, decision, reason });
+      note(`<span class="state-ok">Recorded by the approval service.</span>`);
+      onDecided && onDecided();
+      setTimeout(load, 900);
+    } catch (e) {
+      note(`<span class="state-bad">${e instanceof ApiError && e.status === 403 ? "Deciding needs the operator key." : esc(e.message)}</span>`);
+    }
+  }
+
+  async function askAgent() {
+    const q = (root.querySelector("#askIn")?.value || "").trim();
+    if (!q) return;
+    try {
+      const r = await post(`/v1/investigations/${encodeURIComponent(id)}/questions`, { question: q });
+      note(`<span class="state-ok">The agent opens version ${esc(r.incident_version)} with your question.</span>`);
+      onDecided && onDecided(r.investigation_id);
+    } catch (e) {
+      note(`<span class="state-bad">${e instanceof ApiError && e.status === 403 ? "Asking needs the operator key." : esc(e.message)}</span>`);
+    }
+  }
+
+  async function load() {
+    if (!id) return;
+    const [d, t] = await Promise.all([get(`/v1/platform/incidents/${encodeURIComponent(id)}`),
+      get(`/v1/investigations/${encodeURIComponent(id)}/trace`).catch(() => null)]);
+    detail = d; trace = t;
+    for (const x of (t?.turns || [])) turns.set(`${x.n}:${x.tool}`, turnFrom(x));
+    render();
+    onLook && onLook([...turns.values()].flatMap(houseList), { pulse: false });
+  }
+
+  return {
+    get id() { return id; },
+    async open(investigationId) {
+      id = investigationId; turns = new Map(); detail = null; trace = null;
+      root.innerHTML = `<p class="thinking">Opening ${esc(investigationId)}</p>`;
+      await load();
+    },
+    detail: () => detail,
+    // a live audit event for this incident
+    onEvent(e) {
+      if (!detail || e.incident_id !== detail.resource?.incident_id) return;
+      if (e.type === "agent_turn") {
+        const t = turnFrom(e);
+        const key = `${t.n}:${t.tool}`;
+        if (turns.has(key)) return;
+        turns.set(key, t);
+        const ol = root.querySelector("#turns");
+        if (ol) {
+          ol.insertAdjacentHTML("beforeend", turnHtml(t, { landing: true }));
+          ol.lastElementChild.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+        onLook && onLook(houseList(t), { pulse: true });
+        return;
+      }
+      if (["proposal", "policy_decision", "claim_check", "agent_finished", "agent_recommendation",
+           "execution_result", "superseded", "action_rejected"].includes(e.type)) {
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(load, 400);
+      }
+    },
+    keys(ev) {
+      if (!id || ev.target.closest("input, textarea")) return;
+      const k = ev.key.toLowerCase();
+      if (k === "a") root.querySelector('button[data-dec="approved"]')?.click();
+      else if (k === "r") root.querySelector('button[data-dec="rejected"]')?.click();
+      else if (k === "q") { ev.preventDefault(); root.querySelector("#askIn")?.focus(); }
+    },
+  };
+}

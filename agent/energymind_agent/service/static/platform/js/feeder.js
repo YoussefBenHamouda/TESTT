@@ -1,0 +1,136 @@
+// The feeder as a one-line diagram, drawn from the grid graph the agent uses (Neo4j through the node context).
+// A tree from the supply point: depth along x, houses on their own bus; cable stubs that feed no house are pruned.
+
+import { esc } from "./words.js";
+
+const NS = "http://www.w3.org/2000/svg";
+const el = (name, attrs = {}, parent) => {
+  const n = document.createElementNS(NS, name);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (parent) parent.appendChild(n);
+  return n;
+};
+
+export function drawFeeder(svg, feeder, { onPick } = {}) {
+  svg.replaceChildren();
+  const houses = (feeder.houses || []).filter((h) => h.bus);
+  const branches = feeder.branches || [];
+  if (!houses.length || !branches.length) return null;
+
+  const adj = new Map();
+  const link = (a, b, br) => { if (!adj.has(a)) adj.set(a, []); adj.get(a).push([b, br]); };
+  for (const br of branches) { link(br.from, br.to, br); link(br.to, br.from, br); }
+  const root = (feeder.ext_grids || [])[0] || feeder.trafo_bus || branches[0].from;
+
+  // breadth-first tree from the supply point
+  const parent = new Map([[root, null]]), via = new Map(), depth = new Map([[root, 0]]), order = [root];
+  for (let i = 0; i < order.length; i++) {
+    for (const [nxt, br] of adj.get(order[i]) || []) {
+      if (parent.has(nxt)) continue;
+      parent.set(nxt, order[i]); via.set(nxt, br); depth.set(nxt, depth.get(order[i]) + 1); order.push(nxt);
+    }
+  }
+  const atBus = new Map();
+  for (const h of houses) { if (!atBus.has(h.bus)) atBus.set(h.bus, []); atBus.get(h.bus).push(h); }
+
+  // keep only the buses on a path to a house
+  const keep = new Set();
+  for (const bus of atBus.keys()) for (let b = bus; b != null && !keep.has(b); b = parent.get(b)) keep.add(b);
+  const kids = new Map();
+  for (const b of order) {
+    const p = parent.get(b);
+    if (p != null && keep.has(b)) { if (!kids.has(p)) kids.set(p, []); kids.get(p).push(b); }
+  }
+
+  // y: leaves in depth-first order, inner buses centred on their children; x: depth
+  const rowH = 30, y = new Map();
+  let row = 0;
+  const place = (b) => {
+    const ch = (kids.get(b) || []).sort((a, c) => (atBus.has(a) ? 0 : 1) - (atBus.has(c) ? 0 : 1));
+    const slots = Math.max(1, (atBus.get(b) || []).length);
+    if (!ch.length) { y.set(b, (row + (slots - 1) / 2) * rowH); row += slots; return; }
+    ch.forEach(place);
+    y.set(b, ch.reduce((s, c) => s + y.get(c), 0) / ch.length);
+  };
+  place(root);
+  const maxDepth = Math.max(...[...keep].map((b) => depth.get(b)));
+  const W = 1000, padL = 70, padR = 150, top = 28;
+  const H = Math.max(240, row * rowH + top + 70);
+  const x = (b) => padL + (depth.get(b) / Math.max(1, maxDepth)) * (W - padL - padR);
+  const Y = (b) => top + y.get(b);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+  const gCables = el("g", {}, svg), gMarks = el("g", {}, svg), gHouses = el("g", {}, svg);
+  const cableEls = new Map();
+  for (const b of keep) {
+    const p = parent.get(b);
+    if (p == null) continue;
+    const d = `M${x(p)} ${Y(p)} V${Y(b)} H${x(b)}`;
+    const path = el("path", { d, class: "cable" }, gCables);
+    const br = via.get(b);
+    cableEls.set(br.id, path);
+    if (br.type === "trafo") {
+      const mx = (x(p) + x(b)) / 2;
+      const t = el("g", { class: "trafo" }, gMarks);
+      el("circle", { cx: mx - 6, cy: Y(b), r: 10 }, t);
+      el("circle", { cx: mx + 6, cy: Y(b), r: 10 }, t);
+      el("title", {}, t).textContent = "Transformer";
+    }
+  }
+  el("line", { x1: padL - 40, y1: Y(root), x2: padL, y2: Y(root), class: "grid-in" }, gMarks);
+  const lab = el("text", { x: padL - 40, y: Y(root) - 10, class: "house" }, gMarks);
+  lab.textContent = "From the medium-voltage network";
+  lab.setAttribute("style", "font: 500 11px var(--ui); fill: var(--ink-2)");
+  for (const b of keep) if ((kids.get(b) || []).length > 1 || atBus.has(b)) el("circle", { cx: x(b), cy: Y(b), r: 2.6, class: "bus" }, gMarks);
+
+  const nodes = new Map();
+  for (const [bus, hs] of atBus) {
+    if (!keep.has(bus)) continue;
+    hs.forEach((h, i) => {
+      const cy = Y(bus) + (i - (hs.length - 1) / 2) * rowH;
+      const g = el("g", { class: "house", tabindex: "0", role: "button", "data-house": h.house,
+        "aria-label": `${h.house}${h.has_pv ? ", solar" : ""}${h.has_battery ? ", battery" : ""}` }, gHouses);
+      if (hs.length > 1) el("path", { d: `M${x(bus)} ${Y(bus)} V${cy} H${x(bus) + 14}`, class: "cable" }, gCables);
+      el("rect", { x: x(bus) + 14, y: cy - 10, width: 84, height: 20, rx: 2 }, g);
+      el("rect", { x: x(bus) + 10, y: cy - 14, width: 92, height: 28, rx: 4, class: "ring" }, g);
+      const t = el("text", { x: x(bus) + 21, y: cy }, g);
+      t.textContent = h.house;
+      const marks = [h.has_pv ? "PV" : "", h.has_battery ? "Batt." : ""].filter(Boolean).join(" ");
+      if (marks) { const s = el("text", { x: x(bus) + 104, y: cy, class: "sym" }, g); s.textContent = marks; }
+      el("title", {}, g).textContent = `${h.house}${h.meter_id ? `, meter ${h.meter_id}` : ""}${h.pv_kwp ? `, ${h.pv_kwp} kWp solar` : ""}`;
+      g.addEventListener("click", () => onPick && onPick(h.house));
+      g.addEventListener("keydown", (ev) => { if (ev.key === "Enter") onPick && onPick(h.house); });
+      nodes.set(h.house, g);
+    });
+  }
+
+  return {
+    houses: [...nodes.keys()],
+    shown: { buses: keep.size, cables: cableEls.size },
+    setState(house, state) { const g = nodes.get(house); if (g) g.dataset.state = state || "quiet"; },
+    setSubject(house) { for (const [h, g] of nodes) g.classList.toggle("subject", h === house); },
+    look(list, { pulse = true } = {}) {
+      for (const h of list) {
+        const g = nodes.get(h);
+        if (!g) continue;
+        g.classList.add("looked");
+        if (pulse) { g.classList.remove("pulse"); void g.getBBox(); g.classList.add("pulse"); }
+      }
+    },
+    clearLooks() { for (const g of nodes.values()) g.classList.remove("looked", "pulse"); },
+    path(branchIds) {
+      for (const p of cableEls.values()) p.classList.remove("path");
+      for (const id of branchIds || []) cableEls.get(id)?.classList.add("path");
+    },
+  };
+}
+
+export function titleBlock(node, feeder, drawn) {
+  const rows = [
+    ["Feeder", feeder.feeder || "FDR-1"],
+    ["Drawn from", feeder.source === "node_context" ? "the grid graph" : esc(feeder.source)],
+    ["Snapshot", feeder.snapshot || "unknown"],
+    ["Houses", String(drawn ? drawn.houses.length : 0)],
+  ];
+  node.innerHTML = rows.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join("");
+}

@@ -55,7 +55,7 @@ def test_the_root_opens_the_platform(app_client):
     r = app_client.get("/", follow_redirects=False)
     assert r.status_code in (302, 307) and r.headers["location"] == "/platform"
     assert app_client.get("/platform").status_code == 200
-    assert app_client.get("/platform/platform.js").status_code == 200
+    assert app_client.get("/platform/js/main.js").status_code == 200
     assert app_client.get("/platform/../app.py").status_code == 404
 
 
@@ -110,9 +110,11 @@ def test_the_live_feed_has_a_sentence_for_every_step_the_agent_records():
     """Every trace type the engine writes is told in words on the platform, never shown as a raw code."""
     import re
     pkg = Path(__file__).resolve().parents[1] / "energymind_agent"
-    sources = [*pkg.joinpath("engine").glob("*.py"), pkg / "infra" / "gateway.py", pkg / "service" / "app.py"]
+    sources = [*pkg.joinpath("engine").glob("*.py"), pkg / "infra" / "gateway.py", pkg / "service" / "app.py",
+               pkg / "harness" / "loop.py"]
     types = {m for f in sources for m in re.findall(r'"type":\s*"([a-z_]+)"', f.read_text(encoding="utf-8"))}
     types.discard("json_schema")
-    js = (pkg / "service" / "static" / "platform" / "platform.js").read_text(encoding="utf-8")
+    types.discard("function")            # the loop's tool_choice dictionary, not a logged event
+    js = (pkg / "service" / "static" / "platform" / "js" / "trail.js").read_text(encoding="utf-8")
     told = set(re.findall(r'case "([a-z_]+)":', js))
     assert types and not types - told, f"no sentence for {sorted(types - told)}"

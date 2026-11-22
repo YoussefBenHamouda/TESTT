@@ -3,130 +3,76 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EnergyMind Platform</title>
-  <link rel="stylesheet" href="/platform/platform.css">
+  <title>EnergyMind</title>
+  <link rel="preload" href="/platform/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/platform/tokens.css">
+  <link rel="stylesheet" href="/platform/app.css">
 </head>
 <body>
-<header class="top">
-  <div class="brand"><span class="logo">⚡</span><b>EnergyMind</b><span class="muted">trust layer</span></div>
-  <nav id="tabs">
-    <button data-view="live" class="on">Live</button>
-    <button data-view="incidents">Incidents</button>
-    <button data-view="evidence">Evidence</button>
-    <button data-view="integrations">Integrations</button>
+<header class="masthead">
+  <div class="mark">
+    <a class="wordmark" href="#live">EnergyMind</a>
+    <span class="place" id="place">Low-voltage feeder</span>
+  </div>
+  <nav class="pages" aria-label="Pages">
+    <a href="#live" data-page="live">Live</a>
+    <a href="#results" data-page="results">Results</a>
+    <a href="#inside" data-page="inside">Inside</a>
   </nav>
-  <div class="status">
-    <span id="st-agent" class="chip">agent …</span>
-    <span id="st-llm" class="chip">LLM …</span>
-    <span id="st-replay" class="chip">replay …</span>
-    <button id="keyBtn" class="ghost small">key</button>
+  <div class="vitals">
+    <span id="link" class="link" data-state="connecting">Connecting</span>
+    <span id="agentState" class="agent-state"></span>
+    <div class="budget" id="budget" title="Tokens the agent may still send to the model this minute">
+      <span class="budget-label">Model budget</span>
+      <span class="budget-bar" aria-hidden="true"><i id="budgetFill"></i></span>
+      <span class="budget-num" id="budgetNum"></span>
+    </div>
   </div>
 </header>
 
-<div id="login" class="login hidden">
-  <div class="login-box">
-    <h2>Sign in</h2>
-    <p class="muted">Paste your key: <b>OPERATOR_KEY</b> to read and decide, or <b>OPS_KEY</b> to read and send verdicts.
-      Both are in <code>agent/.stack.env</code>.</p>
-    <input id="keyIn" type="password" placeholder="key" autocomplete="off">
-    <button id="keyOk" class="primary">Enter</button>
-    <p id="keyErr" class="bad"></p>
-  </div>
-</div>
+<main>
+  <!-- the stage -->
+  <section id="page-live" class="page stage" aria-label="Live">
+    <aside class="rail" aria-label="Incidents">
+      <h2>Incidents</h2>
+      <p class="rail-empty" id="railEmpty">No incident yet. The detector's verdicts open one as they arrive.</p>
+      <ol id="incidentList" class="incident-list"></ol>
+    </aside>
 
-<!-- ======================== LIVE ======================== -->
-<section id="v-live" class="view">
-  <div class="live">
-    <div class="col">
-      <div class="panel">
-        <h3>Feeder <span id="feederSrc" class="muted"></span></h3>
-        <svg id="feeder" viewBox="0 0 520 300" role="img" aria-label="feeder schematic"></svg>
-        <div class="legend"><i class="l-idle"></i>quiet <i class="l-alarm"></i>alarm <i class="l-work"></i>investigating
-          <i class="l-wait"></i>a person decides <i class="l-done"></i>closed</div>
-      </div>
-      <div class="panel">
-        <h3>Source: the ML team's detector <span class="muted">(replay of their data)</span></h3>
-        <div class="row">
-          <select id="rRange">
-            <option value="2018-11-01T00:00|2018-11-03T00:00">1–2 Nov 2018</option>
-            <option value="2018-11-01T00:00|2018-11-15T00:00">1–14 Nov 2018</option>
-            <option value="2018-11-01T00:00|2019-01-01T00:00">Nov–Dec 2018</option>
-          </select>
-          <button id="rStart" class="primary">Start</button>
-          <button id="rStop" class="ghost">Stop</button>
-        </div>
-        <div class="bar"><i id="rBar"></i></div>
-        <p id="rText" class="hint">Their model scores every house; each non-normal event is posted to the agent as their
-          producer will.</p>
-      </div>
-      <div class="panel">
-        <h3>Send a verdict yourself</h3>
-        <div class="form">
-          <label>House <select id="fHouse"></select></label>
-          <label>Label <select id="fLabel">
-            <option>measurement_problem</option><option>physical_event</option><option>unresolved</option></select></label>
-          <label>Confidence <input id="fConf" type="range" min="0.34" max="0.99" step="0.01" value="0.9">
-            <span id="fConfV">0.90</span></label>
-          <label>Minutes ago <input id="fAgo" type="number" min="5" max="120" value="20"></label>
-        </div>
-        <button id="fSend" class="primary">Send to the agent</button>
-        <p id="fOut" class="hint">It goes through POST /v1/verdicts, exactly like the detector's.</p>
-      </div>
+    <div class="board">
+      <figure class="drawing">
+        <svg id="feeder" role="img" aria-label="One-line diagram of the feeder, drawn from the grid graph"></svg>
+        <figcaption class="title-block" id="titleBlock"></figcaption>
+      </figure>
+      <section class="causes" id="causes" aria-label="Possible causes"></section>
     </div>
 
-    <div class="col wide">
-      <div class="counters" id="counters"></div>
-      <div class="panel grow">
-        <h3>Incidents <span class="muted">open on their own as verdicts arrive</span></h3>
-        <div id="cards" class="cards"><div class="empty">Waiting for a verdict. Start the replay or send one.</div></div>
+    <section class="case" id="case" aria-live="polite">
+      <div class="case-empty">
+        <p class="lede">Pick an incident, or wait for the next one.</p>
+        <p>Each one is investigated by the agent: you will see what it chooses to look at, what it finds, and who
+          decides what happens next.</p>
       </div>
-    </div>
+    </section>
+  </section>
 
-    <div class="col">
-      <div class="panel grow">
-        <h3>The agent, step by step <span class="muted">(its own audit trail)</span></h3>
-        <ol id="feed" class="feed"></ol>
-      </div>
-    </div>
-  </div>
-</section>
+  <section id="page-results" class="page results" aria-label="Results" hidden></section>
+  <section id="page-inside" class="page inside" aria-label="Inside" hidden></section>
+</main>
 
-<!-- ======================== INCIDENTS ======================== -->
-<section id="v-incidents" class="view hidden">
-  <div class="split">
-    <div class="panel list">
-      <h3>Investigations <span id="incCount" class="muted"></span></h3>
-      <div id="incFilters" class="chips"></div>
-      <ol id="incList" class="items"></ol>
-    </div>
-    <div class="panel"><div id="caseFile"><div class="empty">Pick an investigation.</div></div></div>
-  </div>
-</section>
+<footer class="footer" id="footer"></footer>
 
-<!-- ======================== EVIDENCE ======================== -->
-<section id="v-evidence" class="view hidden">
-  <div class="panel">
-    <h3>Measured: the agent on the ML team's detector output, scored against their labels</h3>
-    <div id="evTiles" class="tiles"></div>
-    <p id="evNote" class="hint"></p>
-  </div>
-  <div class="panel"><h3>By anomaly type</h3><div id="evType"></div></div>
-  <div class="split">
-    <div class="panel list"><h3>Cases <span id="evCount" class="muted"></span></h3><ol id="evList" class="items"></ol></div>
-    <div class="panel"><div id="evCase"><div class="empty">Pick a case.</div></div></div>
-  </div>
-</section>
+<dialog id="signin" class="signin">
+  <form method="dialog" id="signinForm">
+    <h2>Sign in to the control room</h2>
+    <p>Use the operator key to read and decide, or the ops key to read and send verdicts.</p>
+    <label for="keyIn">Key</label>
+    <input id="keyIn" type="password" autocomplete="off" required>
+    <p class="signin-error" id="keyErr" role="alert"></p>
+    <button class="primary" value="ok">Sign in</button>
+  </form>
+</dialog>
 
-<!-- ======================== INTEGRATIONS ======================== -->
-<section id="v-integrations" class="view hidden">
-  <div class="panel">
-    <h3>What is plugged in <span id="intContract" class="muted"></span></h3>
-    <p class="hint">Every piece is a URL behind a contract. To plug a teammate's service in, set its variable in
-      <code>agent/.env</code> (or the compose file) and restart the agent: nothing else changes.</p>
-    <div id="ints" class="ints"></div>
-  </div>
-</section>
-
-<script src="/platform/platform.js"></script>
+<script type="module" src="/platform/js/main.js"></script>
 </body>
 </html>

@@ -1,0 +1,173 @@
+// The control room: sign-in, pages, the live stream, and the stage (diagram, incidents, causes, case).
+
+import { get, key, setKey, ApiError } from "./api.js";
+import { openStream } from "./stream.js";
+import { drawFeeder, titleBlock } from "./feeder.js";
+import { createRail, phaseOf } from "./incidents.js";
+import { createStage } from "./stage.js";
+import { newCauses, applyEvent, fromProposal, renderCauses } from "./causes.js";
+import { esc } from "./words.js";
+
+const $ = (id) => document.getElementById(id);
+const S = { agent: null, families: {}, feeder: null, drawn: null, follow: true, causes: newCauses(), budgets: [] };
+
+// ---------------------------------------------------------------- sign-in
+async function signIn() {
+  if (key()) {
+    try { S.agent = await get("/v1/platform/agent"); return; } catch (e) { if (!(e instanceof ApiError) || e.status !== 401) throw e; }
+  }
+  const dlg = $("signin");
+  dlg.showModal();
+  await new Promise((resolve) => {
+    $("signinForm").onsubmit = async (ev) => {
+      ev.preventDefault();
+      setKey($("keyIn").value.trim());
+      try { S.agent = await get("/v1/platform/agent"); dlg.close(); resolve(); } catch (e) {
+        $("keyErr").textContent = e instanceof ApiError && e.status === 401 ? "This key is not known to the agent service."
+          : e instanceof ApiError && e.status === 403 ? "This key may not read the control room: use the operator or ops key."
+          : `The agent service did not answer (${e.message}).`;
+      }
+    };
+  });
+}
+
+// ---------------------------------------------------------------- pages
+const loaded = new Set();
+async function route() {
+  const page = (location.hash || "#live").slice(1);
+  for (const p of ["live", "results", "inside"]) $(`page-${p}`).hidden = p !== page;
+  document.querySelectorAll(".pages a").forEach((a) => a.setAttribute("aria-current", a.dataset.page === page ? "page" : "false"));
+  if (page !== "live" && !loaded.has(page)) {
+    loaded.add(page);
+    const mod = await import(`./${page}.js`);
+    await mod.render($(`page-${page}`), { S });
+  }
+}
+
+// ---------------------------------------------------------------- header
+function showAgent() {
+  const a = S.agent || {};
+  $("agentState").innerHTML = a.model ? `Agent ready on <b>${esc(a.model)}</b>` : `<b>No agent</b>: set GROQ_API_KEY`;
+}
+function showBudget(b) {
+  if (!b || b.tokens_limit == null) return;
+  const share = Math.max(0, Math.min(1, b.tokens_remaining / b.tokens_limit));
+  $("budgetFill").style.width = `${share * 100}%`;
+  $("budget").dataset.low = String(share < 0.25);
+  const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
+  $("budgetNum").textContent = `${k(b.tokens_remaining)} of ${k(b.tokens_limit)}`;
+  $("budget").title = `Tokens the agent may still send to ${b.model} this minute${b.waiting ? `; ${b.waiting} turn(s) waiting` : ""}`;
+  S.budgets.push({ t: Date.now(), r: b.tokens_remaining, l: b.tokens_limit });
+  if (S.budgets.length > 600) S.budgets.shift();
+  document.dispatchEvent(new CustomEvent("em:budget", { detail: b }));
+}
+function showLink(state) {
+  const l = $("link");
+  l.dataset.state = state;
+  l.textContent = state === "live" ? "Live" : state === "down" ? "Disconnected" : "Connecting";
+}
+
+// ---------------------------------------------------------------- the stage
+let rail, stage, railTimer;
+
+function paintHouses(rows) {
+  if (!S.drawn) return;
+  for (const h of S.drawn.houses) S.drawn.setState(h, "quiet");
+  const state = { investigating: "investigating", person: "person", closed: "closed", fallback: "person" };
+  for (const r of [...rows].reverse()) {                       // oldest first, the newest wins
+    if (r.state === "superseded") continue;
+    const ph = phaseOf(r);
+    for (const n of r.nodes || []) S.drawn.setState(n, n === r.node ? state[ph] : ph === "closed" ? "closed" : "alarm");
+  }
+}
+
+async function refreshRail() {
+  const rows = await rail.refresh();
+  paintHouses(rows);
+  if (S.follow) {
+    const next = rows.find((r) => phaseOf(r) === "investigating") || rows.find((r) => r.state !== "superseded");
+    if (next && next.investigation_id !== stage.id) select(next.investigation_id, { auto: true });
+  }
+}
+
+async function select(id, { auto = false } = {}) {
+  if (!auto) S.follow = false;
+  rail.select(id);
+  S.drawn?.clearLooks();
+  await stage.open(id);
+  const d = stage.detail();
+  S.causes = newCauses();
+  for (const e of d?.trace || []) applyEvent(S.causes, e);
+  if (d?.resource?.proposal) fromProposal(S.causes, d.resource.proposal.hypotheses);
+  renderCauses($("causes"), S.causes, S.families);
+  S.drawn?.setSubject(d?.verdict?.node_id);
+}
+
+function onAudit(e) {
+  if (["agent_turn", "proposal", "policy_decision", "superseded", "agent_finished", "context",
+       "hypotheses_initial", "execution_result", "action_rejected"].includes(e.type)) {
+    clearTimeout(railTimer);
+    railTimer = setTimeout(refreshRail, e.type === "agent_turn" ? 1200 : 300);
+  }
+  stage.onEvent(e);
+  const d = stage.detail();
+  if (d && e.incident_id === d.resource?.incident_id && (e.type === "hypotheses_updated" || e.type === "hypotheses_initial")) {
+    const moved = applyEvent(S.causes, e);
+    renderCauses($("causes"), S.causes, S.families, moved);
+  }
+}
+
+async function loadFeeder() {
+  try {
+    S.feeder = await get("/v1/platform/feeder");
+  } catch (e) {
+    S.feeder = { source: `unavailable (${e.message})`, houses: [], branches: [] };
+  }
+  S.drawn = drawFeeder($("feeder"), S.feeder, {
+    onPick: (house) => {
+      const row = rail.rows().find((r) => (r.nodes || []).includes(house) && r.state !== "superseded");
+      if (row) select(row.investigation_id);
+    },
+  });
+  const fig = $("feeder").parentElement;
+  fig.querySelector(".drawing-note")?.remove();
+  if (!S.drawn) {
+    fig.insertAdjacentHTML("beforeend", `<p class="drawing-note">The grid graph is unavailable: ${esc(S.feeder.source)}.
+      Incidents are still listed and investigated.</p>`);
+  }
+  titleBlock($("titleBlock"), S.feeder, S.drawn);
+  $("place").textContent = S.drawn ? `Low-voltage feeder, ${S.drawn.houses.length} houses` : "Low-voltage feeder";
+}
+
+async function footer() {
+  try {
+    const i = await get("/v1/platform/integrations");
+    $("footer").textContent = `Contract ${i.contract}. Policy ${i.policy.version}. Every step is written to a hash-chained audit log.`;
+  } catch { /* the footer is optional */ }
+}
+
+// ---------------------------------------------------------------- start
+async function start() {
+  await signIn();
+  S.families = S.agent.families || {};
+  showAgent();
+  showBudget(S.agent);
+  rail = createRail($("incidentList"), $("railEmpty"), { onSelect: (id) => select(id) });
+  stage = createStage($("case"), {
+    onLook: (houses, opts) => S.drawn?.look(houses, opts),
+    onDecided: (newId) => { refreshRail(); if (newId) select(newId); },
+  });
+  renderCauses($("causes"), S.causes, S.families);
+  await loadFeeder();
+  await refreshRail();
+  footer();
+  openStream({ onAudit, onBudget: showBudget, onState: showLink });
+  document.addEventListener("keydown", (ev) => { if (!$("page-live").hidden) stage.keys(ev); });
+  window.addEventListener("hashchange", route);
+  route();
+}
+
+start().catch((e) => {
+  document.querySelector("main").innerHTML = `<section class="page"><div class="sheet"><h2>The control room could not start</h2>
+    <p>${esc(e.message)}</p><p>Check that the agent service is running, then reload.</p></div></section>`;
+});

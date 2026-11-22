@@ -60,13 +60,16 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
     def page():
         return FileResponse(STATIC / "index.html", media_type="text/html")
 
-    @r.get("/platform/{name}", include_in_schema=False)
-    def asset(name: str):
-        f = STATIC / name
-        if f.parent != STATIC or not f.is_file() or f.suffix not in (".js", ".css", ".svg"):
+    types = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
+
+    @r.get("/platform/{path:path}", include_in_schema=False)
+    def asset(path: str):
+        f = (STATIC / path).resolve()
+        folder = f.parent.relative_to(STATIC.resolve()).as_posix() if f.is_relative_to(STATIC.resolve()) else None
+        if folder not in (".", "js", "fonts") or not f.is_file() or f.suffix not in types:
             raise HTTPException(404)
-        return FileResponse(f, media_type={"js": "text/javascript", "css": "text/css",
-                                           "svg": "image/svg+xml"}[f.suffix[1:]])
+        return FileResponse(f, media_type=types[f.suffix],
+                            headers={"Cache-Control": "public, max-age=86400"} if f.suffix == ".woff2" else None)
 
     # ---------------- live ----------------
     @r.get("/v1/platform/incidents", dependencies=read)
@@ -226,8 +229,11 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
     @r.get("/v1/platform/agent", dependencies=read)
     def agent():
         spec = engine.agent.spec if engine.agent else None
+        families = {k.value if hasattr(k, "value") else str(k): v
+                    for k, v in __import__("energymind_contracts").HYPOTHESIS_FAMILY.items()}
         return {**engine.agent_budget(), "tools": list(spec.tools) if spec else [],
-                "max_turns": spec.max_turns if spec else 0, "deadline_s": engine.cfg.investigation.deadline_s}
+                "max_turns": spec.max_turns if spec else 0, "deadline_s": engine.cfg.investigation.deadline_s,
+                "families": families}
 
     @r.get("/v1/platform/cases", dependencies=read)
     def cases():
