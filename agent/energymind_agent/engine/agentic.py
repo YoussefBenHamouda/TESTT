@@ -166,7 +166,10 @@ class AgenticSteps:
         env = ToolEnv(engine=self, state=state, scope_assets=self._scope_assets(state, req))
         self._agent_local.state = state
         try:
-            r = self.agent.loop.step(case, env, deadline=time.monotonic() + max(0.0, left))
+            # earliest deadline first: concurrent investigations share one tokens-per-minute budget, and the one
+            # closest to its deadline gets the next LLM turn (the limiter serves lower priority values first)
+            r = self.agent.loop.step(case, env, deadline=time.monotonic() + max(0.0, left),
+                                     priority=int(req.constraints.deadline.timestamp()))
         finally:
             self._agent_local.state = None
         state["case_file"] = case.model_dump(mode="json")

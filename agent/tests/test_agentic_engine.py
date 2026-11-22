@@ -117,3 +117,19 @@ def test_measurement_channels_written_as_channel_slash_phase_are_queried_by_chan
     state = eng._initial(env.request, env.thread)
     out = eng.tool_get_measurements(state, MeasurementArgs(node_ids=["H12"], channels=["v/L1", "v/L2", "p"]))
     assert out.ok and store.queries[0].channels == ["v", "p"]
+
+
+def test_llm_turns_are_scheduled_earliest_deadline_first(tmp_path):
+    """Concurrent investigations share one tokens-per-minute budget: the one closest to its deadline goes first."""
+    class Recording(PlannerLLM):
+        def complete(self, messages, tools, *, tool_choice="auto", priority=1, deadline):
+            self.priorities = [*getattr(self, "priorities", []), priority]
+            return super().complete(messages, tools, tool_choice=tool_choice, priority=priority, deadline=deadline)
+
+    env = Env(tmp_path)
+    holder: list = []
+    llm = Recording(lambda: holder[0])
+    eng = env.engine(agent=planner_agent(lambda: holder[0], env.audit, llm=llm))
+    holder.append(eng)
+    eng.investigate(env.request)
+    assert set(llm.priorities) == {int(env.request.constraints.deadline.timestamp())}
