@@ -198,7 +198,8 @@ def build_proposal(inq: Inquiry, policy: dict, now: datetime, *, trace_id: str, 
 
 def fallback_proposal(req: c.InvestigationRequest, reason: str, policy: dict, now: datetime, *, trace_id: str,
                       proposal_id: str, language: str = "fr", config: RuntimeConfig | None = None,
-                      lead_basis: str = "scored") -> c.Proposal:
+                      lead_basis: str = "scored", hyps: list[c.Hypothesis] | None = None,
+                      evidence_ids: list[str] | None = None) -> c.Proposal:
     """Minimal, always-valid proposal: flag the readings and ask for an inspection. Used when the investigation
     cannot finish (deadline, failures) or when construction would otherwise break a contract rule."""
     inc, v = req.incident, primary_of(req.incident)
@@ -206,9 +207,12 @@ def fallback_proposal(req: c.InvestigationRequest, reason: str, policy: dict, no
     safe = [a for a in SAFE_FALLBACK if a in allowed]
     if not safe:
         raise NoSafeAction("neither flag_sample nor request_inspection is allowed by the policy")
-    hyps = from_strings(ensure_rival_families(list(v.verdict.hypotheses) if v.verdict else [], v.channels,
-                                              per_phase=False))
-    evidence = _unique([*v.evidence_ids]) or [window_ref(v)]
+    # the causes the investigation already built (rival families, the house's own equipment, evidence applied) when
+    # there are any; else the verdict's, with the rival families added
+    hyps = hyps or from_strings(ensure_rival_families(list(v.verdict.hypotheses) if v.verdict else [], v.channels,
+                                                      per_phase=False))
+    refs = [e for h in hyps for e in (*h.supporting_evidence_ids, *h.contradicting_evidence_ids)]
+    evidence = _unique([*v.evidence_ids, *(evidence_ids or []), *refs]) or [window_ref(v)]
     inq = Inquiry(request=req, hyps=hyps, evidence_ids=evidence, missing=list(v.missing), stop_reason=reason,
                   lead_basis=lead_basis)
     cfg = config or default_config()

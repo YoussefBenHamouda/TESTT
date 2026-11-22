@@ -119,3 +119,15 @@ def test_measured_on_the_injected_data_a_verified_l16_or_l17_rules_its_equipment
     out = {h["kind"] for h in st["hyps"] if h["status"] == "eliminated"}
     assert {"pv_underperformance", "battery_discharge_failure"} <= out
     assert "battery_charge_failure" not in out                     # L15 had only 10 events: not enough to rule out
+
+
+def test_when_the_agent_cannot_conclude_the_fallback_keeps_the_houses_equipment_causes_open(tmp_path):
+    """Measured 2026-11-22 (results/agent/ml_impact_agent.json): fallbacks kept only the detector's causes, so battery
+    and PV failures were not kept open. The fallback now carries the causes the investigation had built."""
+    env = Env(tmp_path, label="physical_event", conf=0.9, channels=())    # the teammate's detector names none
+    eng = env.engine(node_context=Ctx(with_battery(FULL)), laws=Laws([]), agent=None)
+    res = eng.investigate(env.request)
+    assert res.proposal.status == "fallback"
+    live = {h.kind for h in res.proposal.hypotheses if h.status != "eliminated"}
+    assert {"battery_charge_failure", "battery_discharge_failure", "pv_underperformance"} <= live
+    assert c.proposal_violations(res.proposal, env.request) == []
