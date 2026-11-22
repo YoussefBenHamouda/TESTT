@@ -198,13 +198,73 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
         members = ((d or {}).get("boundary") or {}).get("zone_members") or []
         asset_buses = zone.get("asset_buses") or {}
         hs = sorted(set(members) | set(asset_buses) | set(houses))
-        return {"source": "node_context", "snapshot": (d or {}).get("topology_snapshot_id"),
-                "houses": [{"house": h, "bus": asset_buses.get(h)} for h in hs],
+        meters = {(m.get("location") or {}).get("asset_id"): m for m in (d or {}).get("meters", [])
+                  if (m.get("location") or {}).get("asset_id")}
+        pv = {n["asset_id"]: n.get("pv_kwp") for n in (d or {}).get("neighbours", [])}
+        own = (d or {}).get("asset") or {}
+        pv[own.get("asset_id")] = own.get("pv_kwp")
+        bmeter = next((m for m in (d or {}).get("meters", [])
+                       if m.get("meter_id") == ((d or {}).get("boundary") or {}).get("meter_id")), None)
+        ext = [e["bus_id"] for e in zone.get("ext_grids", [])]
+        trafo_bus = ((bmeter or {}).get("location") or {}).get("bus_id") or (ext[0] if ext else None)
+
+        def symbols(h: str) -> dict:
+            chans = {ch["channel"] for ch in (meters.get(h) or {}).get("channels", [])}
+            return {"meter_id": (meters.get(h) or {}).get("meter_id"), "pv_kwp": pv.get(h),
+                    "has_pv": pv.get(h) is not None or "pv" in chans,
+                    "battery_kwh": own.get("battery_kwh") if h == own.get("asset_id") else None,
+                    "has_battery": "soc" in chans}
+        return {"source": "node_context", "snapshot": (d or {}).get("topology_snapshot_id"), "trafo_bus": trafo_bus,
+                "houses": [{"house": h, "bus": asset_buses.get(h), **symbols(h)} for h in hs],
                 "buses": [b["bus_id"] for b in zone.get("buses", [])],
                 "branches": [{"id": b["branch_id"], "from": b["from_bus"], "to": b["to_bus"], "type": b.get("type")}
                              for b in zone.get("branches", [])],
                 "ext_grids": [e["bus_id"] for e in zone.get("ext_grids", [])],
                 "boundary": ((d or {}).get("boundary") or {}).get("meter_id")}
+
+    # ---------------- the agent, the case library, the graph explorer, the measured results ----------------
+    @r.get("/v1/platform/agent", dependencies=read)
+    def agent():
+        spec = engine.agent.spec if engine.agent else None
+        return {**engine.agent_budget(), "tools": list(spec.tools) if spec else [],
+                "max_turns": spec.max_turns if spec else 0, "deadline_s": engine.cfg.investigation.deadline_s}
+
+    @r.get("/v1/platform/cases", dependencies=read)
+    def cases():
+        tool = __import__("energymind_contracts").ToolName.RETRIEVE_CASES.value
+        retrievals = [{"incident_id": e.get("incident_id"), "status": e.get("status"), "ts": e.get("ts")}
+                      for e in audit.read() if e.get("type") == "tool_call" and e.get("tool") == tool][-20:]
+        if not settings.cases_url:
+            return {"available": False, "why": "no case library configured (EM_CASES_URL)", "cards": [],
+                    "retrievals": retrievals}
+        try:
+            resp = httpx.get(settings.cases_url.rstrip("/") + "/v1/cases/events", timeout=live["probe_timeout_s"])
+            resp.raise_for_status()
+            return {"available": True, "cards": resp.json(), "retrievals": retrievals}
+        except Exception as exc:  # noqa: BLE001 - the page says why, it never shows an empty library as the truth
+            return {"available": False, "why": f"case library unreachable ({type(exc).__name__})", "cards": [],
+                    "retrievals": retrievals}
+
+    @r.get("/v1/platform/explore/{asset_id}", dependencies=read)
+    def explore(asset_id: str, relation: str, depth: int = 1):
+        port = getattr(ports, "graph_explore", None)
+        if port is None:
+            raise HTTPException(503, "no grid graph configured (EM_NODE_CONTEXT_URL to the graph service)")
+        token = scope.issue("platform-explore", 1, [asset_id], None, ttl_s=live["scope_ttl_s"]) if scope else ""
+        try:
+            return port.explore(asset_id, relation, depth, token)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(503, f"grid graph unavailable ({type(exc).__name__}: {str(exc)[:160]})") from None
+
+    @r.get("/v1/platform/results", dependencies=read)
+    def results():
+        from ..infra.paths import RESULTS_DIR
+        path = Path(os.environ.get("EM_AGENT_RESULTS") or RESULTS_DIR / "ml_impact_agent.json")
+        if not path.exists():
+            return {"available": False, "why": f"no evaluation at {path.name}: run agent/scripts/ml_impact_e2e.py"}
+        d = json.loads(path.read_text(encoding="utf-8"))
+        return {"available": True, "summary": d.get("summary", {}), "rows": d.get("rows", {}),
+                **{k: d.get(k) for k in ("from", "to", "dataset", "note")}}
 
     # ---------------- integrations ----------------
     @r.get("/v1/platform/integrations", dependencies=read)
