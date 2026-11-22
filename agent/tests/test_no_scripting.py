@@ -28,6 +28,7 @@ ALLOWED_CONSTANTS = {
     ("harness/summaries.py", "_MAX_LIST"): "privacy/format bound: longer number lists reach the LLM as statistics",
     ("harness/ratelimit.py", "_RESET_PAD_S"): "Groq rounds its reset durations: wait past them (implementation bound)",
     ("harness/ratelimit.py", "poll_s"): "how often a queued waiter rechecks its turn (implementation bound)",
+    ("harness/ratelimit.py", "_WINDOW_S"): "definition: a tokens-per-minute limit refills within one minute",
 }
 
 

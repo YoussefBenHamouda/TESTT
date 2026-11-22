@@ -15,7 +15,7 @@ plan: [docs/superpowers/plans/2026-11-20-sypen-phase2.md](docs/superpowers/plans
 |---|---|
 | `agent/` | The agent: `energymind_agent/harness/` (Groq client and rate limiter, tool registry, case file, agent loop, specs), `engine/` (LangGraph shell: one checkpointed agent turn per step, policy, approvals, executor), `service/` (HTTP API and the operator platform), `configs/` (`agent.yaml`, `agents.yaml`, `policy.yaml`, `reasoning.yaml`) |
 | `physics/` | The physical-law engine (L1-L18) on any node context |
-| `knowledge/` | Knowledge stores: the Qdrant case index (`cases_index.py`); the Neo4j grid graph (pending Docker) |
+| `knowledge/` | Knowledge stores: the Neo4j grid graph (`graph.py`) and the Qdrant case index (`cases_index.py`, multilingual-e5) |
 | `services/` | Feeder/measurement services, checks, case library, approvals, the detector runtime (the teammate's bundle as a plugin) |
 | `contracts/` | The typed messages every part speaks (`energymind_contracts`) |
 | `detector/bundle/` | The ML teammate's detector, run unchanged. A new delivery = replace this folder (or point `EMS_DETECTOR_DIR` at it) |
@@ -40,7 +40,11 @@ Fill `.env` (`GROQ_API_KEY`, database passwords). Then, from each package folder
 ```
 
 ```powershell
-.venv\Scripts\python agent\scripts\run_stack.py --platform          # the whole layer without Docker; http://127.0.0.1:8000/platform
+docker compose --env-file .env up -d                                # Neo4j, Qdrant, PostgreSQL
+```
+
+```powershell
+.venv\Scripts\python agent\scripts\run_stack.py                     # loads the feeder into Neo4j; http://127.0.0.1:8000/platform
 ```
 
 ## How the agent works
@@ -56,9 +60,16 @@ Fill `.env` (`GROQ_API_KEY`, database passwords). Then, from each package folder
 4. **Policy** decides per action; **a person** decides the rest, or asks the agent a question (a new incident version).
 5. No LLM key → every case ends "agent unavailable": readings flagged, inspection requested, the reason shown.
 
-## Status (2026-11-21)
+## Status (2026-11-22)
 
-Done: carried layer (contracts, physics, services, policy, approvals, audit); Groq harness; agent loop in the engine;
-Qdrant case index; detector bundle swap; operator timeline and questions. Pending: Docker stack, the Neo4j grid
-graph and graph explorer, the end-to-end evaluation on the dataset, the Phase 2 report. Multi-agent (supervisor and
-specialists) is planned for the last phase.
+Done and verified: carried layer (contracts, physics, services, policy, approvals, audit); Groq harness; the agent loop
+in the engine; the grid graph in Neo4j (every house's node context equals the SimBench one; neighbours ranked by cable
+impedance in Cypher; the agent's explorer); the case index on the Qdrant server with the multilingual-e5 encoder;
+detector bundle swap; operator timeline and questions. Live on the full Docker stack with gpt-oss-120b: the Phase 1
+demo's isolated meter bias and real grid event both graded pass (no automatic repair, true cause kept, a person decides).
+
+Free Groq tier (8k tokens/min): one investigation takes 3-8 minutes, so `investigation.deadline_s` is 600 in
+`agent/configs/agent.yaml`; on a paid tier set it back to the report's 180.
+
+Pending: the end-to-end evaluation on the dataset (spends Groq quota), the Phase 2 report, and the multi-agent
+version (supervisor and specialists) in the last phase.

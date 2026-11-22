@@ -13,3 +13,4 @@ agents:
     render_tokens: 2500          # size of the case file shown each turn
     result_chars: 900            # size of one tool result as the LLM sees it
     max_calls_per_turn: 3
+    finish_reserve_s: 75         # below this time left, the next turn may only submit (one paced call on 8k TPM)

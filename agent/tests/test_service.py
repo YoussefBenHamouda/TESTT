@@ -199,7 +199,9 @@ def test_maintenance_gives_a_hung_investigation_its_fallback_proposal(tmp_path):
     with pytest.raises(SimulatedCrash):
         app.state.engine.investigate(req)                                    # the worker dies mid-investigation
     app.state.engine.crash = lambda point: None
-    clock.advance(180 + 31)
+    from energymind_agent.infra.runtime_config import default_config
+    inv = default_config().investigation
+    clock.advance(inv.deadline_s + inv.watchdog_margin_s + 1)      # past the configured deadline and margin
     r = client.post("/v1/admin/maintenance", headers=OPS).json()
     assert r["watchdog"] == 1
     res = c.InvestigationResource.model_validate(client.get(f"/v1/investigations/INV-{req.incident.incident_id}-1",

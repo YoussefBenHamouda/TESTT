@@ -8,6 +8,7 @@ unavailable: the evidence gathered so far is kept, and nothing pretends to be th
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -52,14 +53,15 @@ class AgentLoop:
         except AuditUnavailable:
             pass             # reading and reasoning continue; actions are gated on the audit by the engine
 
-    def _forced(self, case: CaseFile) -> bool:
+    def _forced(self, case: CaseFile, deadline: float) -> bool:
         return (case.steps >= self.spec.max_turns - 1
-                or case.tokens_used + self.spec.per_call_token_cap > self.spec.max_total_tokens)
+                or case.tokens_used + self.spec.per_call_token_cap > self.spec.max_total_tokens
+                or deadline - time.monotonic() < self.spec.finish_reserve_s)
 
     def step(self, case: CaseFile, env: ToolEnv, *, deadline: float, priority: int = 1) -> StepResult:
         if case.steps > self.spec.max_turns:
             return StepResult(done=True, unavailable_reason="no proposal: the turn budget is spent")
-        forced = self._forced(case)
+        forced = self._forced(case, deadline)
         offered = ["submit_proposal"] if forced else list(self.spec.tools)
         turns_left = max(0, self.spec.max_turns - case.steps)
         messages = [{"role": "system", "content": self.system},

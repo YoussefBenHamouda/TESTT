@@ -5,6 +5,7 @@ from datetime import timedelta
 
 import energymind_contracts as c
 import pytest
+from energymind_agent.infra.runtime_config import default_config
 from energymind_agent.infra.clock import FakeClock
 from energymind_agent.coordination.coordinator import LocalIncidentCoordinator, normalise_verdict
 from energymind_agent.coordination.policy import load_policy
@@ -98,7 +99,7 @@ def test_a_verdict_becomes_a_valid_scoped_request(tmp_path):
     assert req.idempotency_key == f"{inc.incident_id}:v1" and inc.incident_version == 1
     assert inc.node_ids == ["H12"] and inc.feeder_id == "F1" and inc.verdicts[0].incident_id == inc.incident_id
     assert scope.check(req.scope_token, "H12") and not scope.check(req.scope_token, "H99")
-    assert req.constraints.max_checks == 3 and req.constraints.deadline == NOW + timedelta(seconds=180)
+    assert req.constraints.max_checks == 3 and req.constraints.deadline == NOW + timedelta(seconds=default_config().investigation.deadline_s)
     assert set(req.constraints.allowed_actions) == {a.value for a in c.ActionType}
     assert req.constraints.policy_version == "policy-1.4"
     assert store.latest_version(inc.incident_id) == 1

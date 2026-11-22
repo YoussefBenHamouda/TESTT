@@ -8,7 +8,8 @@ identity:
   workflow_version: wf-3     # wf-3 (2026-11-10): context + assess steps
 
 investigation:
-  deadline_s: 180            # report 1.2: "three minutes before the evening peak"
+  deadline_s: 600            # report 1.2 asks three minutes (180 s): met on a paid Groq tier; the free tier
+                             # (8k tokens/min, ~2 agent turns/min) needs ~10 min for a full investigation
   reserve_s: 30              # below this time left, no new check starts
   watchdog_margin_s: 30      # a thread past deadline + margin gets its fallback proposal
   max_checks: 3              # report 8.1: at most three approved checks (contract ceiling)

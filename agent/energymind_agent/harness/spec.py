@@ -24,6 +24,7 @@ class AgentSpec(BaseModel):
     render_tokens: int = Field(default=2500, ge=500)
     result_chars: int = Field(default=900, ge=100)
     max_calls_per_turn: int = Field(default=3, ge=1)
+    finish_reserve_s: float = Field(default=60, ge=0)   # below this time left, the next turn may only submit
 
 
 def load_specs(path: str | Path, *, llm_cfg: dict) -> dict[str, AgentSpec]:

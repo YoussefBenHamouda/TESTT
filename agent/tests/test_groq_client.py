@@ -145,3 +145,21 @@ def test_429_past_the_deadline_is_unavailable():
 def test_the_key_never_appears_in_repr():
     llm = GroqLLM(CFG, api_key="gsk_secret_value", limiter=RateLimiter(8000, 1000), transport=lambda **kw: reply())
     assert "gsk_secret_value" not in repr(llm)
+
+
+def test_tokens_short_without_a_reset_header_waits_at_most_one_window():
+    """Groq sometimes reports remaining tokens without a reset time: the per-minute window still refills."""
+    ft = FakeTime()
+    lim = RateLimiter(assumed_tpm=8000, assumed_rpd=1000, now=ft.now, sleep=ft.sleep)
+    lim.observe({"x-ratelimit-remaining-tokens": "500"}, used_tokens=0)
+    lim.acquire(3000, priority=1, deadline=ft.now() + 300)
+    assert 0 < sum(ft.slept) <= 61
+
+
+def test_after_a_refill_a_second_short_bucket_still_refills():
+    ft = FakeTime()
+    lim = RateLimiter(assumed_tpm=8000, assumed_rpd=1000, now=ft.now, sleep=ft.sleep)
+    lim.observe({"x-ratelimit-remaining-tokens": "100", "x-ratelimit-reset-tokens": "5s"}, used_tokens=0)
+    lim.acquire(7000, priority=1, deadline=ft.now() + 300)       # waits ~5 s, refills, reserves 7000
+    lim.acquire(7000, priority=1, deadline=ft.now() + 300)       # 1000 left, no reset known: must still come back
+    assert sum(ft.slept) <= 5 + 61 + 1

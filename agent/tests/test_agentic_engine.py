@@ -96,3 +96,24 @@ def test_each_agent_turn_is_a_checkpoint(tmp_path):
     final = eng.snapshot(env.thread)["case_file"]["turns"]
     assert [t["tool"] for t in final][:2] == done_tools    # the saved turns are not redone
     assert res.proposal is not None
+
+
+def test_measurement_channels_written_as_channel_slash_phase_are_queried_by_channel(tmp_path):
+    """The context summary labels channels 'v/L1'; the store is queried by channel name ('v'), phases come back."""
+    import energymind_contracts as c
+    from energymind_agent.harness.toolset import MeasurementArgs
+
+    class Store:
+        def __init__(self):
+            self.queries = []
+
+        def measurements(self, q):
+            self.queries.append(q)
+            return c.MeasurementBatch(series=[], unavailable=[])
+
+    env = Env(tmp_path)
+    store = Store()
+    eng = env.engine(measurements=store)
+    state = eng._initial(env.request, env.thread)
+    out = eng.tool_get_measurements(state, MeasurementArgs(node_ids=["H12"], channels=["v/L1", "v/L2", "p"]))
+    assert out.ok and store.queries[0].channels == ["v", "p"]

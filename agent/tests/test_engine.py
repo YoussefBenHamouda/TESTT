@@ -122,7 +122,7 @@ def test_flapping_tool_terminates(tmp_path):
 def test_slow_tools_stop_the_investigation_at_the_deadline_and_report_it(tmp_path):
     env = Env(tmp_path, truth="sensor_bias", hypotheses=("sensor_bias:v", "frozen_or_dropout:v",
                                                           "service_connection_fault", "grid_voltage_event"),
-              check_latency_s=100, deadline_s=60)
+              check_latency_s=100, deadline_s=200)     # one 100 s check fits; then the agent must conclude
     res = env.engine().investigate(env.request)
     assert res.checks_used == 1 and res.proposal.escalation_reason == "deadline"
     assert res.proposal.status == "unresolved"

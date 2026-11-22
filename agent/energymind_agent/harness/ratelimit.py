@@ -18,6 +18,7 @@ from ..llm.client import LLMUnavailable
 _UNIT = {"h": 3600.0, "m": 60.0, "s": 1.0, "ms": 0.001}
 _PART = re.compile(r"(\d+(?:\.\d+)?)(ms|h|m|s)")
 _RESET_PAD_S = 0.25       # Groq's reset values are rounded: wait a little past them
+_WINDOW_S = 60.0          # "tokens per minute": a short bucket is full again at most one window later
 
 
 def parse_duration(text: str) -> float:
@@ -53,7 +54,9 @@ class RateLimiter:
     def _wait_needed(self, est: int, now: float) -> float:
         waits = []
         if self._tokens < min(est, self.limit_tokens):
-            waits.append((self._tokens_reset or now + 60.0) - now)
+            if self._tokens_reset is None:           # no reset reported (or already used): the window still turns
+                self._tokens_reset = now + _WINDOW_S
+            waits.append(self._tokens_reset - now)
         if self._requests < 1:
             waits.append((self._requests_reset or now + 86400.0) - now)
         return max(waits) if waits else 0.0
@@ -94,6 +97,8 @@ class RateLimiter:
                         heapq.heappop(self._queue)
                         self._tokens -= est_tokens
                         self._requests -= 1
+                        if self._tokens_reset is None:   # this reservation opens a window that will refill
+                            self._tokens_reset = now + _WINDOW_S
                         me = None
                         return
                     if now + (wait if head else 0) > deadline:

@@ -47,7 +47,7 @@ def test_invalid_config_refuses_to_start(tmp_path):
     with pytest.raises(ValueError, match="ceiling"):
         RuntimeConfig.load(_write(tmp_path, investigation={"max_checks": 4}))
     with pytest.raises(ValueError):
-        RuntimeConfig.load(_write(tmp_path, investigation={"reserve_s": 500}))
+        RuntimeConfig.load(_write(tmp_path, investigation={"reserve_s": RuntimeConfig.load().investigation.deadline_s}))
     with pytest.raises(ValueError):
         RuntimeConfig.load().with_values(investigation={"max_checks": 4})
 

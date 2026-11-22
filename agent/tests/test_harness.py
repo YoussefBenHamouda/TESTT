@@ -210,3 +210,20 @@ def test_the_prompt_names_no_node_and_no_scripted_answer():
     import re
     assert not re.search(r"house_\d+|H\d{2}\b|meter:", text)
     assert "submit_proposal" in text
+
+
+def test_little_time_left_forces_submit_only(tmp_path):
+    """When the deadline leaves room for about one paced LLM call, the agent must conclude rather than time out."""
+    llm = ReplayLLM([turn(tc("submit_proposal", DRAFT))])
+    loop, case, env, _ = setup(tmp_path, llm)
+    import time
+    r = loop.step(case, env, deadline=time.monotonic() + loop.spec.finish_reserve_s / 2)
+    assert llm.offered[-1] == ["submit_proposal"] and r.proposal_draft is not None
+
+
+def test_plenty_of_time_offers_every_tool(tmp_path):
+    llm = ReplayLLM([turn(tc("note", {"text": "a"}))])
+    loop, case, env, _ = setup(tmp_path, llm)
+    import time
+    loop.step(case, env, deadline=time.monotonic() + loop.spec.finish_reserve_s * 10)
+    assert len(llm.offered[-1]) > 1

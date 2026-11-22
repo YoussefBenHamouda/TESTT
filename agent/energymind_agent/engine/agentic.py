@@ -137,7 +137,8 @@ class AgenticSteps:
         v = primary_of(req.incident)
         left = (req.constraints.deadline - self.clock.now()).total_seconds()
         remaining = req.constraints.max_checks - state["checks_used"]
-        forced = ("deadline" if left < self.cfg.investigation.reserve_s
+        finish = self.agent.spec.finish_reserve_s if self.agent else 0.0     # the agent was told to conclude
+        forced = ("deadline" if left < self.cfg.investigation.reserve_s + finish
                   else "tool_failure" if state["attempts"] >= self.cfg.investigation.max_attempts
                   else "budget_exhausted" if remaining <= 0 else None)
         if forced == "budget_exhausted" and state["failed_checks"]:
@@ -233,8 +234,9 @@ class AgenticSteps:
                       "day_before": (v.start - timedelta(days=1), v.end - timedelta(days=1))}[args.window]
         if end <= start:
             end = start + span
+        channels = list(dict.fromkeys(ch.split("/", 1)[0].strip().lower() for ch in args.channels))   # 'v/L1' -> 'v'
         batch = port.measurements(c.MeasurementQuery(meter_ids=[f"meter:{n}" for n in args.node_ids],
-                                                     channels=args.channels, start=start, end=end,
+                                                     channels=channels, start=start, end=end,
                                                      scope_token=req.scope_token))
         out: dict = {"window": [start.isoformat(), end.isoformat()], "series": {}}
         for s in batch.series:
