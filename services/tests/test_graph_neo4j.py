@@ -75,8 +75,14 @@ def canonical(ctx: c.NodeContext) -> dict:
 
 
 def test_neo4j_context_equals_the_simbench_context_for_every_house(graph, simbench):
+    """Exact on every field but the cable distance: the graph sums the contract's branch impedances (published to
+    6 decimals), SimBench sums the unrounded ones, so distances may differ in the 5th decimal (< 1e-4 ohm)."""
     for h in simbench.topo.houses:
-        assert canonical(graph.context(h)) == canonical(simbench.context(h)), h
+        a, b = canonical(graph.context(h)), canonical(simbench.context(h))
+        da = [n.pop("electrical_distance_ohm") for n in a["neighbours"]]
+        db = [n.pop("electrical_distance_ohm") for n in b["neighbours"]]
+        assert a == b, h
+        assert all(abs(x - y) < 1e-4 for x, y in zip(da, db)), h
 
 
 def test_loading_twice_is_idempotent(graph, simbench):
@@ -101,11 +107,11 @@ def test_explore_relations(graph, simbench):
     assert all(a["asset"] != h for a in near)
 
 
-def test_explore_depth_above_3_is_422(graph, simbench):
+def test_explore_depth_above_3_is_a_malformed_input(graph, simbench):
     client = TestClient(create_app(graph, ScopeVerifier(b"s")))
     h = simbench.topo.houses[0]
     r = client.get(f"/v1/nodes/{h}/explore", params={"relation": "zone", "depth": 4, "scope_token": token([h])})
-    assert r.status_code == 422
+    assert r.status_code == 400 and r.json()["error"]["code"] == "MALFORMED_INPUT"
 
 
 def test_a_node_outside_the_scope_is_refused(graph, simbench):

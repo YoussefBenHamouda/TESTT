@@ -151,7 +151,7 @@ class GraphContextSource:
             OPTIONAL MATCH p = shortestPath((b)-[:BRANCH*0..{MAX_HOPS}]-(ob))
             WHERE all(e IN relationships(p) WHERE e.type = 'line' AND e.in_service)
             OPTIONAL MATCH (m:Meter {{snapshot_id: $s}})-[:MEASURES]->(o)
-            RETURN o.asset_id AS id, o.pv_kwp AS pv_kwp, m.meter_id AS meter, m.gateway_id AS gateway,
+            RETURN o.asset_id AS id, o.pv_kwp AS pv_kwp, m.meter_id AS meter, m.json AS mjson,
                    reduce(r = 0.0, e IN coalesce(relationships(p), []) | r + coalesce(e.r_ohm, 0.0)) AS r,
                    reduce(x = 0.0, e IN coalesce(relationships(p), []) | x + coalesce(e.x_ohm, 0.0)) AS x,
                    p IS NOT NULL AS connected""", s=snap, id=asset_id, members=members)
@@ -205,7 +205,7 @@ class GraphContextSource:
                 same_zone=True, r_common_ohm=rx[0] if rx else None, x_common_ohm=rx[1] if rx else None,
                 electrical_distance_ohm=round(math.hypot(n["r"], n["x"]), 5) if n["connected"] else None,
                 has_independent_meter=n["meter"] is not None, has_pv=n["pv_kwp"] is not None, pv_kwp=n["pv_kwp"],
-                gateway_id=n["gateway"], inferred=False))
+                gateway_id=json.loads(n["mjson"]).get("gateway_id") if n["mjson"] else None, inferred=False))
         ext = {e.bus_id for e in zone.ext_grids}
         path = (c.path_to_source(zone, zone.asset_buses[asset_id], ext) or []) if asset_id in zone.asset_buses else []
         return c.NodeContext(
