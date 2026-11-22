@@ -136,6 +136,8 @@ class CasesIndex:
         self._ensure()
         pid = _point_id(case_id)
         try:
+            if not self.client.retrieve(COLLECTION, ids=[pid], with_payload=False):
+                return                                   # already revoked or never indexed: revoking is idempotent
             self.client.set_payload(COLLECTION, payload={"status": "revoked"}, points=[pid])
             self.client.delete(COLLECTION, points_selector=models.PointIdsList(points=[pid]))
         except Exception as exc:  # noqa: BLE001

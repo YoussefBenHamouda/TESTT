@@ -90,3 +90,10 @@ def test_qdrant_down_search_is_unavailable_not_empty():
     idx = CasesIndex(url="http://127.0.0.1:1", embedder=WordEmbedder(), now=lambda: NOW, timeout_s=1)
     with pytest.raises(CasesUnavailable):
         idx.search("voltage sensor", {"channel_v": 1.0}, equipment_class="smart-3ph", k=3)
+
+
+def test_revoking_twice_or_an_unknown_case_is_harmless(index):
+    index.upsert(card("C-1", "sensor_bias"))
+    index.revoke("C-1")
+    index.revoke("C-1")
+    index.revoke("C-never")
