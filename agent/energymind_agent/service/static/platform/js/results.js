@@ -6,6 +6,7 @@ import { esc, pct } from "./words.js";
 
 const n = (x) => (x == null ? "not measured" : esc(x));
 const share = (x) => (x == null ? "not measured" : pct(x));
+const day = (s) => { const d = new Date(String(s || "").slice(0, 10)); return isNaN(d) ? esc(s || "") : d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); };
 
 export async function render(node) {
   const r = await get("/v1/platform/results");
@@ -27,7 +28,7 @@ export async function render(node) {
   const byType = Object.entries(all.by_truth || {}).sort((a, b) => b[1].n - a[1].n);
   node.innerHTML = `
     <h1>What the agent did on the detector's own data</h1>
-    <p class="standfirst">The ML teammate's detector, run unchanged, scored ${esc(r.from || "")} to ${esc(r.to || "")} of the
+    <p class="standfirst">The ML teammate's detector, run unchanged, scored ${day(r.from)} to ${day(r.to)} of the
       injected dataset. Each event went to the agent. The labels were opened only afterwards, to score it against
       the Phase 1 rule acting on the same verdicts.</p>
 

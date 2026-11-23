@@ -38,9 +38,17 @@ def summarise(outcome: ToolOutcome, max_chars: int) -> str:
     head["ok"] = outcome.ok
     if outcome.error:
         head["error"] = outcome.error
-    body = {**head, **_reduce(outcome.summary)}
-    text = json.dumps(body, ensure_ascii=False, default=str)
+    rest = _reduce(outcome.summary)
+    dropped: list[str] = []
+    while True:                    # too long: drop the largest fields whole, so the text stays valid JSON
+        body = {**head, **rest, **({"truncated": dropped} if dropped else {})}
+        text = json.dumps(body, ensure_ascii=False, default=str)
+        if len(text) <= max_chars or not rest:
+            break
+        biggest = max(rest, key=lambda k: len(json.dumps(rest[k], ensure_ascii=False, default=str)))
+        dropped.append(biggest)
+        rest = {k: v for k, v in rest.items() if k != biggest}
     if len(text) <= max_chars:
         return text
-    cut = max_chars - len(' …"}') - 1
+    cut = max_chars - len(' …"}') - 1          # even the head is too long (a long error): cut it, say so
     return text[:cut] + ' …"}' if cut > 0 else text[:max_chars]

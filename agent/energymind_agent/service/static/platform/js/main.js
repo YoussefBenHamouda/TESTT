@@ -132,7 +132,7 @@ async function loadFeeder() {
   const fig = $("feeder").parentElement;
   fig.querySelector(".drawing-note")?.remove();
   if (!S.drawn) {
-    fig.insertAdjacentHTML("beforeend", `<p class="drawing-note">The grid graph is unavailable: ${esc(S.feeder.source)}.
+    fig.insertAdjacentHTML("beforeend", `<p class="drawing-note">The grid graph is ${esc(S.feeder.source)}.
       Incidents are still listed and investigated.</p>`);
   }
   titleBlock($("titleBlock"), S.feeder, S.drawn);
@@ -158,8 +158,8 @@ async function start() {
     onDecided: (newId) => { refreshRail(); if (newId) select(newId); },
   });
   renderCauses($("causes"), S.causes, S.families);
-  await loadFeeder();
-  await refreshRail();
+  await Promise.all([loadFeeder(), refreshRail()]);   // a slow graph never holds the incident list back
+  paintHouses(rail.rows());
   footer();
   openStream({ onAudit, onBudget: showBudget, onState: showLink });
   document.addEventListener("keydown", (ev) => { if (!$("page-live").hidden) stage.keys(ev); });

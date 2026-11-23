@@ -16,7 +16,7 @@ function parse(text) { try { return JSON.parse(text); } catch { return null; } }
 // what the tool answered, said the way an engineer would read it
 function found(tool, text) {
   const r = parse(text);
-  if (!r) return text ? esc(String(text).slice(0, 180)) : "";
+  if (!r) return "";                       // never raw text: the turn's tool line already says what was asked
   if (r.ok === false) return "";
   switch (tool) {
     case "evaluate_laws": {
@@ -54,7 +54,9 @@ function turnHtml(t, { landing = false } = {}) {
     <span class="n">${esc(t.n)}</span>
     <div>
       <div class="act">${t.tool ? toolSentence(t.tool, t.args) : "Thought it over"}</div>
-      ${!t.tool && t.said ? `<p class="thought">${esc(t.said.slice(0, 400))}</p>` : ""}
+      ${!t.tool && t.said ? (t.said.trim().startsWith("{")
+        ? `<p class="note">It wrote its conclusion as text instead of submitting it; the system asked it to use the submit tool.</p>`
+        : `<p class="thought">${esc(t.said.slice(0, 400))}</p>`) : ""}
       ${ans ? `<p class="found">${ans}${t.evidence ? ` <span class="ev">${esc(t.evidence)}</span>` : ""}</p>` : ""}
       ${!t.ok && t.error ? `<p class="err">${esc(t.error)}</p>` : ""}
       ${t.reasoning ? `<details><summary>Its reasoning</summary><p class="thought">${esc(t.reasoning)}</p></details>` : ""}

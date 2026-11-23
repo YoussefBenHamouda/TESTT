@@ -11,6 +11,9 @@ const el = (name, attrs = {}, parent) => {
   return n;
 };
 
+// "house_09" -> "H09" on the drawing; the full name is in the tooltip and everywhere else
+export const shortName = (id) => { const m = /(\d+)$/.exec(id); return m ? `H${m[1]}` : id; };
+
 export function drawFeeder(svg, feeder, { onPick } = {}) {
   svg.replaceChildren();
   const houses = (feeder.houses || []).filter((h) => h.bus);
@@ -43,7 +46,7 @@ export function drawFeeder(svg, feeder, { onPick } = {}) {
   }
 
   // y: leaves in depth-first order, inner buses centred on their children; x: depth
-  const rowH = 30, y = new Map();
+  const rowH = 38, y = new Map();
   let row = 0;
   const place = (b) => {
     const ch = (kids.get(b) || []).sort((a, c) => (atBus.has(a) ? 0 : 1) - (atBus.has(c) ? 0 : 1));
@@ -53,10 +56,21 @@ export function drawFeeder(svg, feeder, { onPick } = {}) {
     y.set(b, ch.reduce((s, c) => s + y.get(c), 0) / ch.length);
   };
   place(root);
-  const maxDepth = Math.max(...[...keep].map((b) => depth.get(b)));
-  const W = 1000, padL = 70, padR = 150, top = 28;
-  const H = Math.max(240, row * rowH + top + 70);
-  const x = (b) => padL + (depth.get(b) / Math.max(1, maxDepth)) * (W - padL - padR);
+  // a bus that only passes a cable on (no house, one branch onward) takes no column of its own
+  const col = new Map([[root, 0]]);
+  const walk = (b) => {
+    for (const k of kids.get(b) || []) {
+      const pass = b !== root && (kids.get(b) || []).length === 1 && !atBus.has(b);
+      col.set(k, col.get(b) + (pass ? 0 : 1));
+      walk(k);
+    }
+  };
+  walk(root);
+  const maxDepth = Math.max(...[...keep].map((b) => col.get(b)));
+  const colW = 92, padL = 84, padR = 110, top = 30;      // the drawing is sized to the feeder, then scaled to fit
+  const W = padL + maxDepth * colW + padR;
+  const H = row * rowH + top + 20;
+  const x = (b) => padL + col.get(b) * colW;
   const Y = (b) => top + y.get(b);
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
 
@@ -77,10 +91,9 @@ export function drawFeeder(svg, feeder, { onPick } = {}) {
       el("title", {}, t).textContent = "Transformer";
     }
   }
-  el("line", { x1: padL - 40, y1: Y(root), x2: padL, y2: Y(root), class: "grid-in" }, gMarks);
-  const lab = el("text", { x: padL - 40, y: Y(root) - 10, class: "house" }, gMarks);
-  lab.textContent = "From the medium-voltage network";
-  lab.setAttribute("style", "font: 500 11px var(--ui); fill: var(--ink-2)");
+  el("line", { x1: 12, y1: Y(root), x2: padL, y2: Y(root), class: "grid-in" }, gMarks);
+  const lab = el("text", { x: 12, y: Y(root) - 12, class: "supply" }, gMarks);
+  lab.textContent = "MV supply";
   for (const b of keep) if ((kids.get(b) || []).length > 1 || atBus.has(b)) el("circle", { cx: x(b), cy: Y(b), r: 2.6, class: "bus" }, gMarks);
 
   const nodes = new Map();
@@ -91,12 +104,12 @@ export function drawFeeder(svg, feeder, { onPick } = {}) {
       const g = el("g", { class: "house", tabindex: "0", role: "button", "data-house": h.house,
         "aria-label": `${h.house}${h.has_pv ? ", solar" : ""}${h.has_battery ? ", battery" : ""}` }, gHouses);
       if (hs.length > 1) el("path", { d: `M${x(bus)} ${Y(bus)} V${cy} H${x(bus) + 14}`, class: "cable" }, gCables);
-      el("rect", { x: x(bus) + 14, y: cy - 10, width: 84, height: 20, rx: 2 }, g);
-      el("rect", { x: x(bus) + 10, y: cy - 14, width: 92, height: 28, rx: 4, class: "ring" }, g);
-      const t = el("text", { x: x(bus) + 21, y: cy }, g);
-      t.textContent = h.house;
+      el("rect", { x: x(bus) + 14, y: cy - 13, width: 56, height: 26, rx: 2 }, g);
+      el("rect", { x: x(bus) + 9, y: cy - 18, width: 66, height: 36, rx: 4, class: "ring" }, g);
+      const t = el("text", { x: x(bus) + 42, y: cy + 1, "text-anchor": "middle" }, g);
+      t.textContent = shortName(h.house);
       const marks = [h.has_pv ? "PV" : "", h.has_battery ? "Batt." : ""].filter(Boolean).join(" ");
-      if (marks) { const s = el("text", { x: x(bus) + 104, y: cy, class: "sym" }, g); s.textContent = marks; }
+      if (marks) { const s = el("text", { x: x(bus) + 74, y: cy + 1, class: "sym" }, g); s.textContent = marks; }
       el("title", {}, g).textContent = `${h.house}${h.meter_id ? `, meter ${h.meter_id}` : ""}${h.pv_kwp ? `, ${h.pv_kwp} kWp solar` : ""}`;
       g.addEventListener("click", () => onPick && onPick(h.house));
       g.addEventListener("keydown", (ev) => { if (ev.key === "Enter") onPick && onPick(h.house); });

@@ -26,7 +26,7 @@ export function createRail(list, empty, { onSelect }) {
         data-phase="${phaseOf(r)}" aria-current="${r.investigation_id === selected}">
       <span class="dot" aria-hidden="true"></span>
       <span class="who">${esc(r.node || r.incident_id)}${(r.nodes || []).length > 1 ? ` and ${r.nodes.length - 1} more` : ""}</span>
-      <span class="what">${esc(PHASE_TEXT[phaseOf(r)])}${r.llm_calls ? `, ${esc(r.llm_calls)} agent turns` : ""}. ${esc(ago(r.updated_at))}</span>
+      <span class="what">${esc(PHASE_TEXT[phaseOf(r)])}${r.llm_calls ? `, ${esc(r.llm_calls)} agent turn${r.llm_calls === 1 ? "" : "s"}` : ""}. ${esc(ago(r.updated_at))}</span>
       </button></li>`).join("");
     list.querySelectorAll("button.incident").forEach((b) => b.onclick = () => onSelect(b.dataset.id));
   };

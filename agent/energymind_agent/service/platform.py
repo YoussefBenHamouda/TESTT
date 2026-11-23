@@ -69,7 +69,7 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
         if folder not in (".", "js", "fonts") or not f.is_file() or f.suffix not in types:
             raise HTTPException(404)
         return FileResponse(f, media_type=types[f.suffix],
-                            headers={"Cache-Control": "public, max-age=86400"} if f.suffix == ".woff2" else None)
+                            headers={"Cache-Control": "public, max-age=86400" if f.suffix == ".woff2" else "no-cache"})
 
     # ---------------- live ----------------
     @r.get("/v1/platform/incidents", dependencies=read)
@@ -195,7 +195,8 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
         try:
             d = nc.get_node_context(probe, token)
         except Exception as exc:  # noqa: BLE001 - no graph: the platform still lists houses
-            return {"source": f"unavailable ({type(exc).__name__})",
+            why = getattr(exc, "message", None) or type(exc).__name__          # the graph service's own words
+            return {"source": f"unavailable: {str(why)[:160]}",
                     "houses": [{"house": h, "bus": None} for h in houses], "buses": [], "branches": []}
         zone = (d or {}).get("zone") or {}
         members = ((d or {}).get("boundary") or {}).get("zone_members") or []

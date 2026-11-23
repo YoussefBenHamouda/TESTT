@@ -50,7 +50,7 @@ export function toolSentence(tool, args = {}) {
   switch (tool) {
     case "get_node_context": return `Read the grid around ${node}`;
     case "explore_grid": return `Walked the graph: ${esc(RELATIONS[args.relation] || args.relation)} of ${node}`;
-    case "get_measurements": return `Pulled ${esc((args.channels || []).map((c) => CHANNEL[c.split("/")[0]] || c).join(", "))} for ${esc((args.node_ids || []).length)} house${(args.node_ids || []).length === 1 ? "" : "s"} ${esc(WINDOWS[args.window] || "")}`;
+    case "get_measurements": return `Pulled ${esc([...new Set((args.channels || []).map((c) => CHANNEL[c.split("/")[0]] || c))].join(", "))} for ${esc((args.node_ids || []).length)} house${(args.node_ids || []).length === 1 ? "" : "s"} ${esc(WINDOWS[args.window] || "")}`;
     case "evaluate_laws": return (args.laws || []).length
       ? `Checked ${esc(args.laws.map(lawName).join(", "))}`
       : `Checked every physical law the grid around ${node} allows`;

@@ -54,7 +54,7 @@ main { flex: 1; min-height: 0; }
 /* ---------------------------------------------------------------- the stage */
 .stage {
   display: grid; gap: var(--s5);
-  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(360px, 440px);
+  grid-template-columns: minmax(190px, 220px) minmax(0, 1fr) minmax(360px, 420px);
   align-items: start;
 }
 .rail h2, .case h2, .causes h2 { font-size: var(--fs-2); margin-bottom: var(--s3); }
@@ -81,9 +81,9 @@ main { flex: 1; min-height: 0; }
   position: relative; margin: 0; background: var(--sheet); border: 1px solid var(--ink);
   border-radius: var(--radius-sheet); padding: var(--s4); box-shadow: inset 0 0 0 4px var(--sheet), inset 0 0 0 5px var(--rule);
 }
-#feeder { display: block; width: 100%; height: auto; min-height: 260px; }
+#feeder { display: block; width: 100%; height: auto; }
 .title-block {
-  position: absolute; right: 0; bottom: 0; display: grid; grid-template-columns: auto auto; gap: 0;
+  display: grid; grid-template-columns: auto auto; width: max-content; margin: var(--s3) 0 0 auto;
   border-top: 1px solid var(--ink); border-left: 1px solid var(--ink); background: var(--sheet);
   font-size: var(--fs-0); font-stretch: 85%;
 }
@@ -94,14 +94,15 @@ main { flex: 1; min-height: 0; }
   color: var(--ink-2); max-width: 46ch; margin: auto; }
 
 /* diagram marks */
-.cable { stroke: var(--cable); stroke-width: 1.6; fill: none; }
+.cable { stroke: var(--cable); stroke-width: 2; fill: none; }
 .cable.path { stroke: var(--probe); stroke-width: 3; }
 .bus { fill: var(--cable); }
 .trafo circle { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.6; }
 .grid-in { stroke: var(--ink); stroke-width: 2.4; }
 .house rect { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.4; }
-.house text { font: 600 11px var(--ui); font-stretch: 80%; fill: var(--ink); dominant-baseline: middle; }
-.house .sym { font-weight: 500; fill: var(--ink-2); }
+.house text { font: 650 15px var(--ui); font-stretch: 90%; fill: var(--ink); dominant-baseline: middle; }
+.supply { font: 500 13px var(--ui); fill: var(--ink-2); }
+.house .sym { font-weight: 500; font-size: 12px; fill: var(--ink-2); }
 .house { cursor: pointer; }
 .house[data-state="alarm"] rect { fill: var(--fault-tint); stroke: var(--fault); }
 .house[data-state="investigating"] rect { fill: var(--probe-tint); stroke: var(--probe); }
@@ -254,6 +255,9 @@ svg.spark path { fill: none; stroke: var(--cable); stroke-width: 1.5; }
   .vitals { grid-column: 1 / -1; flex-wrap: wrap; gap: var(--s2) var(--s3); }
   .families { grid-template-columns: 1fr; }
   .results h1, .inside h1 { font-size: var(--fs-4); }
+  .drawing { overflow-x: auto; }
+  #feeder { min-width: 600px; }            /* a phone scrolls the drawing sideways rather than shrinking it */
+  .title-block { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

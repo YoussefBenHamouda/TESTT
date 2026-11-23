@@ -121,3 +121,12 @@ def test_summary_is_cut_to_max_chars():
 
 def test_an_error_summary_names_the_error():
     assert "out_of_scope" in summarise(ToolOutcome(ok=False, summary={}, error="out_of_scope: h9"), max_chars=200)
+
+
+def test_a_summary_cut_to_size_stays_valid_json_and_says_what_was_dropped():
+    big = {"node": "house_12", "neighbours": [{"asset_id": f"house_{i:02d}", "meter_id": f"meter:house_{i:02d}",
+                                               "relation": "SAME_FEEDER"} for i in range(30)], "zone": "Z-1"}
+    text = summarise(ToolOutcome(ok=True, evidence_id="E-9", summary=big), max_chars=400)
+    d = json.loads(text)
+    assert len(text) <= 400 and d["evidence_id"] == "E-9" and d["node"] == "house_12"
+    assert "neighbours" in d["truncated"]

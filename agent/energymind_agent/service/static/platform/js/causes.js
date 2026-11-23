@@ -48,7 +48,7 @@ export function renderCauses(node, model, families, moved = []) {
         .sort((a, b) => rank[a[1].status] - rank[b[1].status] || a[0].localeCompare(b[0]))
         .map(([name, c]) => `<li class="cause${moved.includes(name) ? " moved" : ""}" data-status="${c.status}"
             title="${c.status === "open" ? "Not decided by the evidence yet" : `${c.status === "supported" ? "Supported" : "Ruled out"} by ${esc(c.ev)}`}">
-            <span>${esc(causeName(name))}</span>${c.ev ? `<span class="ev">${esc(c.ev)}</span>` : ""}</li>`).join("")
+            <span>${esc(causeName(name))}</span>${c.status !== "open" ? `<span class="ev">${c.status === "supported" ? "supported" : "ruled out"}</span>` : ""}</li>`).join("")
         || `<li class="causes-empty" style="font-size:12.5px">none considered</li>`}</ul></div>`).join("")}
     </div>`;
 }

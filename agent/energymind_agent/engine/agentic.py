@@ -46,6 +46,8 @@ def _ctx_summary(ctx: c.NodeContext, *, top_neighbours: int) -> dict:
                                        and (n.gateway_id is None or n.gateway_id != own.gateway_id))),
                    "has_pv": n.has_pv, "inferred": n.inferred}
                   for n in ctx.neighbours[:top_neighbours]]
+    neighbours = [{k: v for k, v in n.items() if v not in (None, False, "")} for n in neighbours]
+    path = [{k: v for k, v in b.items() if v is not None} for b in path]
     return {"node": node, "asset_type": str(ctx.asset.asset_type), "feeder": ctx.asset.feeder_id,
             "zone": ctx.asset.zone_id, "equipment_class": ctx.asset.equipment_class, "pv_kwp": ctx.asset.pv_kwp,
             "battery_kwh": ctx.asset.battery_kwh, "snapshot": ctx.topology_snapshot_id,
