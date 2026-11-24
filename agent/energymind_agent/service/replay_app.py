@@ -27,29 +27,35 @@ _TYPES = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
 
 
 class ReplayClock:
-    """Maps wall time to recorded time: starts at the first event when the first stream opens, runs `speed` times faster."""
+    """Plays the recorded events on a timeline of their own: the recorded spacing, except that idle gaps longer than
+    `max_gap_s` are shortened to it; starts when the first stream opens and runs `speed` times faster."""
 
-    def __init__(self, first: datetime, speed: float, now: Callable[[], float]):
-        self.first, self.speed, self._now, self._start = first, speed, now, None
+    def __init__(self, stamps: list[datetime], speed: float, max_gap_s: float | None, now: Callable[[], float]):
+        self.speed, self._now, self._start = speed, now, None
         self._lock = threading.Lock()
+        self.play = [0.0]
+        for a, b in zip(stamps, stamps[1:]):
+            gap = (b - a).total_seconds()
+            self.play.append(self.play[-1] + (min(gap, max_gap_s) if max_gap_s else gap))
 
     def start(self) -> None:
         with self._lock:
             if self._start is None:
                 self._start = self._now()
 
-    def at(self) -> datetime | None:
-        """The recorded moment the replay has reached (None before it starts)."""
+    def reached(self) -> int:
+        """How many recorded events the replay has played (0 before it starts)."""
         if self._start is None:
-            return None
-        from datetime import timedelta
-        return self.first + timedelta(seconds=(self._now() - self._start) * self.speed)
+            return 0
+        pos = (self._now() - self._start) * self.speed
+        return sum(1 for x in self.play if x <= pos)
 
-    def wall_of(self, ts: datetime) -> float:
-        return self._start + (ts - self.first).total_seconds() / self.speed
+    def wall_of(self, i: int) -> float:
+        return self._start + self.play[i] / self.speed
 
 
-def create_replay_app(data_dir: str | Path, *, speed: float, feeder: dict, results_path: str | Path | None = None,
+def create_replay_app(data_dir: str | Path, *, speed: float, feeder: dict, max_gap_s: float | None = None,
+                      results_path: str | Path | None = None,
                       integrations: dict | None = None, agent: dict | None = None,
                       now: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep) -> FastAPI:
     data = Path(data_dir)
@@ -58,7 +64,7 @@ def create_replay_app(data_dir: str | Path, *, speed: float, feeder: dict, resul
     if not rows:
         raise ValueError(f"no recorded audit entry in {data}")
     stamps = [datetime.fromisoformat(e["ts"]) for e in rows]
-    clock = ReplayClock(stamps[0], speed, now)
+    clock = ReplayClock(stamps, speed, max_gap_s, now)
     app = FastAPI(title="EnergyMind recorded run (replay)")
     engine = None
     if (data / "agent.db").exists():
@@ -71,8 +77,7 @@ def create_replay_app(data_dir: str | Path, *, speed: float, feeder: dict, resul
                         HmacScope(b"replay-read-only", c_clock))
 
     def until() -> list[dict]:
-        t = clock.at()
-        return [] if t is None else [e for e, s in zip(rows, stamps) if s <= t]
+        return rows[:clock.reached()]
 
     def seen(incident: str, typ: str) -> list[dict]:
         return [e for e in until() if e.get("incident_id") == incident and e.get("type") == typ]
@@ -97,7 +102,8 @@ def create_replay_app(data_dir: str | Path, *, speed: float, feeder: dict, resul
     @app.get("/v1/platform/run")
     def run():
         return {"recorded": True, "folder": data.name, "from": stamps[0].isoformat(), "to": stamps[-1].isoformat(),
-                "events": len(rows), "speed": speed}
+                "events": len(rows), "speed": speed, "max_gap_s": max_gap_s,
+                "plays_in_s": round(clock.play[-1] / speed, 1)}
 
     @app.get("/v1/platform/agent")
     def agent_info():
@@ -189,8 +195,8 @@ def create_replay_app(data_dir: str | Path, *, speed: float, feeder: dict, resul
 
         def gen():
             sent = 0
-            for seq, (e, ts) in enumerate(zip(rows, stamps)):
-                wait = clock.wall_of(ts) - now()
+            for seq, e in enumerate(rows):
+                wait = clock.wall_of(seq) - now()
                 if wait > 0:
                     sleep(wait)
                 yield f"id: {seq}\nevent: audit\ndata: {json.dumps({'seq': seq, **e}, default=str)}\n\n"

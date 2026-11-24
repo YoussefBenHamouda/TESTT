@@ -46,7 +46,7 @@ export function drawFeeder(svg, feeder, { onPick } = {}) {
   }
 
   // y: leaves in depth-first order, inner buses centred on their children; x: depth
-  const rowH = 38, y = new Map();
+  const rowH = 46, y = new Map();
   let row = 0;
   const place = (b) => {
     const ch = (kids.get(b) || []).sort((a, c) => (atBus.has(a) ? 0 : 1) - (atBus.has(c) ? 0 : 1));
@@ -109,7 +109,10 @@ export function drawFeeder(svg, feeder, { onPick } = {}) {
       const t = el("text", { x: x(bus) + 42, y: cy + 1, "text-anchor": "middle" }, g);
       t.textContent = shortName(h.house);
       const marks = [h.has_pv ? "PV" : "", h.has_battery ? "Batt." : ""].filter(Boolean).join(" ");
-      if (marks) { const s = el("text", { x: x(bus) + 74, y: cy + 1, class: "sym" }, g); s.textContent = marks; }
+      if (marks) {                         // under the box, clear of the cable to the next house
+        const s = el("text", { x: x(bus) + 42, y: cy + 21, class: "sym", "text-anchor": "middle" }, g);
+        s.textContent = marks;
+      }
       el("title", {}, g).textContent = `${h.house}${h.meter_id ? `, meter ${h.meter_id}` : ""}${h.pv_kwp ? `, ${h.pv_kwp} kWp solar` : ""}`;
       g.addEventListener("click", () => onPick && onPick(h.house));
       g.addEventListener("keydown", (ev) => { if (ev.key === "Enter") onPick && onPick(h.house); });
@@ -141,7 +144,7 @@ export function drawFeeder(svg, feeder, { onPick } = {}) {
 export function titleBlock(node, feeder, drawn) {
   const rows = [
     ["Feeder", feeder.feeder || "FDR-1"],
-    ["Drawn from", feeder.source === "node_context" ? "the grid graph" : esc(feeder.source)],
+    ["Drawn from", feeder.source === "node_context" ? "the grid graph" : "not available"],
     ["Snapshot", feeder.snapshot || "unknown"],
     ["Houses", String(drawn ? drawn.houses.length : 0)],
   ];

@@ -48,6 +48,7 @@ def main() -> int:
     ap.add_argument("--state", default=str(AGENT / "data" / "stack" / "agent"), help="the recorded agent folder")
     ap.add_argument("--speed", type=float, default=1.0, help="2 = twice as fast as recorded")
     ap.add_argument("--port", type=int, default=8200)
+    ap.add_argument("--max-gap", type=float, default=20.0, help="idle gaps longer than this (s) are shortened to it")
     ap.add_argument("--live-url", default="http://127.0.0.1:8000", help="the live stack, read once for the drawing")
     ap.add_argument("--results", default=str(ROOT / "results" / "agent" / "ml_impact_agent.json"))
     a = ap.parse_args()
@@ -67,7 +68,7 @@ def main() -> int:
         except httpx.HTTPError as exc:
             raise SystemExit(f"the live stack did not answer at {a.live_url} ({type(exc).__name__}): start it once") from exc
     load = lambda n: json.loads((copy / f"replay_{n}.json").read_text(encoding="utf-8"))      # noqa: E731
-    app = create_replay_app(copy, speed=a.speed, feeder=load("feeder"), agent=load("agent"),
+    app = create_replay_app(copy, speed=a.speed, max_gap_s=a.max_gap, feeder=load("feeder"), agent=load("agent"),
                             integrations=load("integrations"), results_path=a.results)
     print(f"recorded run {src} at x{a.speed}: http://127.0.0.1:{a.port}/platform (any key signs in; read-only)")
     uvicorn.run(app, host="127.0.0.1", port=a.port, log_level="warning")

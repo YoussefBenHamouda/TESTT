@@ -132,8 +132,9 @@ async function loadFeeder() {
   const fig = $("feeder").parentElement;
   fig.querySelector(".drawing-note")?.remove();
   if (!S.drawn) {
-    fig.insertAdjacentHTML("beforeend", `<p class="drawing-note">The grid graph is ${esc(S.feeder.source)}.
-      Incidents are still listed and investigated.</p>`);
+    fig.insertAdjacentHTML("beforeend", `<div class="drawing-note"><p>The grid graph does not answer, so the feeder
+      cannot be drawn. Incidents are still listed and investigated.</p>
+      <details><summary>Why</summary><p class="note">${esc(S.feeder.source)}</p></details></div>`);
   }
   titleBlock($("titleBlock"), S.feeder, S.drawn);
   $("place").textContent = S.drawn ? `Low-voltage feeder, ${S.drawn.houses.length} houses` : "Low-voltage feeder";

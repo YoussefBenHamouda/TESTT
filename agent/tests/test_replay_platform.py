@@ -85,3 +85,17 @@ def test_the_replay_never_shows_a_saved_budget_as_live(tmp_path):
                             now=FakeTime().now, sleep=FakeTime().sleep)
     a = TestClient(app).get("/v1/platform/agent").json()
     assert a["model"] == "m" and "tokens_limit" not in a and "tokens_remaining" not in a
+
+
+def test_idle_gaps_longer_than_max_gap_are_shortened(tmp_path):
+    clock = FakeClock(T0)
+    audit = JsonlAudit(tmp_path / "audit.jsonl", clock)
+    audit.append({"type": "agent_turn", "incident_id": "I-1", "n": 1})
+    clock.advance(3)
+    audit.append({"type": "agent_turn", "incident_id": "I-1", "n": 2})
+    clock.advance(3600)                                   # an hour of nothing, then housekeeping
+    audit.append({"type": "checkpoints_pruned", "count": 1})
+    ft = FakeTime()
+    app = create_replay_app(tmp_path, speed=1, feeder={}, max_gap_s=20, now=ft.now, sleep=ft.sleep)
+    read(TestClient(app), 3)
+    assert [s for s in ft.slept if s > 0] == [3.0, 20.0]
