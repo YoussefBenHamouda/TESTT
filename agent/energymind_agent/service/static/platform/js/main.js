@@ -140,6 +140,12 @@ async function loadFeeder() {
 }
 
 async function footer() {
+  try {                                    // only the replay stack answers this: the footer then names the recording
+    const run = await get("/v1/platform/run");
+    const d = new Date(run.from);
+    $("footer").textContent = `Recorded run ${run.folder}, ${d.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}.`;
+    return;
+  } catch { /* the live platform: no recorded run */ }
   try {
     const i = await get("/v1/platform/integrations");
     $("footer").textContent = `Contract ${i.contract}. Policy ${i.policy.version}. Every step is written to a hash-chained audit log.`;
