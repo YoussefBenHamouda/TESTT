@@ -19,9 +19,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from ...settings import load_dataset_config, load_yaml
-from .feature_sources import open_feature_source
-from .plugin import DetectorPlugin
+from ...settings import load_dataset_config
+from .open import open_runtime, runtime_config
 from .stream import Ports, StreamDriver
 
 NEEDED = ("EMS_FEEDER_URL", "EMS_ADMIN_KEY", "EMS_AGENT_URL", "EMS_DETECTOR_KEY")
@@ -75,10 +74,9 @@ def main(argv: list[str] | None = None) -> int:
         if missing:
             ap.error(f"set {', '.join(missing)} (or use --dry-run DIR)")
 
-    rt, dcfg = load_yaml("detector_runtime.yaml"), load_dataset_config()
+    rt, dcfg = runtime_config(), load_dataset_config()
     tz, step = dcfg["grid"]["timezone"], timedelta(minutes=int(dcfg["grid"]["step_minutes"]))
-    plugin = DetectorPlugin.load(rt["plugin"], tz)
-    source = open_feature_source(rt, plugin, dcfg)
+    plugin, source = open_runtime(rt, dcfg)
     sent: dict[str, list] = {"verdicts": [], "artifacts": [], "mounts": []}
     if a.dry_run:
         clock = VirtualClock()
@@ -98,6 +96,8 @@ def main(argv: list[str] | None = None) -> int:
         for name, items in {**sent, "report": report}.items():
             (out / f"{name}.json").write_text(json.dumps(items, indent=1, default=str), encoding="utf-8")
     print(json.dumps(report, indent=1, default=str))
+    for line in getattr(source, "report", []):       # houses the source could not score (raw_stream: short history)
+        print(f"not scored: {line}")
     return 0
 
 

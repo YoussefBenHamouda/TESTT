@@ -13,7 +13,7 @@ import pytest
 from energymind_services.detector.runtime.plugin import DetectorPlugin, PluginError
 from energymind_services.settings import ROOT, load_yaml
 
-RUNTIME = load_yaml("detector_runtime.yaml")
+RUNTIME = load_yaml("detector_runtime_lgbm.yaml")
 FOLDER = (ROOT / RUNTIME["plugin"]["dir"]).resolve()
 HAVE_FOLDER = (FOLDER / RUNTIME["plugin"]["score"]["file"]).exists()
 needs_folder = pytest.mark.skipif(not HAVE_FOLDER, reason=f"the detector hand-over folder is not at {FOLDER}")
@@ -323,6 +323,7 @@ def test_dry_run_writes_the_files_and_touches_no_network(tmp_path, monkeypatch):
         raise AssertionError("a dry run opened a network client")
 
     monkeypatch.setattr(httpx, "Client", no_network)
+    monkeypatch.setenv("EMS_DETECTOR_RUNTIME", "detector_runtime_lgbm.yaml")
     assert runtime_main(["--from", "2018-11-01T00:00", "--to", "2018-11-03T00:00", "--limit", "1",
                          "--dry-run", str(tmp_path)]) == 0
     for name in ("verdicts.json", "artifacts.json", "mounts.json", "report.json"):

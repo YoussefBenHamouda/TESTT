@@ -26,7 +26,7 @@ import pandas as pd
 
 import energymind_contracts as c
 
-from ..settings import RESULTS_DIR, ROOT, load_dataset_config, load_yaml
+from ..settings import RESULTS_DIR, ROOT, load_dataset_config
 from .injected_study import CELLS, labels_path
 
 REPAIRS = set(c.DATA_REPAIR_ACTIONS)
@@ -192,14 +192,13 @@ def drive(start, end, *, limit: int | None, skip: int = 0, nodes=None) -> dict:
     import httpx
 
     from ..detector.runtime.__main__ import http_ports
-    from ..detector.runtime.feature_sources import open_feature_source
-    from ..detector.runtime.plugin import DetectorPlugin
+    from ..detector.runtime.open import open_runtime, runtime_config
     from ..detector.runtime.stream import StreamDriver
 
-    rt, dcfg = load_yaml("detector_runtime.yaml"), load_dataset_config()
+    rt, dcfg = runtime_config(), load_dataset_config()
     tz, step = dcfg["grid"]["timezone"], timedelta(minutes=int(dcfg["grid"]["step_minutes"]))
-    plugin = DetectorPlugin.load(rt["plugin"], tz)
-    driver = StreamDriver(plugin, open_feature_source(rt, plugin, dcfg), http_ports(), rt["stream"], tz, step=step)
+    plugin, source = open_runtime(rt, dcfg)
+    driver = StreamDriver(plugin, source, http_ports(), rt["stream"], tz, step=step)
     reports = driver.events_mode(pd.Timestamp(start), pd.Timestamp(end), nodes, limit=limit, skip=skip)
     agent, ops = os.environ["EMS_AGENT_URL"].rstrip("/"), {"X-API-Key": os.environ.get("EMS_OPS_KEY")
                                                           or os.environ["EMS_DETECTOR_KEY"]}

@@ -34,14 +34,13 @@ def default_driver():
     from datetime import timedelta
 
     from ..detector.runtime.__main__ import http_ports
-    from ..detector.runtime.feature_sources import open_feature_source
-    from ..detector.runtime.plugin import DetectorPlugin
+    from ..detector.runtime.open import open_runtime, runtime_config
     from ..detector.runtime.stream import StreamDriver
-    from ..settings import load_dataset_config, load_yaml
-    rt, dcfg = load_yaml("detector_runtime.yaml"), load_dataset_config()
+    from ..settings import load_dataset_config
+    rt, dcfg = runtime_config(), load_dataset_config()
     tz, step = dcfg["grid"]["timezone"], timedelta(minutes=int(dcfg["grid"]["step_minutes"]))
-    plugin = DetectorPlugin.load(rt["plugin"], tz)
-    return StreamDriver(plugin, open_feature_source(rt, plugin, dcfg), http_ports(), rt["stream"], tz, step=step)
+    plugin, source = open_runtime(rt, dcfg)
+    return StreamDriver(plugin, source, http_ports(), rt["stream"], tz, step=step)
 
 
 class Runner:

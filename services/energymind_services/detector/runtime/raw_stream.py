@@ -1,0 +1,211 @@
+"""The `raw_stream` runtime kind (v3 spec 5.3): the ML teammate's v3 detector scored from RAW readings.
+
+`RawStreamSource.rows(start, end)` gives, per house, the teammate's own output rows for [start, end): their feature
+code runs over the house's raw meter readings and the transformer meter's readings from `start - history` (28 days)
+to `end`, exactly as their `detect_latest` does on a live buffer (tests/test_v3_bundle.py pins the equality), then
+their model and thresholds decide. SHAP is computed for the non-normal rows only. Nothing here reads a label.
+
+`V3Plugin` is the plugin the StreamDriver calls: `score(rows)` -> one VerdictV1 dict per row (a stub for normal rows,
+which are never posted), `explain(rows, methods)` -> ExplanationArtifact dicts (SHAP from the row, LIME on demand).
+The teammate's folder runs unchanged; their modules import each other by bare name, so the folder joins sys.path.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+
+from ...data.sources import read_timed_csv
+from ..v3_verdict import to_verdict
+
+FEATURE_PREFIX = "f::"           # the model's feature values ride along on each row (for LIME), out of the way of p_*
+SHAP_LIMITS = ["TreeSHAP of the frozen model: what moved the model's score for this class, not a physical cause",
+               "relative to the model's expected score (its bias term), not to a chosen reference house"]
+LIME_LIMITS = ["a local linear surrogate around this step (2000 perturbed samples): a second opinion, not exact",
+               "LIME cannot perturb missing values: features missing on this house are left out"]
+
+
+def align_transformer(house: pd.DataFrame, trafo: pd.DataFrame) -> pd.DataFrame:
+    """The transformer's readings on the house's own timestamps: a step the transformer file lacks is NaN, never a
+    neighbouring step's reading."""
+    t = trafo.set_index("timestamp").reindex(pd.DatetimeIndex(house["timestamp"]))
+    return t.rename_axis("timestamp").reset_index()
+
+
+def _naive(df: pd.DataFrame) -> pd.DataFrame:
+    idx = df.index.tz_localize(None) if df.index.tz is not None else df.index
+    out = df.copy()
+    out.index = idx
+    return out.rename_axis("timestamp").reset_index()
+
+
+class _Bundle:
+    """The teammate's modules, loaded once from their folder."""
+
+    def __init__(self, folder: Path):
+        if str(folder) not in sys.path:
+            sys.path.insert(0, str(folder))
+        import energymind_features
+        import explain
+        import predict
+        self.features_mod, self.explain_mod, self.predict_mod = energymind_features, explain, predict
+        self.detector = predict.Detector()
+        self.cfg = predict.CFG
+        self.labels: list[str] = list(predict.LABELS)
+        self.features: list[str] = list(self.cfg["features"])
+        self.n_trees = int(self.cfg["n_trees_used"])
+        self.folder = folder
+
+
+class RawStreamSource:
+    def __init__(self, measured, bundle: _Bundle, history_steps: int, pv_kwp: dict[str, float]):
+        self.measured, self.b, self.history, self.pv_kwp = measured, bundle, int(history_steps), pv_kwp
+        cfg = measured.cfg
+        rel = cfg["layout"].get("boundary_file")
+        if not rel:
+            raise ValueError("raw_stream needs the transformer meter: the dataset config declares no layout.boundary_file")
+        self._trafo = _naive(read_timed_csv(Path(measured.root) / rel, cfg, measured.opened_files))
+        self._houses: dict[str, pd.DataFrame] = {}
+        self.report: list[str] = []
+
+    def nodes(self) -> list[str]:
+        return list(self.measured.nodes)
+
+    def span(self) -> tuple[pd.Timestamp, pd.Timestamp]:
+        t = self._trafo["timestamp"]
+        return pd.Timestamp(t.iloc[0]), pd.Timestamp(t.iloc[-1])
+
+    def _house(self, node: str) -> pd.DataFrame:
+        if node not in self._houses:
+            raw = self.measured.source.raw(node)
+            raw = raw[[c for c in raw.columns if not self.measured.registry.is_unused(c)]]   # never app_*
+            self._houses[node] = _naive(raw)
+        return self._houses[node]
+
+    def _one(self, node: str, a: pd.Timestamp, b: pd.Timestamp) -> pd.DataFrame | None:
+        house = self._house(node)
+        t = house["timestamp"].to_numpy()
+        i, j = int(t.searchsorted(a.to_datetime64(), "left")), int(t.searchsorted(b.to_datetime64(), "left"))
+        if j <= i:
+            return None
+        if i < self.history:
+            self.report.append(f"{node}: history shorter than 28 days before {a:%Y-%m-%d %H:%M} "
+                               f"({i} of {self.history} steps): not scored")
+            return None
+        window = house.iloc[i - self.history:j].reset_index(drop=True)
+        F = self.b.features_mod.build_single_house_features(window, align_transformer(window, self._trafo), node,
+                                                            pv_kwp=self.pv_kwp.get(node))
+        F = F.iloc[self.history:].reset_index(drop=True)
+        return self._score(F)
+
+    def _score(self, F: pd.DataFrame) -> pd.DataFrame:
+        b = self.b
+        X = b.detector._matrix(F)
+        full = b.detector.predict_proba_full(X)
+        out = b.predict_mod.combine(F[["timestamp", "house_id"]].reset_index(drop=True), full[:, 1:], b.detector.th)
+        out["shap_top"], out["shap_items"], out["shap_exact"] = "", None, None
+        out["shap_items"] = out["shap_items"].astype(object)
+        rows = np.where(out["anomalies"].to_numpy() != "normal")[0]
+        if len(rows):
+            import xgboost as xgb
+            C = b.explain_mod.shap_contributions(b.detector.model, X[rows], b.n_trees)
+            margin = b.detector.model.predict(xgb.DMatrix(X[rows], missing=np.nan), output_margin=True,
+                                              iteration_range=(0, b.n_trees))
+            for k, r in enumerate(rows):
+                cls = b.labels.index(out["primary_anomaly"].iat[r]) + 1
+                items = b.explain_mod.top_shap(C[k, cls], X[r], b.features)
+                out.at[r, "shap_items"] = items
+                out.at[r, "shap_top"] = b.explain_mod.shap_text(items)
+                out.at[r, "shap_exact"] = bool(abs(C[k, cls].sum() - margin[k, cls]) < 1e-3)
+        feats = pd.DataFrame(X, columns=[FEATURE_PREFIX + f for f in b.features])
+        return pd.concat([out, feats], axis=1)
+
+    def rows(self, start, end, nodes: list[str] | None = None) -> pd.DataFrame:
+        a, b = pd.Timestamp(start), pd.Timestamp(end)
+        a, b = (a.tz_localize(None) if a.tz is not None else a), (b.tz_localize(None) if b.tz is not None else b)
+        parts = [p for n in (nodes or self.nodes()) if (p := self._one(n, a, b)) is not None]
+        if not parts:
+            return pd.DataFrame(columns=["house_id", "timestamp"])
+        out = pd.concat(parts, ignore_index=True)
+        return out.sort_values(["timestamp", "house_id"], kind="stable").reset_index(drop=True)
+
+
+class V3Plugin:
+    def __init__(self, manifest: dict, tz: str, bundle: _Bundle, *, margin: float, pv_houses: set[str]):
+        self.manifest, self.tz, self.b, self.folder = manifest, tz, bundle, bundle.folder
+        self.margin, self.pv_houses = margin, pv_houses
+        self.constant_run_id: str | None = manifest.get("constant_model_run_id")
+        self.model_version = f"xgb-v3-{bundle.cfg.get('framework_version', 'unknown')}"
+        self.feature_columns: list[str] = []
+        self.node_col, self.time_col = "house_id", "timestamp"
+        self._lime = None
+
+    def _verdict(self, r: pd.Series) -> dict:
+        if r["anomalies"] == "normal":
+            ts = pd.Timestamp(r["timestamp"]).tz_localize(ZoneInfo(self.tz))
+            return {"label": "normal", "node_id": str(r["house_id"]), "start": ts.isoformat(),
+                    "end": (ts + pd.Timedelta(minutes=15)).isoformat(), "model_version": self.model_version}
+        return to_verdict(r, tz=ZoneInfo(self.tz), model_version=self.model_version,
+                          run_id=self.constant_run_id or "run-1", shap=list(r["shap_items"] or []),
+                          margin=self.margin, pv_houses=self.pv_houses)
+
+    def score(self, rows: pd.DataFrame) -> list[dict]:
+        return [self._verdict(r) for _, r in rows.iterrows()]
+
+    def _x(self, r: pd.Series) -> np.ndarray:
+        return np.array([r[FEATURE_PREFIX + f] for f in self.b.features], dtype=float)
+
+    def _artifact(self, r: pd.Series, v: dict, method: str, items: list[dict], fidelity, background: str,
+                  limits: list[str]) -> dict:
+        x = self._x(r)
+        digest = hashlib.sha256(json.dumps([None if not np.isfinite(e) else round(float(e), 6) for e in x]).encode())
+        return {"artifact_id": f"X-{v['incident_id']}-{method}", "incident_id": v["incident_id"],
+                "node_id": v["node_id"], "model_run_id": v["model_run_id"], "method": method,
+                "method_version": f"{method}-{self.model_version}",
+                "target": f"{r['primary_anomaly']} ({v['label']})", "attributions": items,
+                "background": background, "fidelity": fidelity, "stability": None, "limits": limits,
+                "input_hash": "sha256:" + digest.hexdigest(),
+                "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+    def explain(self, rows: pd.DataFrame, methods: list[str]) -> list[dict]:
+        out = []
+        for _, r in rows.iterrows():
+            if r["anomalies"] == "normal":
+                continue
+            v = self._verdict(r)
+            if "shap" in methods:
+                items = [{"feature": s["feature"], "contribution": float(s["shap"])} for s in (r["shap_items"] or [])]
+                out.append(self._artifact(r, v, "shap", items, 1.0 if r["shap_exact"] else None,
+                                          "the model's expected score (TreeSHAP bias)", SHAP_LIMITS))
+            if "lime" in methods:
+                if self._lime is None:
+                    bg = pd.read_csv(self.folder / "model" / "lime_background.csv.gz").reindex(columns=self.b.features)
+                    self._lime = self.b.explain_mod.LimeExplainer(bg.to_numpy(np.float32), self.b.features,
+                                                                  ["normal"] + self.b.labels)
+                cls = self.b.labels.index(r["primary_anomaly"]) + 1
+                got = self._lime.explain(self._x(r), self.b.detector.predict_proba_full, cls)
+                items = [{"feature": g["feature"], "contribution": float(g["weight"])} for g in got]
+                out.append(self._artifact(r, v, "lime", items, None, "the teammate's training sample "
+                                          "(model/lime_background.csv.gz)", LIME_LIMITS))
+        return out
+
+
+def open_raw_stream(manifest: dict, dcfg: dict, folder: Path):
+    """(plugin, source) over the dataset config's measurement source."""
+    from ...data.feeder_data import FeederData
+    measured = FeederData.load(dcfg)
+    bundle = _Bundle(folder)
+    inv = measured.inventory
+    pv_kwp = {str(r.house_id): float(r.pv_kwp) for r in inv.itertuples() if bool(r.has_pv) and float(r.pv_kwp) > 0}
+    plugin = V3Plugin(manifest, dcfg["grid"]["timezone"], bundle, margin=float(manifest["unresolved_margin"]),
+                      pv_houses=set(pv_kwp))
+    return plugin, RawStreamSource(measured, bundle, int(manifest["history_steps"]), pv_kwp)
+
+
+__all__ = ["FEATURE_PREFIX", "RawStreamSource", "V3Plugin", "align_transformer", "open_raw_stream"]
