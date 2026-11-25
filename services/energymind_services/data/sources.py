@@ -64,14 +64,24 @@ def _localize(times: pd.Series, tz: str) -> pd.DatetimeIndex:
 
 
 class CsvPerNodeSource:
-    """Today's layout: `layout.measured_dir/<node>.csv`."""
+    """`layout.measured_dir/<node>.csv`; the boundary (transformer) meter, when `boundary.map` declares columns, in its
+    own file `layout.boundary_file` (one row per step, same timestamps)."""
 
     def __init__(self, cfg: dict, root: Path, columns: set[str], boundary_columns: frozenset[str] = frozenset()):
-        if boundary_columns:
-            raise SourceError("csv_per_node holds no boundary meter columns: use a wide_table for boundary.map")
         self.cfg, self.root = cfg, Path(root)
         self.opened: list[Path] = []
         self.dir = self.root / cfg["layout"]["measured_dir"]
+        self._boundary: pd.DataFrame | None = None
+        if boundary_columns:
+            rel = cfg["layout"].get("boundary_file")
+            if not rel:
+                raise SourceError("csv_per_node holds the boundary meter in layout.boundary_file, which is not set "
+                                  "(or use a wide_table for boundary.map)")
+            raw = read_timed_csv(self.root / rel, cfg, self.opened)
+            missing = sorted(set(boundary_columns) - set(raw.columns))
+            if missing:
+                raise SourceError(f"{rel}: boundary column(s) {', '.join(missing)} not in the file")
+            self._boundary = raw[sorted(boundary_columns)]
 
     def nodes(self) -> list[str]:
         return sorted(p.stem for p in self.dir.glob("*.csv"))
@@ -80,7 +90,7 @@ class CsvPerNodeSource:
         return read_timed_csv(self.dir / f"{node}.csv", self.cfg, self.opened)
 
     def boundary_raw(self) -> pd.DataFrame | None:
-        return None
+        return self._boundary
 
 
 class WideTableSource:

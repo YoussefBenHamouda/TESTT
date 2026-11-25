@@ -44,7 +44,8 @@ class FeederData:
             log.warning("measurement source holds nodes the inventory does not list, ignored: %s", ", ".join(ignored))
         self._frames: dict[str, pd.DataFrame] = {}
         self._overrides: dict[str, pd.DataFrame] = {}
-        self._meter = MeterModel.from_calibration(cfg)
+        # the published meter model turns power-flow values into a simulated meter; a measured boundary meter needs none
+        self._meter = MeterModel.from_calibration(cfg) if cfg["layout"].get("meter_calibration") else None
         self._upstream: dict[str, pd.Series] = {}
 
     def _declare_boundary(self, cfg: dict) -> tuple[list[str], dict]:
