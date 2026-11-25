@@ -110,15 +110,15 @@ def test_a_verdict_on_a_battery_channel_keeps_a_measurement_rival():
 
 
 # ---------------------------------------------------------------- measured eliminations (sub-project 4, 2026-11-14)
-def test_measured_on_the_injected_data_a_verified_l16_or_l17_rules_its_equipment_fault_out(tmp_path):
-    """law_power_injected.json: L17 never verified under 18 shading events, L16 never verified under 24 discharge
-    failures (and the audit in test_check_eliminations.py holds both against the study)."""
+def test_on_v3_a_verified_l16_or_l17_no_longer_rules_its_equipment_fault_out(tmp_path):
+    """The earlier injected study backed both (L17 never verified under 18 shading events, L16 under 24 discharge
+    failures). The v3 study (law_power_v3.json, 2026-11-25) evaluated L16 on 7 discharge-failure windows and L17 on no
+    shading window: fewer than elimination_min_observations, so both support only (ADR-6, test_check_eliminations)."""
     st, _ = run(tmp_path, with_battery(FULL), [
         _law("L17_pv_neighbours", "verified", observed=0.0, lo=0, hi=0.02, unit="1", meters=("meter:H12", "meter:H11")),
         _law("L16_backup_supply", "verified", observed=0.0, lo=0, hi=1, unit="1")], channels=("p",))
     out = {h["kind"] for h in st["hyps"] if h["status"] == "eliminated"}
-    assert {"pv_underperformance", "battery_discharge_failure"} <= out
-    assert "battery_charge_failure" not in out                     # L15 had only 10 events: not enough to rule out
+    assert not {"pv_underperformance", "battery_discharge_failure", "battery_charge_failure"} & out
 
 
 def test_when_the_agent_cannot_conclude_the_fallback_keeps_the_houses_equipment_causes_open(tmp_path):

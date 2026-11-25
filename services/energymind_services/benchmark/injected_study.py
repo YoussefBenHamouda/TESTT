@@ -36,6 +36,10 @@ CELLS = {
     "transformer_overload": ("transformer_overload", None), "pv_partial_shading": ("pv_underperformance", None),
     "battery_charge_failure": ("battery_charge_failure", None),
     "battery_discharge_failure": ("battery_discharge_failure", None),
+    # v3 names (the teammate's v3 dataset)
+    "meter_noise": ("sensor_noise", "p"), "meter_bias_current": ("sensor_bias", "i"),
+    "voltage_sensor_fault": ("sensor_bias", "v"), "falsified_under_report": ("falsified_reporting", None),
+    "falsified_replay": ("delay_or_replay", None),
 }
 
 
@@ -62,9 +66,12 @@ def _statuses(data, cfg, ctx, start, end, tol, params) -> tuple[dict[str, str], 
             [f"{s.finding}:{s.channel}" for s in rep.symptoms])
 
 
-def run(clean_windows: int, seed: int, window_steps: int = 3, limit: int | None = None) -> dict:
+def run(clean_windows: int, seed: int, window_steps: int = 3, limit: int | None = None,
+        labels_kind: str = "injected") -> dict:
+    """labels_kind: `injected` (the ML owner's labels_all_houses.parquet beside the injected table) or `v3` (the
+    teammate's v3 dataset, 2_labels/)."""
     cfg = load_dataset_config()
-    if cfg["measured"]["format"] == "csv_per_node":
+    if labels_kind == "injected" and cfg["measured"]["format"] == "csv_per_node":
         raise SystemExit("set EMS_DATASET_CONFIG to the injected source's config (configs/dataset_injected.yaml)")
     data = FeederData.load(cfg)
     ctxs = SimbenchContextSource(data, cfg)
@@ -76,9 +83,14 @@ def run(clean_windows: int, seed: int, window_steps: int = 3, limit: int | None 
     step = pd.Timedelta(minutes=int(cfg["grid"]["step_minutes"]))
     index = data.frame(data.nodes[0]).index
     after = index[int(len(index) * params["train_fraction"]) + 8]          # never on the slice tolerances learned on
-    labels = pd.read_parquet(labels_path(cfg), columns=["timestamp", "house_id", "is_anomaly", "anomaly_type",
-                                                         "event_id"])
-    evs = events(labels, tz, after)[:limit]
+    if labels_kind == "v3":
+        from .v3_labels import read_v3_labels, v3_events
+        labels = read_v3_labels(cfg)
+        evs = [e for e in v3_events(cfg, after) if e["type"] in CELLS][:limit]
+    else:
+        labels = pd.read_parquet(labels_path(cfg), columns=["timestamp", "house_id", "is_anomaly", "anomaly_type",
+                                                             "event_id"])
+        evs = events(labels, tz, after)[:limit]
     counts: dict[tuple, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     symptoms: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for e in evs:
@@ -113,10 +125,10 @@ def run(clean_windows: int, seed: int, window_steps: int = 3, limit: int | None 
         kind, _, ch = cell.partition(":")
         rows.append({"law": law, "incident": cell, "kind": "none" if cell == "clean" else kind, "channel": ch or None,
                      "severity": 0.0, **dict(stt), "n": sum(stt.values())})
-    return {"source": "injected", "dataset": cfg["name"], "tolerances": tol.get("snapshot_id"), "per_cell": "events",
+    return {"source": labels_kind, "dataset": cfg["name"], "tolerances": tol.get("snapshot_id"), "per_cell": "events",
             "events": len(evs), "clean_windows": clean_windows, "seed": seed, "window_steps": window_steps,
             "after": after.isoformat(),
-            "note": "the ML owner's labelled events of the injected dataset after the tolerance-learning slice, one "
+            "note": f"the ML owner's labelled events of {cfg['name']} after the tolerance-learning slice, one "
                     "window per event and house; clean windows have no labelled row in them or their baseline",
             "symptoms": {k: dict(v) for k, v in symptoms.items()}, "rows": rows}
 
@@ -126,9 +138,10 @@ def main() -> None:
     ap.add_argument("--clean-windows", type=int, default=200)
     ap.add_argument("--seed", type=int, default=29)
     ap.add_argument("--window-steps", type=int, default=3)
+    ap.add_argument("--labels", choices=("injected", "v3"), default="injected")
     a = ap.parse_args()
-    report = run(a.clean_windows, a.seed, a.window_steps)
-    out = RESULTS_DIR / "law_power_injected.json"
+    report = run(a.clean_windows, a.seed, a.window_steps, labels_kind=a.labels)
+    out = RESULTS_DIR / ("law_power_v3.json" if a.labels == "v3" else "law_power_injected.json")
     out.write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
     for r in report["rows"]:
         if r.get("violated") or r.get("verified"):

@@ -197,7 +197,9 @@ def l7_voltage_sensitivity(ctx, S, w, p, fallback=None) -> Stat:
             paths = _paths_to(ctx, bbus)
             dv_b = _delta(S.total(bm.meter_id, "v"), w, p, f"{bm.meter_id} v")
             v_ref = _median(_w(S.total(nm, "v"), w, p, f"{nm} v"))
-            branch = {br.branch_id: br for br in ctx.zone.branches}
+            if not np.isfinite(v_ref) or v_ref <= 0:   # no supply at the house (an outage): no drop to predict
+                raise NotEvaluable(f"measurements: {nm} v is zero in the window, the impedance prediction is undefined")
+            branch ={br.branch_id: br for br in ctx.zone.branches}
             dpq = {}
             for member in paths:
                 mm = meter_for(ctx, member).meter_id

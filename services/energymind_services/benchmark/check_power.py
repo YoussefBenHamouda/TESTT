@@ -124,14 +124,87 @@ def run(per_cell: int, seed: int, clean_windows: int = 200) -> dict:
             "rows": rows}
 
 
+FALSE_NORMAL = ("normal", "_ok", "not_shared", "balanced", "not_frozen", "no_replay")
+
+
+def run_labelled(clean_windows: int, seed: int, window_steps: int = 8, limit: int | None = None) -> dict:
+    """Every check on the ML teammate's LABELLED events of the v3 dataset (no generator: their injected readings as
+    measured), after the slice the thresholds were learned on, one window per event and house; plus clean windows
+    with no labelled row. Labels are opened here only (benchmark package)."""
+    from energymind_physics import load_law_params
+
+    from ..detector.v3_verdict import TYPES
+    from .injected_study import CELLS
+    from .v3_labels import V3_SUBTYPE, read_v3_labels, v3_events
+    cfg = load_dataset_config()
+    data = FeederData.load(cfg)
+    topo = build_topology(data)
+    calib = load_current()
+    tz = cfg["grid"]["timezone"]
+    step = pd.Timedelta(minutes=int(cfg["grid"]["step_minutes"]))
+    index = data.frame(data.nodes[0]).index
+    after = index[int(len(index) * load_law_params()["train_fraction"]) + 8]
+    evs = [e for e in v3_events(cfg, after) if e["type"] in CELLS][:limit]
+    stats = defaultdict(lambda: {"n": 0, "definite": 0, "correct": 0, "false_normal": 0, "outcomes": defaultdict(int)})
+    for e in evs:
+        kind, ch = CELLS[e["type"]]
+        cell = f"{kind}:{ch}" if ch else kind
+        sub = V3_SUBTYPE[e["type"]]
+        chans = [c for c in (x.rstrip("*") for x in TYPES[e["type"]][2]) if c in ("v", "p", "i")] or ["p"]
+        end = min(e["end"] + step, e["start"] + window_steps * step)
+        for check, exp in EXPECTED.items():
+            o = run_check(check, Ctx(data, topo, e["house_id"], e["start"], end, chans), calib)
+            s = stats[(check, cell)]
+            s["n"] += 1
+            s["outcomes"][o.outcome] += 1
+            if o.supported and sub in exp:
+                s["definite"] += 1
+                s["correct"] += int(o.outcome == exp[sub])
+                s["false_normal"] += int(o.outcome != exp[sub] and o.outcome.endswith(FALSE_NORMAL))
+    labels = read_v3_labels(cfg)
+    flagged = set(zip(labels["house_id"], pd.to_datetime(labels["timestamp"]).dt.tz_localize(tz)))
+    rng = np.random.default_rng(seed)
+    start_pos = index.get_indexer([after])[0]
+    done = 0
+    while done < clean_windows:
+        a = int(rng.integers(start_pos, len(index) - window_steps - 1))
+        node = str(rng.choice(data.nodes))
+        if any((node, t) in flagged for t in index[a - 96: a + window_steps]):
+            continue
+        for ch in ("v", "p"):
+            for check in EXPECTED:
+                o = run_check(check, Ctx(data, topo, node, index[a], index[a] + window_steps * step, [ch]), calib)
+                s = stats[(check, f"none:{ch}")]
+                s["n"] += 1
+                s["outcomes"][o.outcome] += 1
+        done += 1
+    subs = {(f"{CELLS[t][0]}:{CELLS[t][1]}" if CELLS[t][1] else CELLS[t][0]): V3_SUBTYPE[t] for t in TYPES}
+    rows = []
+    for (check, cell), s in sorted(stats.items()):
+        kind, _, ch = cell.partition(":")
+        meaningful = subs.get(cell) in EXPECTED[check]
+        rows.append({"check": check, "incident": cell, "kind": kind, "channel": ch or None, "meaningful": meaningful,
+                     "severity": None, "n": s["n"],
+                     "definite_rate": round(s["definite"] / s["n"], 3) if s["n"] and meaningful else None,
+                     "accuracy_when_definite": round(s["correct"] / s["definite"], 3) if s["definite"] else None,
+                     "false_normal": s["false_normal"], "outcomes": dict(s["outcomes"])})
+    return {"source": "v3", "dataset": cfg["name"], "calibration": calib["version"], "per_cell": "events",
+            "events": len(evs), "seed": seed, "clean_windows": clean_windows, "after": after.isoformat(),
+            "note": f"real checks on the labelled events of {cfg['name']} (the teammate's injected readings as "
+                    "measured), after the threshold-learning slice; clean windows have no labelled row",
+            "rows": rows}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--per-cell", type=int, default=6)
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--clean-windows", type=int, default=200)
+    ap.add_argument("--labels", choices=("generator", "v3"), default="generator",
+                    help="v3: the teammate's labelled events instead of our generator")
     a = ap.parse_args()
-    report = run(a.per_cell, a.seed, a.clean_windows)
-    out = RESULTS_DIR / "check_power.json"
+    report = run_labelled(a.clean_windows, a.seed) if a.labels == "v3" else run(a.per_cell, a.seed, a.clean_windows)
+    out = RESULTS_DIR / ("check_power_v3.json" if a.labels == "v3" else "check_power.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=1), encoding="utf-8")
     for r in report["rows"]:

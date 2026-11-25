@@ -83,14 +83,15 @@ def _ruled_out_by_laws(st):
 def test_law_outcomes_rule_out_only_what_the_power_study_allows(tmp_path):
     st, _, _ = _run(tmp_path, Laws(VIOLATED_L7))
     out = _ruled_out_by_laws(st)
-    assert "grid_voltage_event" in out                       # L7 violated: never seen during a real sag
-    assert not out & {"sensor_bias", "service_connection_fault", "outage", "demand_change"}
+    # v3 study (law_power_v3 / check_power_v3, 2026-11-25): L7 read 'violated' 8x under real undervoltages, so it no longer rules a grid event out
+    assert not out & {"grid_voltage_event", "sensor_bias", "service_connection_fault", "outage", "demand_change"}
 
 
-def test_a_node_consistent_with_its_cable_rules_out_bias_and_connection_faults(tmp_path):
+def test_on_v3_a_node_consistent_with_its_cable_no_longer_rules_out_bias_or_connection_faults(tmp_path):
+    # v3 study (law_power_v3 / check_power_v3, 2026-11-25): L6 verified on 8 bias windows and no connection-fault window (< 18): supports only
     held = [_law("L6_branch_kvl", "verified", observed=-0.9, lo=-2.1, hi=0.1, meters=("meter:H12", "meter:J1"))]
     st, _, _ = _run(tmp_path, Laws(held))
-    assert {"sensor_bias", "service_connection_fault"} <= _ruled_out_by_laws(st)
+    assert not {"sensor_bias", "service_connection_fault"} & _ruled_out_by_laws(st)
     assert "meter:J1" not in st["evidence"]["E-L-test"]["source_lineage"]     # still not a source for automation
 
 

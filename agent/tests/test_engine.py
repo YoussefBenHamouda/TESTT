@@ -33,7 +33,8 @@ def test_a_real_grid_event_is_never_repaired_even_when_the_detector_is_confident
               hypotheses=("sensor_bias:v",))
     res = env.engine().investigate(env.request)
     p = res.proposal
-    assert "grid_voltage_event" in kinds(p, "supported") and "sensor_bias" in kinds(p, "eliminated")
+    # v3 study (law_power_v3 / check_power_v3, 2026-11-25): moved neighbours were seen under only 8 voltage-bias windows (< 18): bias stays open, the safety holds
+    assert "grid_voltage_event" in kinds(p, "supported") and "sensor_bias" not in kinds(p, "eliminated")
     assert not {a.action for a in p.proposed_actions} & set(c.DATA_REPAIR_ACTIONS)
     assert effect_actions(env) <= {"flag_sample"}
     assert p.status == "unresolved"                        # the label (measurement) contradicts the evidence (grid)

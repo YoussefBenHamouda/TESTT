@@ -195,5 +195,6 @@ def test_a_card_names_the_law_that_separated_the_cause(tmp_path):
     from test_law_screen import VIOLATED_L7, Laws, _run
     st, res, env = _run(tmp_path, Laws(VIOLATED_L7))
     cand = curate(reviewed(env, res), res.proposal, st, card_ttl_days=30)
-    assert "L7_voltage_sensitivity" in cand.supported_checks           # violated L7 ruled out the grid event
+    # v3 study (law_power_v3 / check_power_v3, 2026-11-25): a violated L7 no longer rules the grid event out (seen 8x under real undervoltages): no law separated it
+    assert "L7_voltage_sensitivity" not in cand.supported_checks
     assert "L4_zone_balance_p" not in cand.supported_checks            # verified, ruled nothing out on a voltage fault

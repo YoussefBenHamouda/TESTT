@@ -17,8 +17,10 @@ import yaml
 from energymind_agent.infra.paths import SERVICES_RESULTS_DIR
 
 AGENT = Path(__file__).resolve().parents[1]
-# both studies: our generator on the published data, and the ML owner's labelled events on their injected copy
-SOURCES = [SERVICES_RESULTS_DIR / "law_power.json", SERVICES_RESULTS_DIR / "law_power_injected.json"]
+# the platform runs on the teammate's v3 dataset: every law elimination is audited against the study of v3's own
+# labelled events (v3 spec 5.4). The earlier studies (our generator on the published data, the injected copy) stay in
+# results/services for the record and are not imported: a rule no v3 study backs supports only (ADR-6).
+SOURCES = [SERVICES_RESULTS_DIR / "law_power_v3.json"]
 OUT = AGENT / "configs" / "law_power.yaml"
 
 

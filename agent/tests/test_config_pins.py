@@ -7,7 +7,8 @@ from energymind_agent.infra.runtime_config import RuntimeConfig
 
 
 def test_reasoning_version_is_the_pre_reorganisation_pin():
-    assert REASONING.version == "sha256:31fd758bd97ecf723bdc5171bc7638fe5a75e6a88d7c50f370d5b853aee0883a"
+    # 2026-11-25: eliminations the v3 studies do not back moved to `except` (supports only, ADR-6)
+    assert REASONING.version == "sha256:006523b9014a4359e73d885f2902a39f16bf5463d4da4470c3dac4cfbdf25fdb"
 
 
 def test_runtime_config_version_is_the_sypen_llm_pin():

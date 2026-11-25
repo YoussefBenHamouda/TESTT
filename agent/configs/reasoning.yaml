@@ -38,7 +38,8 @@ checks:
     lineage: independent
     channels: v
     effects:
-      neighbours_moved: {supports: [grid_voltage_event, outage], eliminates: ["group:voltage_sensor_causes"], channels: v}
+      # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: delay_or_replay, falsified_reporting, sensor_bias, sensor_drift, sensor_scale
+      neighbours_moved: {supports: [grid_voltage_event, outage], eliminates: ["group:voltage_sensor_causes"], channels: v, except: [delay_or_replay, falsified_reporting, sensor_bias, sensor_drift, sensor_scale]}
       # MEASURED (check_power.json): an outage behind a line that feeds only the suspect leaves every neighbour
       # normal, so normal neighbours rule out a feeder-wide voltage event, never an outage
       neighbours_normal: {eliminates: [grid_voltage_event]}
@@ -46,7 +47,8 @@ checks:
     lineage: independent
     channels: v
     effects:
-      upstream_moved: {supports: [grid_voltage_event], eliminates: ["group:voltage_sensor_causes"], channels: v}
+      # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: delay_or_replay, falsified_reporting, sensor_bias, sensor_drift, sensor_scale
+      upstream_moved: {supports: [grid_voltage_event], eliminates: ["group:voltage_sensor_causes"], channels: v, except: [delay_or_replay, falsified_reporting, sensor_bias, sensor_drift, sensor_scale]}
       upstream_normal: {eliminates: [grid_voltage_event]}
   feeder_power_balance:
     lineage: independent
@@ -80,7 +82,8 @@ checks:
     lineage: local
     home_family: grid
     effects:
-      phase_balanced: {eliminates: [phase_imbalance]}
+      # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: phase_imbalance
+      phase_balanced: {eliminates: [phase_imbalance], except: [phase_imbalance]}
       phase_unbalanced: {supports: [phase_imbalance]}
   frozen_run:
     lineage: local
@@ -90,9 +93,10 @@ checks:
       # bias, drift, noise and grid-event windows on flat load: those stay open. It also fired on 1 of 18 CLEAN windows
       # (a genuinely flat house), so it never rules out normal load behaviour (clean_data_is). It was never seen under
       # the causes below, so it rules them out (the suspect's own series, hence `exception`)
+      # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: falsified_reporting, phase_imbalance, sensor_scale, service_connection_fault
       frozen_confirmed: {supports: [frozen_or_dropout], exception: true,
                          eliminates: [falsified_reporting, outage, phase_imbalance, service_connection_fault,
-                                      sensor_scale]}
+                                      sensor_scale], except: [falsified_reporting, phase_imbalance, sensor_scale, service_connection_fault]}
       not_frozen: {eliminates: [frozen_or_dropout]}
   replay_match:
     lineage: local
@@ -102,15 +106,18 @@ checks:
       # drift, noise and grid-event windows: those stay open. A replay match was NEVER seen under the causes below
       # reasoning-7 (200 clean windows, 2026-11-12): a replay match also appeared on 1 of 200 CLEAN windows, so it never
       # rules out normal load behaviour (clean_data_is)
+      # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: phase_imbalance, sensor_scale, service_connection_fault
       replay_confirmed: {supports: [delay_or_replay], exception: true,
-                         eliminates: [outage, phase_imbalance, service_connection_fault, sensor_scale, sensor_bias]}
-      no_replay: {eliminates: [delay_or_replay]}
+                         eliminates: [outage, phase_imbalance, service_connection_fault, sensor_scale, sensor_bias], except: [phase_imbalance, sensor_scale, service_connection_fault]}
+      # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: delay_or_replay
+      no_replay: {eliminates: [delay_or_replay], except: [delay_or_replay]}
   noise_level:
     lineage: local
     home_family: measurement
     effects:
       noise_high: {supports: [sensor_noise]}
-      noise_normal: {eliminates: [sensor_noise]}
+      # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: sensor_noise
+      noise_normal: {eliminates: [sensor_noise], except: [sensor_noise]}
 
 # Causes considered for the affected channels, independent of the detector's label (rule 0: a label rules nothing out).
 default_hypotheses:
@@ -168,9 +175,10 @@ laws:
     effects:
       # study 2026-11-11 (sensor faults on both channels, 200 clean windows): violated never under sag or service
       # fault; seen under demand steps, new loads (2) and PV ramps (1): those stay open (ADR-6, audited by a test)
+      # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: grid_voltage_event, service_connection_fault
       violated: {supports: [falsified_reporting, sensor_scale, sensor_bias, sensor_drift],
                  eliminates: [grid_voltage_event, service_connection_fault],
-                 channels: power}
+                 channels: power, except: [grid_voltage_event, service_connection_fault]}
       verified: {supports: [demand_change, benign_new_load, benign_pv_ramp], channels: power}
   L5_zone_balance_q:
     lineage: independent
@@ -181,20 +189,24 @@ laws:
     corroborates: true       # violated = the other meters agree the node's own reading is off (ADR-9)
     effects:
       # study: violated 18/18 under bias, drift, outage, service fault; 0/18 under sag, demand, new load, PV ramp, imbalance
+      # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: benign_new_load, benign_pv_ramp, demand_change, grid_voltage_event, phase_imbalance
       violated: {supports: [sensor_bias, sensor_drift, sensor_noise, service_connection_fault, outage, model_mismatch],
                  eliminates: [grid_voltage_event, demand_change, benign_new_load, benign_pv_ramp, phase_imbalance],
-                 channels: v}
+                 channels: v, except: [benign_new_load, benign_pv_ramp, demand_change, grid_voltage_event, phase_imbalance]}
       # study: verified 0/18 under bias, drift, outage, service fault
-      verified: {eliminates: [sensor_bias, sensor_drift, service_connection_fault, outage], channels: v}
+      # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: sensor_bias, sensor_drift, service_connection_fault
+      verified: {eliminates: [sensor_bias, sensor_drift, service_connection_fault, outage], channels: v, except: [sensor_bias, sensor_drift, service_connection_fault]}
   L7_voltage_sensitivity:
     lineage: independent
     corroborates: true       # violated = the other meters agree the node's own reading is off (ADR-9)
     effects:
       # study: violated 18/18 under bias, drift, outage, service fault; 0/18 under sag; seen once under a demand step
+      # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: benign_new_load, benign_pv_ramp, grid_voltage_event, phase_imbalance
       violated: {supports: [sensor_bias, sensor_drift, sensor_noise, service_connection_fault, outage],
-                 eliminates: [grid_voltage_event, benign_new_load, benign_pv_ramp, phase_imbalance], channels: v}
+                 eliminates: [grid_voltage_event, benign_new_load, benign_pv_ramp, phase_imbalance], channels: v, except: [benign_new_load, benign_pv_ramp, grid_voltage_event, phase_imbalance]}
       # study: verified 0/18 under bias, drift, outage, service fault
-      verified: {eliminates: [sensor_bias, sensor_drift, service_connection_fault, outage], channels: v}
+      # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: outage, sensor_bias, sensor_drift, service_connection_fault
+      verified: {eliminates: [sensor_bias, sensor_drift, service_connection_fault, outage], channels: v, except: [outage, sensor_bias, sensor_drift, service_connection_fault]}
   L10_pv_bounds:
     lineage: local
     home_family: measurement
@@ -231,13 +243,15 @@ laws:
       violated: {supports: [battery_discharge_failure, outage]}
       # law_power_injected.json (2026-11-14): never verified under 24 discharge failures: a served backup load during
       # an outage rules the discharge failure out (same family: a local law may)
-      verified: {eliminates: [battery_discharge_failure]}
+      # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: battery_discharge_failure
+      verified: {eliminates: [battery_discharge_failure], except: [battery_discharge_failure]}
   L17_pv_neighbours:
     lineage: independent
     effects:
       violated: {supports: [pv_underperformance]}
       # law_power_injected.json: never verified under 18 shading events; PV per kWp like the neighbours' rules it out
-      verified: {eliminates: [pv_underperformance]}
+      # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: pv_underperformance
+      verified: {eliminates: [pv_underperformance], except: [pv_underperformance]}
   L18_data_completeness:
     lineage: local
     home_family: measurement

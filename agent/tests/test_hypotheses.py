@@ -64,7 +64,7 @@ def test_neighbours_moved_supports_grid_and_clears_voltage_measurement_causes():
     r = result("neighbour_voltage_consistency", "neighbours_moved", ["meter:H11", "meter:H13"])
     out = update_hypotheses(H_V, r, "meter:H12", ["v"])
     assert status(out, "grid_voltage_event") == "supported"
-    assert status(out, "sensor_bias") == "eliminated"
+    assert status(out, "sensor_bias") != "eliminated"        # v3 study (law_power_v3 / check_power_v3, 2026-11-25): 8 bias windows (< 18): supports only
 
 
 def test_local_check_separates_inside_measurement_family():
@@ -94,7 +94,7 @@ def test_a_frozen_register_never_rules_out_normal_load_because_clean_data_freeze
     r = result("frozen_run", "frozen_confirmed", ["meter:H12"])
     out = update_hypotheses(H_P, r, "meter:H12", ["p"])
     assert status(out, "demand_change") != "eliminated" and status(out, "benign_new_load") != "eliminated"
-    assert status(out, "falsified_reporting") == "eliminated"   # never seen under falsification
+    assert status(out, "falsified_reporting") != "eliminated"   # v3 study (law_power_v3 / check_power_v3, 2026-11-25): 12 falsification windows (< 18)
     assert status(out, "delay_or_replay") != "eliminated"      # a delayed series looks frozen (9/18): stays open
 
 
@@ -175,7 +175,7 @@ def test_a_voltage_law_never_rules_out_a_power_meter_fault_on_a_two_channel_verd
     r = result("L6_branch_kvl", "verified", ["meter:H12", "meter:J1"])
     out = update_hypotheses(hyps, r, "meter:H12", ["v", "p"])
     by = {(h.kind, h.channel): h.status for h in out}
-    assert by[("sensor_bias", "v")] == "eliminated"
+    assert by[("sensor_bias", "v")] != "eliminated"           # v3 study (law_power_v3 / check_power_v3, 2026-11-25): 8 voltage-bias windows (< 18)
     assert by[("sensor_bias", "p")] != "eliminated" and by[("sensor_drift", "p")] != "eliminated"
 
 
