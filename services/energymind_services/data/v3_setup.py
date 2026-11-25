@@ -20,6 +20,8 @@ from ..settings import CONFIGS, ROOT, load_dataset_config
 V3_EQUIPMENT = {"house_02": (5.0, 10.24), "house_04": (3.0, 5.12), "house_09": (4.0, 10.24), "house_11": (3.0, 5.12)}
 COPIED = ("1_data_with_anomalies", "2_labels", "3_clean_data_without_anomalies", "README.md")
 FEEDER_INVENTORY = ROOT / "data" / "raw" / "pes-test" / "output" / "clean" / "house_inventory.csv"
+# v3 was built on the published dataset: its meters follow the same published meter model (WPuQ calibration)
+METER_CALIBRATION = ROOT / "data" / "raw" / "pes-test" / "output" / "meter_calibration.json"
 
 
 def v3_inventory(feeder_inventory: pd.DataFrame) -> pd.DataFrame:
@@ -47,6 +49,7 @@ def setup(source: Path, cfg: dict, feeder_inventory: Path = FEEDER_INVENTORY) ->
     if lacking:
         raise SystemExit(f"the feeder inventory does not list {', '.join(lacking)}")
     inv[inv["house_id"].isin(houses)].to_csv(dest / cfg["layout"]["inventory"], index=False)
+    shutil.copy2(METER_CALIBRATION, dest / cfg["layout"]["meter_calibration"])
     return dest
 
 

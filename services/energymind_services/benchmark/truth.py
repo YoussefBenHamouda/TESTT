@@ -15,12 +15,21 @@ class TruthData:
         self.cfg = cfg
         self.base = Path(cfg["layout"]["root_abs"]) / cfg["layout"]["ground_truth_dir"]
         self.tz = cfg["grid"]["timezone"]
+        # the source's ground-truth columns (dataset config `ground_truth`), the published dataset's names by default.
+        # p_net_of_pv: the source states the meter's net power; the true load is that plus the PV production.
+        g = cfg.get("ground_truth") or {}
+        self.col_p, self.col_q, self.col_pv = g.get("p_load", "P_load_W"), g.get("q", "Q_TOT"), g.get("pv", "P_PV_W")
+        self.net_of_pv = bool(g.get("p_net_of_pv", False))
 
     @lru_cache(maxsize=16)
     def frame(self, node: str) -> pd.DataFrame:
-        raw = pd.read_csv(self.base / f"{node}.csv", usecols=["timestamp", "P_load_W", "Q_TOT", "P_PV_W"])
-        raw.index = pd.DatetimeIndex(pd.to_datetime(raw.pop("timestamp"))).tz_localize(self.tz)
-        return raw
+        raw = pd.read_csv(self.base / f"{node}.csv")
+        out = pd.DataFrame(index=pd.DatetimeIndex(pd.to_datetime(raw["timestamp"])).tz_localize(self.tz))
+        out["P_PV_W"] = raw[self.col_pv].to_numpy(float) if self.col_pv in raw else 0.0   # grid-only: no PV column
+        out["P_TOT"] = raw[self.col_p].to_numpy(float)
+        out["P_load_W"] = out["P_TOT"] + out["P_PV_W"] if self.net_of_pv else out["P_TOT"]
+        out["Q_TOT"] = raw[self.col_q].to_numpy(float)
+        return out
 
     def loads_at(self, ts: pd.Timestamp, nodes) -> tuple[dict, dict, dict]:
         p, q, pv = {}, {}, {}

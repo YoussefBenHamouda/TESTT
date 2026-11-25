@@ -110,13 +110,22 @@ def _zone_balance(ctx, S, w, p, ch: str, law: str) -> Stat:
     # relative to the boundary's APPARENT power: reactive power alone is small and changes sign, a ratio to it explodes.
     # Line losses are NOT modelled: measured 2026-11-10 they are ~0.2 % of the boundary flow here and modelling them
     # made the clean residual slightly wider (L5 p90 10.7 % vs 10.6 %); L5's width has another cause (open question)
+    # A boundary meter that publishes no reactive power (a transformer shared with other feeders whose q is not
+    # published) scales the ACTIVE balance by |P|: real power dominates a residential LV feeder, and the tolerance is
+    # learned on the same scale. The reactive balance (L5) then has no boundary q and stays not evaluable.
     bP = _w(S.total(ctx.boundary.meter_id, "p"), w, p, f"{ctx.boundary.meter_id} p")
-    bQ = _w(S.total(ctx.boundary.meter_id, "q"), w, p, f"{ctx.boundary.meter_id} q")
-    rel = (bp - total) / np.maximum(np.sqrt(bP ** 2 + bQ ** 2), p["balance_floor_w"])
+    q_series = S.total(ctx.boundary.meter_id, "q")
+    if q_series is None and ch == "p":
+        scale, scale_name = bP.abs(), "|p|"
+    else:
+        bQ = _w(q_series, w, p, f"{ctx.boundary.meter_id} q")
+        scale, scale_name = np.sqrt(bP ** 2 + bQ ** 2), "|s|"
+    rel = (bp - total) / np.maximum(scale, p["balance_floor_w"])
     if rel.notna().mean() < p["min_coverage"]:
         raise NotEvaluable(f"measurements: zone {ch} not complete in the window")
     return Stat(_median(rel), "1", used, law,
-                note=f"(boundary - sum of zone meters) / boundary {ch}: {_median(bp):.0f} vs {_median(total):.0f}")
+                note=f"(boundary - sum of zone meters) / boundary {scale_name}, {ch}: {_median(bp):.0f} vs "
+                     f"{_median(total):.0f}")
 
 
 def l4_zone_balance_p(ctx, S, w, p, fallback=None) -> Stat:

@@ -16,7 +16,7 @@ layout:
   boundary_file: 1_data_with_anomalies/transformer.csv
   bus_voltage: null                                   # the boundary meter is measured: no power-flow view is needed
   transformer: null
-  meter_calibration: null
+  meter_calibration: meter_calibration.json        # the published WPuQ meter model v3 was built on (copied by v3_setup)
 replay:
   anchor: "2018-02-12T00:00:00+01:00"
   live_range: {from: "2018-02-12T00:00", to: "2018-02-26T00:00"}    # v3 test block 3: data the model never trained on
@@ -38,12 +38,13 @@ channels:
   # battery_capacity_kwh / battery_energy_kwh are equipment state already stated by the inventory
 # Paths a source may never open: v3 keeps labels, events and its split calendar in 2_labels.
 never_read: ["**/2_labels/**", "*anomaly_events*", "*split_calendar*", "*anomaly_types*"]
+# The transformer also feeds other feeders (other_feeders_P_kw, ~78 % of its power): this feeder's boundary power is
+# the transformer's minus theirs. Their reactive power is not published, so q is NOT declared (L5 says unsupported).
 boundary:
   simulated: []
   map:
     v:       {column: transformer_U_pu, channel: v, phase: total, unit: V, scale: 230}
-    p:       {column: transformer_P_kw, channel: p, phase: total, unit: W, scale: 1000}
-    q:       {column: transformer_Q_kvar, channel: q, phase: total, unit: var, scale: 1000}
+    p:       {column: transformer_P_kw, minus: other_feeders_P_kw, channel: p, phase: total, unit: W, scale: 1000}
     loading: {column: transformer_loading_percent, channel: loading, phase: total, unit: "1", scale: 0.01}
 calibration:
   dir: data/work/calibration-v3

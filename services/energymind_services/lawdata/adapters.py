@@ -136,7 +136,10 @@ class SimbenchContextSource:
             pv_kwp=float(inv["pv_kwp"]) if bool(inv["has_pv"]) else None,
             latitude=g.get("site_latitude"), longitude=g.get("site_longitude"), provenance=INVENTORY)
         own = self._house_meter(house)
-        battery = (self.cfg.get("assets") or {}).get("battery_kwh")
+        # the inventory states each house's battery when the source has one (v3: 10.24 or 5.12 kWh); else the source's
+        # config states one size for every house that reports a battery
+        own_kwh = float(inv["battery_kwh"]) if "battery_kwh" in inv and pd.notna(inv["battery_kwh"]) else None
+        battery = own_kwh if own_kwh else (self.cfg.get("assets") or {}).get("battery_kwh")
         if battery and any(ch.channel == "soc" for ch in own.channels):   # declared by the source's config (an assumption)
             asset = asset.model_copy(update={"battery_kwh": float(battery)})
         probe = c.NodeContext(asset=asset, zone=self.zone)

@@ -32,7 +32,7 @@ class FeederData:
         self.opened_files: list[Path] = []
         self.registry = ChannelRegistry.from_config(cfg)
         self._simulated, self.boundary_channels = self._declare_boundary(cfg)
-        held = frozenset(sp.column for sp in self.boundary_channels.values() if sp.column)
+        held = frozenset(sp.column for sp in self.boundary_channels.values() if sp.column) |             frozenset(self._boundary_minus.values())
         self.source = open_source(cfg, root, self.registry.columns(), held)
         self.source.opened = self.opened_files
         have = set(self.source.nodes())
@@ -55,12 +55,18 @@ class FeederData:
         simulated = list(decl.get("simulated") or [])
         npv = set((cfg.get("channels") or {}).get("net_of_pv") or [])
         out: dict = {}
+        # `minus`: a column the source holds whose reading is subtracted (a transformer that also feeds other feeders:
+        # this zone's boundary power is the transformer's minus theirs)
+        self._boundary_minus: dict[str, str] = {}
         for ch in simulated:
             spec = self.registry.spec_of(ch)
             if spec is None:
                 raise SourceError(f"boundary.simulated names {ch!r}, which the channel map does not define")
             out[ch] = dataclasses.replace(spec, column="")
         for name, entry in (decl.get("map") or {}).items():
+            if isinstance(entry, dict) and entry.get("minus"):
+                entry = dict(entry)
+                self._boundary_minus[name] = str(entry.pop("minus"))
             out[name] = parse_entry(name, entry, npv)
         return simulated, out
 
@@ -143,6 +149,8 @@ class FeederData:
         if spec is None or raw is None:
             raise ChannelUnavailable(f"the boundary meter {self.upstream_meter_id} declares no channel {channel!r}")
         series = raw[spec.column].astype(float)
+        if channel in self._boundary_minus:
+            series = series - raw[self._boundary_minus[channel]].astype(float)
         return (series * spec.scale if spec.scale != 1.0 else series).rename(channel)
 
     @property
