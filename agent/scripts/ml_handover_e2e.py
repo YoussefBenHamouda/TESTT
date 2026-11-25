@@ -26,7 +26,7 @@ os.environ.setdefault("EM_STACK_AGENT_PORT", "9200")
 
 import run_stack  # noqa: E402
 
-DETECTOR = run_stack.ROOT / "detector" / "bundle"
+DETECTOR = run_stack.ROOT / "detector" / "legacy_lgbm"
 
 
 def main() -> int:

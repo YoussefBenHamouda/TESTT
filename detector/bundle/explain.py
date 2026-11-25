@@ -1,188 +1,143 @@
-"""Explanation worker for the EnergyMind detector (TEAM_CONTRACTS 3.B): SHAP + LIME -> ExplanationArtifact JSON.
+"""EnergyMind - explanations of a detection: SHAP (TreeSHAP) and LIME.
 
-usage:
-  python explain.py input.csv|parquet artifacts.json [--methods shap,lime] [--topk 10] [--rows 0,5,7]
-  python explain.py --global input.csv outdir          # global SHAP importance (csv + png)
+* SHAP  : exact TreeSHAP contributions computed by the tree library itself (XGBoost pred_contribs, LightGBM
+          pred_contrib). Same values as the `shap` package's TreeExplainer, no extra dependency. For one row and one
+          anomaly type they say how much each feature pushed the model's score (log-odds) towards that type.
+* LIME  : model-agnostic second opinion (package `lime`). It perturbs the row around its value, fits a local linear
+          model and reports the features that drive the probability of the predicted type.
+Both explain the predicted anomaly type of a row; agreement between them is a check of explanation quality.
 
-One ExplanationArtifact per (row, method). The explained target is the class the detector chose
-(for `unresolved`, the class with the highest probability). incident_id / input_hash match to_verdict.py,
-so an artifact can be joined to its verdict.
-SHAP explains the RAW LightGBM log-odds (before calibration); LIME explains the CALIBRATED probability
-(what the agent sees). Neither is proof of a physical cause (contract 3.B, report 7.3).
-Not validated with `python -m energymind_contracts.check ExplanationArtifact` (package unavailable to the author)."""
-import sys, json, hashlib, warnings
-from datetime import datetime, timezone
-from pathlib import Path
-import numpy as np, pandas as pd, joblib, lightgbm as lgb
+Works with the sklearn wrappers (XGBClassifier, LGBMClassifier) and with the native boosters of the exported package.
+This file only needs numpy and pandas (+ xgboost / lightgbm for SHAP, + lime for LIME).
+"""
+from __future__ import annotations
 
-warnings.filterwarnings("ignore")
-HERE = Path(__file__).parent
-M = HERE / "models"
-MODEL_RUN_ID = "run-1"                      # keep identical to to_verdict.py
-SHAP_VERSION = LIME_VERSION = None
-_cal = joblib.load(M / "calibrator.joblib")
-CAL, COLS, CLASSES = _cal["cal"], _cal["cols"], _cal["classes"]
-BOOSTER = lgb.Booster(model_file=str(M / "lgbm_3class.txt"))
-BG = pd.read_parquet(M / "background_train_sample.parquet")[COLS].astype("float64")
-MEDIAN = BG.median().fillna(0.0)
+import numpy as np
+import pandas as pd
 
-
-def probs(X):
-    """Calibrated probabilities, same pipeline as predict.py."""
-    r = BOOSTER.predict(np.asarray(X, dtype="float32"))
-    return CAL.predict_proba(np.log(np.clip(r, 1e-6, 1)))
-
-
-def _chosen(p):
-    """(class index explained, label) with the abstention rule of TEAM_CONTRACTS 3.A."""
-    s = np.sort(p); k = int(p.argmax())
-    unres = p.max() < 0.55 or (s[-1] - s[-2]) < 0.15
-    return k, ("unresolved" if unres else CLASSES[k])
-
-
-def _row_hash(x):  # identical to to_verdict.py (content_hash of the feature row)
-    return "sha256:" + hashlib.sha256(pd.Series(np.asarray(x, "float32"), index=COLS).round(6).to_json().encode()).hexdigest()
-
-
-# ---------------------------------------------------------------- SHAP
-_SHAP = None
-def shap_values(X, cls):
-    """TreeSHAP values of the raw log-odds of class `cls`; returns (values[n, f], base_value)."""
-    global _SHAP, SHAP_VERSION
-    import shap
-    if _SHAP is None:
-        _SHAP = shap.TreeExplainer(BOOSTER); SHAP_VERSION = shap.__version__
-    sv = _SHAP.shap_values(np.asarray(X, dtype="float32"))
-    ev = np.atleast_1d(_SHAP.expected_value)
-    if isinstance(sv, list):  sv = np.stack(sv, -1)          # older shap: list per class
-    return sv[:, :, cls], float(ev[cls])
+# plain-language meaning of the feature families (prefix -> text)
+FEATURE_TEXT = [
+    ("hist_P_logratio", "meter power vs its usual level at this hour (last 14 days)"),
+    ("hist_P_step", "sudden step of the meter power vs its usual level"),
+    ("hist_P_ref_W", "usual power of this house at this hour"),
+    ("hist_share", "house share of the transformer's monitored group vs its usual share"),
+    ("hist_day_energy", "last 24 h energy vs the same 24 h one week before"),
+    ("house_share_of_group", "house share of the transformer's monitored group"),
+    ("rest_of_group", "power of the rest of the monitored group"),
+    ("group_P", "power of the monitored group under the transformer"),
+    ("meter_missing", "missing meter readings"), ("meter_n_missing", "missing meter readings in the last 6 h"),
+    ("meter_repeat", "meter values repeated exactly"), ("P_TOT_repeat", "power value repeated exactly"),
+    ("U_repeat", "voltage value repeated exactly"),
+    ("meter_lag96", "readings identical to 24 h earlier"), ("P_TOT_lag96", "power vs 24 h earlier"),
+    ("U_lag96", "voltage vs 24 h earlier"),
+    ("U_rel_trafo", "house voltage vs transformer voltage"), ("U_dev_vs_trafo", "house voltage change vs transformer voltage change"),
+    ("U_phase_rel_trafo", "phase voltage vs transformer voltage"), ("U_phase_spread", "spread between the 3 phase voltages"),
+    ("U_zero", "no voltage at the meter"), ("U_pu_minus", "house voltage vs its recent level"), ("U_", "house voltage"),
+    ("transformer_loading", "transformer loading"), ("trafo_loading", "transformer loading vs its recent level"),
+    ("transformer_U", "transformer low-voltage side voltage"), ("transformer_", "transformer measurement"),
+    ("other_feeders", "power of the other feeders"),
+    ("grid_available", "grid (STEG) available"), ("P_TOT_std", "short-term variability of the power"),
+    ("P_TOT_rough", "roughness of the power curve"), ("P_TOT", "meter active power"), ("Q_TOT", "meter reactive power"),
+    ("S_TOT", "meter apparent power"), ("PF", "power factor"), ("I_sum", "total current"),
+    ("battery_soc", "battery state of charge"), ("soc_", "battery state of charge change"),
+    ("battery_charge", "battery charging power"), ("battery_discharge", "battery discharging power"),
+    ("battery_I", "battery current vs power consistency"), ("charge_", "battery charging vs available solar power"),
+    ("grid_import_soc_high", "importing from the grid although the battery is charged"),
+    ("inverter", "inverter output / status"), ("backup", "backup mode"), ("unmet", "backup demand not served"),
+    ("transfer_switch", "transfer switch on battery"),
+    ("pv_", "solar production vs clear-sky level"), ("P_PV", "solar production"), ("dP_PV", "change of solar production"),
+    ("curtail", "solar power not used"), ("importing_flag", "house importing from the grid"),
+    ("hour_", "time of day"), ("house_type_A", "house with PV + battery"),
+]
 
 
-def explain_shap(x, cls, topk, rng):
-    sv, base = shap_values(x[None, :], cls)
-    sv = sv[0]
-    raw = BOOSTER.predict(np.asarray(x[None, :], dtype="float32"), raw_score=True)[0, cls]
-    err = abs(sv.sum() + base - raw)
-    fidelity = float(max(0.0, 1.0 - min(1.0, err / max(1.0, abs(raw)))))   # additivity of TreeSHAP (~1.0)
-    top = np.argsort(-np.abs(sv))[:topk]
-    # stability: top-k overlap (Jaccard) when the row is perturbed by 1% relative gaussian noise (5 draws)
-    js = []
-    for _ in range(5):
-        xn = x * (1 + rng.normal(0, 0.01, x.shape))
-        s2, _ = shap_values(xn[None, :], cls)
-        t2 = set(np.argsort(-np.abs(s2[0]))[:topk]); js.append(len(t2 & set(top)) / len(t2 | set(top)))
-    return [(COLS[i], float(sv[i])) for i in top], fidelity, float(np.mean(js)), \
-        f"TreeSHAP, tree_path_dependent (training cover of the train_balanced set); base value {base:.3f} log-odds of '{CLASSES[cls]}'"
+def describe(feature: str) -> str:
+    for p, t in FEATURE_TEXT:
+        if feature.startswith(p):
+            return t
+    return feature
 
 
-# ---------------------------------------------------------------- LIME
-_LIME = None
-def explain_lime(x, cls, topk, nsamples=2000):
-    global _LIME, LIME_VERSION
-    import lime, lime.lime_tabular as lt
-    LIME_VERSION = getattr(lime, "__version__", "0.2.0.1")
-    xf = np.where(np.isnan(x), MEDIAN.values, x)            # LIME cannot take NaN: median-imputed
-    # calibrated probabilities saturate at 0/1 near most rows (LIME then sees a constant): explain the
-    # calibrated log-odds of the target class instead (regression mode)
-    logit_fn = lambda Z: (lambda p: np.log(p / (1 - p)))(np.clip(probs(Z)[:, cls], 1e-6, 1 - 1e-6))
-    runs, scores, ex0 = [], [], None
-    for seed in (0, 1, 2):                                  # 3 seeds -> stability
-        e = lt.LimeTabularExplainer(BG.fillna(MEDIAN).values, feature_names=COLS, class_names=CLASSES,
-                                    mode="regression", discretize_continuous=True, random_state=seed, kernel_width=1.5)
-        ex = e.explain_instance(xf, logit_fn, num_features=topk, num_samples=nsamples)
-        runs.append(set(i for i, _ in ex.as_map()[1])); scores.append(float(ex.score))
-        if seed == 0: ex0 = ex
-    jac = [len(a & b) / len(a | b) for i, a in enumerate(runs) for b in runs[i + 1:]]
-    attrs = [(name, float(w)) for name, w in ex0.as_list()]   # readable rules, e.g. "P_residual_rel > 0.3"
-    return attrs, float(np.clip(np.mean(scores), 0, 1)), float(np.mean(jac)), \
-        f"LIME tabular (kernel width 1.5), {nsamples} perturbed samples drawn around the training distribution (1500-row train_balanced sample); weights are on the calibrated log-odds of '{CLASSES[cls]}'"
+# ------------------------------------------------------------------ SHAP
+def shap_contributions(model, X: np.ndarray, n_trees: int | None = None) -> np.ndarray:
+    """TreeSHAP values, shape (rows, classes, features + 1); the last column is the bias.
+    model: XGBClassifier / xgboost.Booster / LGBMClassifier / lightgbm.Booster."""
+    X = np.asarray(X, np.float32)
+    mod = type(model).__module__
+    if mod.startswith("xgboost"):
+        import xgboost as xgb
+        booster = model.get_booster() if hasattr(model, "get_booster") else model
+        if n_trees is None:
+            n_trees = int(model.best_iteration) + 1 if hasattr(model, "best_iteration") and model.best_iteration is not None else 0
+        c = booster.predict(xgb.DMatrix(X, missing=np.nan), pred_contribs=True,
+                            iteration_range=(0, n_trees) if n_trees else (0, 0))
+        return c if c.ndim == 3 else c[:, None, :]
+    if mod.startswith("lightgbm"):
+        booster = model.booster_ if hasattr(model, "booster_") else model
+        kw = {"num_iteration": model.best_iteration_} if hasattr(model, "best_iteration_") and model.best_iteration_ else {}
+        c = booster.predict(X, pred_contrib=True, **kw)
+        n_cls = booster.num_model_per_iteration()
+        return np.asarray(c).reshape(len(X), n_cls, X.shape[1] + 1)
+    raise TypeError(f"SHAP explanations need an XGBoost or LightGBM model, got {type(model).__name__}")
 
 
-# ---------------------------------------------------------------- artifacts
-LIMITS = {
-    "shap": ["relative to the stated background (training cover); not proof of a physical cause",
-             "explains the raw LightGBM log-odds, before calibration",
-             "attributions are additive per feature and ignore interactions between features",
-             "rolling features (…_mean_8, …_trend_96) summarise past windows, not only this timestamp"],
-    "lime": ["local linear approximation: valid only near this row; fidelity is the local R2 (typically 0.2-0.5: the model is step-like, so trust SHAP for the exact attribution and LIME as a readable rule view)",
-             "NaN features are median-imputed for LIME (the model itself handles NaN natively)",
-             "weights are on discretised feature ranges and can change between random seeds (see stability)",
-             "not proof of a physical cause"],
-}
+def top_shap(contrib_row: np.ndarray, x_row: np.ndarray, features: list[str], k: int = 5) -> list[dict]:
+    """contrib_row: contributions of ONE class for ONE row (features + bias). Largest positive pushes first."""
+    c = contrib_row[:-1]
+    order = np.argsort(-c)[:k]
+    return [{"feature": features[i], "value": None if not np.isfinite(x_row[i]) else float(x_row[i]),
+             "shap": float(c[i]), "meaning": describe(features[i])} for i in order if c[i] > 0]
 
 
-def make_artifact(row, x, method, topk, rng, pr):
-    cls, label = _chosen(pr)
-    fn = explain_shap if method == "shap" else explain_lime
-    attrs, fid, stab, bg = fn(x, cls, topk, rng) if method == "shap" else fn(x, cls, topk)
-    start = pd.Timestamp(row["timestamp"])
-    inc = f"I-{row['house_id']}-{start:%Y%m%dT%H%M}"
-    return {
-        "artifact_id": f"X-{inc}-{method}", "incident_id": inc, "node_id": str(row["house_id"]),
-        "model_run_id": MODEL_RUN_ID, "method": method,
-        "method_version": f"{method}-{SHAP_VERSION if method == 'shap' else LIME_VERSION}",
-        "target": CLASSES[cls] if label != "unresolved" else f"{CLASSES[cls]} (detector label: unresolved)",
-        "attributions": [{"feature": f, "contribution": round(c, 6)} for f, c in attrs],
-        "background": bg, "fidelity": round(fid, 4), "stability": round(stab, 4),
-        "limits": LIMITS[method], "input_hash": _row_hash(x),
-        "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-    }
+def shap_text(items: list[dict]) -> str:
+    parts = []
+    for d in items:
+        v = "missing" if d["value"] is None else f"{d['value']:.3g}"
+        parts.append(f"{d['meaning']} ({d['feature']} = {v}, SHAP +{d['shap']:.2f})")
+    return "; ".join(parts)
 
 
-def run(df, methods=("shap", "lime"), topk=10, rows=None):
-    rng = np.random.default_rng(0)
-    X = df[COLS].astype("float64").values
-    P = probs(X)
-    idx = range(len(df)) if rows is None else rows
-    out = []
-    for i in idx:
-        for m in methods:
-            out.append(make_artifact(df.iloc[i], X[i], m, topk, rng, P[i]))
-    return out
+# ------------------------------------------------------------------ LIME
+class LimeExplainer:
+    """LIME on the rows' finite features only (LIME cannot perturb missing values: a grid-only house has no PV data).
+    background: 2-D array of training feature rows (NaN allowed)."""
+
+    def __init__(self, background: np.ndarray, features: list[str], class_names: list[str], seed: int = 0):
+        self.bg = np.asarray(background, float)
+        self.features, self.class_names, self.seed = features, class_names, seed
+        self._cache = {}
+
+    def _explainer(self, mask: tuple):
+        if mask not in self._cache:
+            from lime.lime_tabular import LimeTabularExplainer
+            cols = np.array(mask)
+            bg = self.bg[:, cols]
+            bg = bg[np.isfinite(bg).all(1)] if np.isfinite(bg).all(1).sum() >= 200 else np.where(
+                np.isfinite(bg), bg, np.nanmedian(bg, axis=0))
+            self._cache[mask] = LimeTabularExplainer(bg, feature_names=[self.features[i] for i in cols],
+                                                     class_names=self.class_names, discretize_continuous=True,
+                                                     random_state=self.seed)
+        return self._cache[mask]
+
+    def explain(self, x_row: np.ndarray, predict_proba, cls: int, k: int = 5, num_samples: int = 2000) -> list[dict]:
+        """predict_proba(X_full) -> (n, classes). cls = class index in predict_proba's output."""
+        x_row = np.asarray(x_row, float)
+        mask = tuple(np.where(np.isfinite(x_row))[0].tolist())
+        cols = np.array(mask)
+
+        def f(Z):
+            full = np.tile(x_row, (len(Z), 1))
+            full[:, cols] = Z
+            return predict_proba(full.astype(np.float32))
+        exp = self._explainer(mask).explain_instance(x_row[cols], f, labels=(cls,), num_features=k, num_samples=num_samples)
+        out = []
+        for rule, w in exp.as_list(label=cls):
+            # the rule text contains the feature name; take the LONGEST matching name (U_rel_trafo vs U_rel_trafo_minus_med96)
+            hits = [self.features[i] for i in cols if self.features[i] in rule]
+            name = max(hits, key=len) if hits else rule
+            out.append({"feature": name, "rule": rule, "weight": float(w), "meaning": describe(name)})
+        return out
 
 
-def shap_top_features(df, k=5):
-    """[{feature, contribution}] per row for VerdictV1.top_features (SHAP, chosen class)."""
-    X = df[COLS].astype("float64").values; P = probs(X); out = []
-    for i in range(len(df)):
-        cls, _ = _chosen(P[i]); sv, _b = shap_values(X[i:i + 1], cls)
-        t = np.argsort(-np.abs(sv[0]))[:k]
-        out.append([{"feature": COLS[j], "contribution": round(float(sv[0][j]), 6)} for j in t])
-    return out
-
-
-def global_importance(df, outdir):
-    """Mean |SHAP| per feature and class on the given rows (csv + png)."""
-    import shap
-    outdir = Path(outdir); outdir.mkdir(parents=True, exist_ok=True)
-    X = df[COLS].astype("float32").values
-    sv = shap.TreeExplainer(BOOSTER).shap_values(X)
-    sv = np.stack(sv, -1) if isinstance(sv, list) else sv
-    imp = pd.DataFrame(np.abs(sv).mean(0), index=COLS, columns=CLASSES)
-    imp["mean_all"] = imp.mean(1); imp = imp.sort_values("mean_all", ascending=False)
-    imp.round(5).to_csv(outdir / "shap_global_importance.csv")
-    import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
-    t = imp.head(20)[::-1]
-    fig, ax = plt.subplots(figsize=(8, 7)); left = np.zeros(len(t))
-    for c, col in zip(CLASSES, ["#4c78a8", "#e45756", "#f58518"]):
-        ax.barh(t.index, t[c], left=left, label=c, color=col); left += t[c].values
-    ax.set_xlabel("mean |SHAP| (raw log-odds)"); ax.set_title(f"Top 20 features, global SHAP (n={len(df)} rows)")
-    ax.legend(); fig.tight_layout(); fig.savefig(outdir / "shap_global_importance.png", dpi=140)
-    return imp
-
-
-if __name__ == "__main__":
-    a = sys.argv[1:]
-    if not a: sys.exit(__doc__)
-    def opt(name, default):
-        return a[a.index(name) + 1] if name in a else default
-    if a[0] == "--global":
-        f = a[1]; df = pd.read_parquet(f) if f.endswith(".parquet") else pd.read_csv(f)
-        print(global_importance(df, a[2]).head(15).round(4)); sys.exit()
-    f = a[0]; df = pd.read_parquet(f) if f.endswith(".parquet") else pd.read_csv(f)
-    miss = [c for c in COLS if c not in df]
-    if miss: sys.exit(f"missing {len(miss)} feature columns, e.g. {miss[:8]}")
-    methods = opt("--methods", "shap,lime").split(","); topk = int(opt("--topk", 10))
-    rows = [int(i) for i in opt("--rows", "").split(",")] if "--rows" in a else None
-    art = run(df, methods, topk, rows)
-    json.dump(art, open(a[1], "w"), indent=2); print(f"{len(art)} artifacts -> {a[1]}")
+def lime_text(items: list[dict]) -> str:
+    return "; ".join(f"{d['rule']} ({'+' if d['weight'] >= 0 else ''}{d['weight']:.2f})" for d in items)

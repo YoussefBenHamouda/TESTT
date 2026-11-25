@@ -1,72 +1,91 @@
-# EnergyMind detector (Goal 1) - hand-over for the agent layer
+# EnergyMind - single-house anomaly detector (xgboost)
 
-Trained 3-class LightGBM detector + probability calibrator. It scores one (house, 15-min timestamp) row and says:
-`normal`, `measurement_problem`, `physical_event`, or `unresolved` (abstention), with a calibrated confidence.
+Detects 11 anomaly types on ONE house from its smart-meter data and the
+transformer measurements, and explains each detection with SHAP and LIME.
+The model weights are frozen in `model/model.json` (xgboost 3.2.0 native format, no pickle).
 
-## Setup
-    pip install -r requirements.txt        # versions are pinned: the calibrator.joblib depends on them (Python 3.11+)
+## Install
+```
+pip install -r requirements.txt
+```
 
-## Run
-    python predict.py examples/sample_inputs.csv [out.csv]      # readable table
-    python to_verdict.py examples/sample_inputs.csv verdicts.json [--tz UTC|+01:00] [--top-features]   # VerdictV1 JSON list (contract section A); --top-features adds SHAP top-5
-    python explain.py examples/sample_inputs.csv artifacts.json [--methods shap,lime] [--topk 10] [--rows 0,5]   # ExplanationArtifact JSON (contract section B)
-    python explain.py --global input.parquet outdir      # global SHAP importance (csv + png)
+## Try it on the sample data
+```
+python predict.py --house-file sample_data/house_07.csv --transformer-file sample_data/transformer_house_07.csv --out result_house_07.csv
+python predict.py --house-file sample_data/house_09.csv --transformer-file sample_data/transformer_house_09.csv --out result_house_09.csv
+```
+`house_07` has no PV; `house_09` has PV + battery. Each sample covers 45 days: the first 28 days are the history
+the features need, the last 14 days are a test block never used for training. Compare the `anomalies` column with
+`sample_data/<house>_true_labels.csv` (true injected anomalies; column `split` says train / val / test).
 
-Input: CSV/parquet, one row per house and 15-min timestamp, with the 86 feature columns of `feature_columns.json`
-(extra columns such as timestamp / house_id are ignored; NaN allowed). Rolling features (e.g. `P_resid_rel_mean_8`,
-`..._trend_96`) are computed upstream: a live window needs enough history before it can be scored.
+## Your own house
+```
+python predict.py --house-file my_house.csv --transformer-file my_trafo.csv --out result.csv --only-anomalies
+```
+| File | What it needs |
+|---|---|
+| my_house.csv | `timestamp`; `U_1..3`, `I_1..3`, `P_1..3`, `Q_1..3`, `S_1..3`, `PF_1..3`; `P_TOT`, `Q_TOT`, `S_TOT`, `PF_TOT`; `grid_available` (1/0). PV houses also: `P_PV_W`, `battery_soc_percent`, `battery_voltage_v`, `battery_current_a`, `battery_charge_power_w`, `battery_discharge_power_w`, `inverter_ac_output_w`, `inverter_status`, `transfer_switch_status` (GRID/BATTERY), `backup_mode_active`, `backup_load_demand_w`, `backup_load_served_w`, `unmet_backup_demand_w` |
+| my_trafo.csv | `timestamp`, `transformer_loading_percent`, `transformer_P_kw`, `transformer_Q_kvar`, `transformer_U_pu`, `other_feeders_P_kw` |
+| Time | one row every 15 min, same timestamps in both files, at least 28 days (2688 rows) |
+
+Units: V, A, W, var, VA; power factor 0-1; transformer P in kW, Q in kvar, voltage in per-unit (1.0 = 230.9 V);
+`other_feeders_P_kw` = power of the transformer customers outside the monitored group.
+Appliance columns (`app_*_W`) are not needed: the house's normal level is learnt from its own history.
+Use `--pv-kwp` to give the PV size of a PV house (otherwise estimated from the data).
+
+## Python API and streaming
+```python
+from predict import Detector
+det = Detector()
+out = det.detect(house_df, trafo_df, house_id="house_07", explain=True, lime_episodes=5)   # a whole period
+out = det.detect_latest(house_buffer, trafo_buffer, house_id="house_07")                   # newest 15-min step
+```
+`detect_latest` takes the rolling buffer of raw readings (at least 2688 rows) and runs exactly the same
+feature code as training.
+
+## Output (one row per 15 min)
+`anomalies` ("normal" or up to two: "a|b"), `primary_anomaly`, `confidence`, `category` (real event or sensor /
+data problem), `agent_action`, `needs_human`, `p_<type>` for the 14 types, and the explanations:
+`shap_top` (features that pushed the model towards the detected type, with their SHAP values) and `lime_top`
+(LIME's local rules and weights). The terminal also prints, for the first 20 alarm episodes, when, what,
+how sure, the SHAP and LIME reasons and the suggested action (`--show N` to change, `--lime 0` for speed).
+
+## Test scores (simulated test set)
+Macro F1 0.730 | detection precision 0.980, recall 0.522,
+F1 0.681 | event recall 0.693, event precision 0.827 |
+false alarms 0.158 per house-day
+
+| Anomaly | House type | F1 |
+|---|---|---|
+| localized_grid_outage | A+B | 1.00 |
+| sustained_undervoltage | A+B | 1.00 |
+| transformer_overload | A+B | 1.00 |
+| battery_charge_failure | A | 0.90 |
+| battery_discharge_failure | A | 0.85 |
+| pv_partial_shading | A | not detected in this mode |
+| meter_frozen | A+B | 1.00 |
+| meter_dropout | A+B | 1.00 |
+| meter_drift | A+B | not detected in this mode |
+| meter_noise | A+B | 0.83 |
+| meter_bias_current | A+B | not detected in this mode |
+| voltage_sensor_fault | A+B | 1.00 |
+| falsified_under_report | A+B | 0.63 |
+| falsified_replay | A+B | 1.00 |
+
+House type: A+B = all houses, A = PV + battery houses only.
+
+## Limits
+- Trained on simulated data (SimBench LV1.101, 2018). Real data will be noisier.
+- Features that relied on simulator truth (exact appliance sum, S vs P and Q) were removed after a leakage audit.
+- Disabled in this mode (cannot be separated on validation): pv_partial_shading, meter_drift, meter_bias_current.
 
 ## Files
-| file | role |
+| File | Content |
 |---|---|
-| `models/lgbm_3class.txt` | LightGBM booster (raw 3-class scores) |
-| `models/calibrator.joblib` | dict `cal` (calibrator), `cols` (the 86 feature names, in order), `classes` |
-| `predict.py` | scoring + abstention rule, prints table |
-| `to_verdict.py` | same scoring, emits `VerdictV1` JSON |
-| `explain.py` | explanation worker: SHAP + LIME -> `ExplanationArtifact` (contract B) |
-| `models/background_train_sample.parquet` | 1500 unlabeled training rows: background/statistics for LIME (features only, no labels) |
-| `explanations/` | global SHAP importance (csv + png) on 2000 test rows |
-| `examples/sample_explanations.json` | example artifacts (SHAP + LIME) for 5 rows |
-| `feature_columns.json` | feature list / groups |
-| `examples/sample_inputs.csv` | 35 real test rows (no labels) to check your setup |
-| `examples/sample_verdicts.json` | expected `to_verdict.py` output for them |
-| `test_report.txt`, `score_table.md`, `sample_test_results.txt` | measured performance |
-
-## What the output means (matches TEAM_CONTRACTS 3.A)
-* `probs = [p_normal, p_measurement, p_physical]`, calibrated, sum to 1.
-* `label = unresolved` when max prob < 0.55 or top-2 margin < 0.15. Then `confidence = max(probs)`; otherwise `confidence = probs[label]`.
-* Confidence is copied by the agent, never recomputed.
-
-## Performance (held-out Nov-Dec 2018, 76,119 rows, 2.29% anomalies)
-accuracy 0.999; measurement_problem P 0.994 / R 0.950 / F1 0.971; physical_event 1.000 / 1.000 / 1.000;
-PR-AUC any-anomaly 0.981; ECE 0.0014. Weak spot: `meter_drift` detected only 87.4% (missed drift looks "normal").
-Sample of 200 (100 anomalies + 100 normals): 197/200 correct, all 3 errors are meter_drift -> normal.
-Test houses: house_01..house_13 only, one season of data (see limits below).
-
-## Known limits / to be completed (be aware)
-* `to_verdict.py` fills only what the detector knows. **Left empty on purpose** (agent/team to fill or confirm):
-  `channels`, `hypotheses`, `missing`, `physics_checks`, `evidence_ids`, `topology_snapshot_id`; `novel_regime = null`
-  (unknown, so the policy treats it as True = human review); `model_run_id = "run-1"`.
-  `incident_id` / `window_id` are generated from house + time; the incident coordinator may replace them.
-* Timestamps in the data are naive: they are tagged with `--tz` (default UTC). Confirm the real timezone (Africa/Tunis?)
-  or send `source_tz` in `POST /v1/verdicts`.
-* Not yet checked with `python -m energymind_contracts.check VerdictV1 ...` (package was not available to the author):
-  please run it on `examples/sample_verdicts.json` first.
-* Model is being optimised: the model files and metrics may be updated; the input/output format will not change.
-* Ground truth (labels, injector parameters) is deliberately NOT included (contract R10).
-
-## Explanations (SHAP + LIME) - how to read them
-* One `ExplanationArtifact` per row and method; `incident_id`, `node_id`, `model_run_id` and `input_hash` match the verdict
-  (`input_hash` == the verdict's `content_hash`), so join on them. Run it asynchronously after the verdict: detection never waits (contract 3.B).
-* Explained target = the class the detector chose (for `unresolved`: the most probable class, written in `target`).
-* **SHAP** (TreeSHAP, exact): contributions are signed log-odds of the raw LightGBM, relative to the training cover (`background`).
-  `fidelity` = additivity check (~1.0). `stability` = top-10 overlap when the input is perturbed by 1% noise (typically 0.5-0.9).
-* **LIME** (regression on the calibrated log-odds, kernel width 1.5): features are readable rules, e.g. `P_TOT <= -684.13`.
-  `fidelity` = local R2 of the linear surrogate, honestly low-to-medium (0.1-0.6) because the model is step-like;
-  `stability` = top-10 overlap over 3 random seeds (0.3-0.6). Use SHAP as the main attribution and LIME as a readable rule view;
-  the agent/UI should show `fidelity`/`stability` next to the explanation (they are `null`-able and never a confidence).
-* NaN: LightGBM handles NaN natively, SHAP is exact; LIME needs median-imputed values (stated in `limits`).
-* Physics-rule explanations (`method = physics_rules`, to be listed first per report 7.3) are NOT included: they belong to the feeder/physics owner.
-* An attribution is not proof of a physical cause. Global view (`explanations/shap_global_importance.png`): the top drivers are
-  `P_residual_rel`, `network_U_pu_min`, `P_resid_rel_mean_8`, `U_mean`; battery features (`battery_soc_percent`, `charge_deficit_w`)
-  dominate on the battery-related physical events of the sample (worth a review for dataset artefacts).
+| `model/model.json` | frozen model weights |
+| `model/model_config.json` | feature order, decision thresholds, labels, versions, test scores |
+| `model/lime_background.csv.gz` | sample of training rows used by LIME |
+| `labels.json` | category, suggested action and human decision for each anomaly type |
+| `energymind_features.py` | feature engineering on raw readings (identical to training) |
+| `explain.py` | SHAP and LIME explanations |
+| `predict.py` | command line and Python API |

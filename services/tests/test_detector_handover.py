@@ -16,7 +16,7 @@ from energymind_services.data.scenario_view import load_measured
 from energymind_services.detector import handover as h
 from energymind_services.settings import load_dataset_config
 
-DIR = Path(__file__).resolve().parents[2] / "detector" / "bundle"
+DIR = Path(__file__).resolve().parents[2] / "detector" / "legacy_lgbm"
 pytestmark = pytest.mark.skipif(not (DIR / "to_verdict.py").exists(), reason="the ML hand-over folder is not here")
 NOW = datetime(2026, 11, 12, 18, 0, tzinfo=timezone.utc)
 

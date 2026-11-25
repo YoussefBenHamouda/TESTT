@@ -11,7 +11,7 @@ import pytest
 import energymind_contracts as c
 from env import Env
 
-SAMPLES = Path(__file__).resolve().parents[2] / "detector" / "bundle" / "examples" / "sample_verdicts.json"
+SAMPLES = Path(__file__).resolve().parents[2] / "detector" / "legacy_lgbm" / "examples" / "sample_verdicts.json"
 
 
 def _as_delivered(label="measurement_problem", probs=(0.0, 1.0, 0.0), top=True) -> dict:

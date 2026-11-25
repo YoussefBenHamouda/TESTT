@@ -14,7 +14,7 @@ README leaves three things to us, and this module adds exactly those, nothing el
 Nothing of the verdict's content is changed: label, probabilities, confidence, hashes and ids are theirs. With
 --explain, the verdict also carries THEIR most faithful explanation artifact (contract 2.3.0 `attribution`).
 
-    python -m energymind_services.detector.handover --features ../detector/bundle/examples/sample_inputs.csv \
+    python -m energymind_services.detector.handover --features ../detector/legacy_lgbm/examples/sample_inputs.csv \
         --limit 3 --explain shap,lime            # needs EMS_FEEDER_URL, EMS_ADMIN_KEY, EMS_AGENT_URL, EMS_DETECTOR_KEY
     python -m energymind_services.detector.handover --features rows.parquet --dry-run out/    # files only, no network
 """
@@ -38,7 +38,7 @@ from ..data.channels import CANONICAL, canonical_frame
 from ..data.feeder_data import FeederData
 from ..settings import ROOT, load_dataset_config
 
-DEFAULT_DIR = ROOT.parent / "detector" / "bundle"
+DEFAULT_DIR = ROOT.parent / "detector" / "legacy_lgbm"
 
 
 @dataclass
@@ -163,7 +163,7 @@ class Handover:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--features", required=True, help="csv/parquet of feature rows (timestamp, house_id, 86 features)")
-    ap.add_argument("--detector-dir", default=None, help="the hand-over folder (default: EMS_DETECTOR_DIR or ../detector/bundle)")
+    ap.add_argument("--detector-dir", default=None, help="the hand-over folder (default: EMS_DETECTOR_DIR or ../detector/legacy_lgbm)")
     ap.add_argument("--limit", type=int, default=3, help="events to send (each one is an investigation: mind the LLM quota)")
     ap.add_argument("--skip", type=int, default=0, help="events to pass over first (send one at a time: --skip k --limit 1)")
     ap.add_argument("--explain", default="", help="e.g. shap,lime: also send their explanation artifacts")

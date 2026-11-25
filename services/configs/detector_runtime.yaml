@@ -2,7 +2,7 @@
 # the agent. A new delivery of their folder is a change here, never in code.
 name: detector-runtime-1
 plugin:
-  dir: ../detector/bundle                  # EMS_DETECTOR_DIR overrides
+  dir: ../detector/legacy_lgbm                  # EMS_DETECTOR_DIR overrides
   score: {file: to_verdict.py, function: build}          # build(rows, tzinfo) -> [VerdictV1 dict]
   explain: {file: explain.py, function: run}             # run(rows, methods) -> [ExplanationArtifact dict]; [ml] extra
   feature_columns: {file: feature_columns.json, key: feature_columns}
