@@ -28,6 +28,19 @@ function spark(points) {
   return `<svg class="spark" viewBox="0 0 600 60" preserveAspectRatio="none" role="img" aria-label="Model budget over time"><path d="${d}"/></svg>`;
 }
 
+// the detector bundle's leakage audit: a single feature that alone separates an anomaly type is a leak unless the
+// anomaly defines it (an outage zeroes the voltage)
+function gateLine(d) {
+  const g = d.gate || {};
+  if (!g.audited) return `<p class="state-bad">Detector: no leakage audit, the bundle is refused.</p>`;
+  if (g.stale) return `<p class="state-bad">Detector: the model changed after its leakage audit (${esc(g.ran_at)}), it is refused.</p>`;
+  const cls = g.suspect ? "state-bad" : "state-ok";
+  return `<p><b>Leakage audit of the detector</b> (${esc(d.model || "model")}):
+    <span class="${cls}">${esc(g.suspect)} suspect feature${g.suspect === 1 ? "" : "s"}</span>
+    <span class="note">, ${esc(g.expected)} feature/anomaly pairs separate by definition, on ${esc(Number(g.rows).toLocaleString("en"))}
+    validation steps, run ${esc(String(g.ran_at).slice(0, 10))}</span></p>`;
+}
+
 export async function render(node, { S }) {
   const houses = (S.feeder?.houses || []).map((h) => h.house);
   const [cases, ints] = await Promise.all([get("/v1/platform/cases").catch((e) => ({ available: false, why: e.message, cards: [], retrievals: [] })),
@@ -86,6 +99,7 @@ export async function render(node, { S }) {
         ${ints ? `<ul class="list">${ints.ports.map((p) => `<li><b>${esc(p.title)}</b>:
           <span class="${["ok", "built-in"].includes(p.status) ? "state-ok" : p.status === "missing" ? "" : "state-bad"}">${esc(p.plugged)}</span>
           ${p.detail ? `<span class="note">, ${esc(p.detail)}</span>` : ""}</li>`).join("")}</ul>` : ""}
+        ${ints && ints.detector ? gateLine(ints.detector) : ""}
       </section>
     </div>
 

@@ -23,6 +23,25 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 
 from .evidence import last_version, load_case, load_impact
+
+
+def detector_gate(audit_path: str | None) -> dict | None:
+    """The detector bundle's leakage audit as Inside shows it: counts, when it ran, and whether the model changed since
+    (its hashes no longer match the bundle's files). None when no audit file is configured."""
+    import hashlib
+    if not audit_path:
+        return None
+    p = Path(audit_path)
+    if not p.exists():
+        return {"model": None, "gate": {"audited": False}}
+    rec = json.loads(p.read_text(encoding="utf-8"))
+    hashes = rec.get("hashes") or {}
+    now = {n: hashlib.sha256((p.parent / n).read_bytes()).hexdigest() if (p.parent / n).exists() else None
+           for n in hashes}
+    cfg = p.parent / "model" / "model_config.json"
+    model = json.loads(cfg.read_text(encoding="utf-8")).get("model") if cfg.exists() else None
+    return {"model": model, "gate": {"audited": True, "suspect": rec.get("suspect"), "expected": rec.get("expected"),
+                                     "rows": rec.get("rows"), "ran_at": rec.get("ran_at"), "stale": now != hashes}}
 from .operator import ALL_STATES, _origin, investigation_detail
 
 STATIC = Path(__file__).resolve().parent / "static" / "platform"
@@ -306,7 +325,8 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
                 row.update(url=url, status="down", plugged="unreachable", detail=type(exc).__name__)
             out.append(row)
         return {"ports": out, "contract": __import__("energymind_contracts").CONTRACT_VERSION,
-                "policy": {"version": engine.policy["version"], "thresholds": engine.policy["thresholds"]}}
+                "policy": {"version": engine.policy["version"], "thresholds": engine.policy["thresholds"]},
+                "detector": detector_gate(settings.detector_audit)}
 
     # ---------------- the replay of the ML team's detector output ----------------
     def _replay(method: str, path: str, body: dict | None = None):

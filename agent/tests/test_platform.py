@@ -118,3 +118,37 @@ def test_the_live_feed_has_a_sentence_for_every_step_the_agent_records():
     js = (pkg / "service" / "static" / "platform" / "js" / "trail.js").read_text(encoding="utf-8")
     told = set(re.findall(r'case "([a-z_]+)":', js))
     assert types and not types - told, f"no sentence for {sorted(types - told)}"
+
+
+def _audited_client(tmp_path, *, change_model=False):
+    import hashlib
+    b = tmp_path / "bundle"
+    (b / "model").mkdir(parents=True)
+    (b / "model" / "model.json").write_text('{"trees": 1}')
+    (b / "model" / "model_config.json").write_text('{"model": "EnergyMind single-house xgboost", "framework_version": "3.2.0"}')
+    hashes = {n: hashlib.sha256((b / n).read_bytes()).hexdigest() for n in ("model/model.json", "model/model_config.json")}
+    (b / "leakage_audit.json").write_text(json.dumps({"hashes": hashes, "rows": 69888, "suspect": 0, "expected": 56,
+                                                      "low_coverage": 0, "ran_at": "2026-11-25T19:00:00+00:00",
+                                                      "pairs": []}))
+    if change_model:
+        (b / "model" / "model.json").write_text('{"trees": 2}')
+    clock = FakeClock(NOW)
+    world = FakeWorld(truth="sensor_bias", clock=clock)
+    policy = load_policy(POLICY_PATH)
+    settings = Settings(data_dir=str(tmp_path), hmac_secret="service-test-secret", llm_enabled=False, groq_api_key=None,
+                        operator_api_key="k-operator", detector_audit=str(b / "leakage_audit.json"), **KEYS)
+    ports = Ports(context=world, evidence=world, checks=world, simulation=world, retrieval=world,
+                  policy=LocalPolicyPort(policy, clock), approvals=FakeApprovals())
+    from env import planner_agent
+    return TestClient(create_app(settings, ports=ports, clock=clock, policy=policy, agent=planner_agent))
+
+
+def test_integrations_show_the_detector_gate(tmp_path):
+    d = _audited_client(tmp_path).get("/v1/platform/integrations", headers=OPR).json()["detector"]
+    assert d["model"] == "EnergyMind single-house xgboost" and d["gate"]["suspect"] == 0
+    assert d["gate"]["expected"] == 56 and d["gate"]["stale"] is False
+
+
+def test_integrations_flag_a_stale_detector_audit(tmp_path):
+    d = _audited_client(tmp_path, change_model=True).get("/v1/platform/integrations", headers=OPR).json()["detector"]
+    assert d["gate"]["stale"] is True

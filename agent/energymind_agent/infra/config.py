@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     executor_url: str | None = None           # external executor; default: the sandbox executor
     replay_url: str | None = None             # replay service: the ML team's detector output streamed in (platform)
     replay_admin_key: SecretStr | None = None # its admin key (the platform's replay controls)
+    detector_audit: str | None = None         # the detector bundle's leakage_audit.json (shown on Inside)
     platform_config_path: str | None = None   # configs/platform.yaml by default
     http_timeout_s: float = 10.0
     host: str = "127.0.0.1"

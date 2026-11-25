@@ -197,14 +197,19 @@ class V3Plugin:
 
 
 def open_raw_stream(manifest: dict, dcfg: dict, folder: Path):
-    """(plugin, source) over the dataset config's measurement source."""
+    """(plugin, source) over the dataset config's measurement source, after the leakage gate (`leakage_gate`: refuse |
+    warn; `skip` only for the audit command itself, which is what writes the gate's file)."""
     from ...data.feeder_data import FeederData
+    from .gate import check_gate
+    mode = manifest.get("leakage_gate", "refuse")
+    gate = None if mode == "skip" else check_gate(folder, mode)
     measured = FeederData.load(dcfg)
     bundle = _Bundle(folder)
     inv = measured.inventory
     pv_kwp = {str(r.house_id): float(r.pv_kwp) for r in inv.itertuples() if bool(r.has_pv) and float(r.pv_kwp) > 0}
     plugin = V3Plugin(manifest, dcfg["grid"]["timezone"], bundle, margin=float(manifest["unresolved_margin"]),
                       pv_houses=set(pv_kwp))
+    plugin.gate = gate
     return plugin, RawStreamSource(measured, bundle, int(manifest["history_steps"]), pv_kwp)
 
 
