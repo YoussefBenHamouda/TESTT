@@ -141,8 +141,17 @@ def env_for(s: dict[str, str], p: dict[str, int], state: Path) -> dict[str, dict
                   "EM_DETECTOR_AUDIT": str(ROOT / "detector" / "bundle" / "leakage_audit.json"),
                   # the recorded demo run, when it seeded this store: the footer says so, with its date
                   **({"EM_DEMO_RECORDED": (state / "RECORDED").read_text(encoding="utf-8").strip()}
-                     if (state / "RECORDED").exists() else {})},
+                     if (state / "RECORDED").exists() else {}), **no_model_env()},
     }
+
+
+def no_model_env() -> dict[str, str]:
+    """No Groq key anywhere (up.ps1's "Enter to run without the model"): the agent starts without a model and every
+    new case ends 'agent unavailable', safely. With a key, the model stays required."""
+    e = {**root_env(), **os.environ}
+    if any(str(e.get(k) or "").strip() for k in ("GROQ_API_KEY", "GROQ_API_KEYS")):
+        return {}
+    return {"EM_LLM_REQUIRED": "false"}
 
 
 def wait(url: str, name: str, timeout_s: float = 240) -> None:

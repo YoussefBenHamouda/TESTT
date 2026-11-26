@@ -7,7 +7,7 @@ investigation: the template is used and the failure is visible in /readyz and th
 """
 from __future__ import annotations
 
-from pydantic import AliasChoices, Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .clock import Clock
@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     groq_api_keys: SecretStr | None = Field(default=None, validation_alias=AliasChoices("GROQ_API_KEYS", "groq_api_keys"))
     llm_enabled: bool = True
     llm_required: bool = True
+
+    @field_validator("groq_api_key", "groq_api_keys", mode="before")
+    @classmethod
+    def _blank_is_none(cls, v):
+        """`GROQ_API_KEY=` left empty in .env (up.ps1's "run without the model") is no key, not an empty one."""
+        raw = v.get_secret_value() if isinstance(v, SecretStr) else v
+        return None if raw is None or not str(raw).strip() else v
     llm_model: str = "openai/gpt-oss-120b"
     llm_fallback_model: str = "openai/gpt-oss-20b"
     llm_timeout_s: float = 10.0
@@ -93,9 +100,13 @@ def build_llm(settings: Settings, clock: Clock):
     Raises when the LLM is required but no key is configured: the service must not start silently degraded."""
     if not settings.llm_enabled:
         return None
-    if settings.groq_api_key is None:
+    from ..harness.wiring import api_keys
+    keys = api_keys(settings.groq_api_key.get_secret_value() if settings.groq_api_key else None,
+                    settings.groq_api_keys.get_secret_value() if settings.groq_api_keys else None)
+    if not keys:
         if settings.llm_required:
             raise RuntimeError("the LLM is required but GROQ_API_KEY is not set (set it, or EM_LLM_REQUIRED=false)")
         return None
     from ..llm.client import GroqLLM
-    return GroqLLM(settings, clock)
+    # the same key list as the agent's client (harness/wiring.py): this one uses the first key
+    return GroqLLM(settings.model_copy(update={"groq_api_key": SecretStr(keys[0])}), clock)

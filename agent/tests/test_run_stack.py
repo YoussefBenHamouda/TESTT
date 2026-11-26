@@ -76,3 +76,17 @@ def test_a_state_with_its_own_history_is_never_replaced(stack, tmp_path):
     (state / "agent" / "audit.jsonl").write_text('{"type": "mine"}\n')
     assert stack.seed_demo_store(state, _demo(tmp_path)) is False
     assert "mine" in (state / "agent" / "audit.jsonl").read_text()
+
+
+def test_without_any_groq_key_the_agent_runs_without_a_model(stack, tmp_path, monkeypatch):
+    # up.ps1 offers "Enter to run without the model": the stack must then start, every case ending 'agent unavailable'
+    monkeypatch.setattr(stack, "root_env", lambda: {})
+    for k in ("GROQ_API_KEY", "GROQ_API_KEYS", "EM_LLM_REQUIRED"):
+        monkeypatch.delenv(k, raising=False)
+    assert _env(stack, tmp_path)["EM_LLM_REQUIRED"] == "false"
+
+
+def test_with_a_groq_key_the_model_stays_required(stack, tmp_path, monkeypatch):
+    monkeypatch.setattr(stack, "root_env", lambda: {"GROQ_API_KEYS": "gsk_a,gsk_b"})
+    monkeypatch.delenv("EM_LLM_REQUIRED", raising=False)
+    assert "EM_LLM_REQUIRED" not in _env(stack, tmp_path)
