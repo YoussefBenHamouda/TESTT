@@ -35,12 +35,15 @@ async function signIn() {
 }
 
 // ---------------------------------------------------------------- pages
+const PAGES = ["live", "results", "inside", "noosphere"];
+const LIVE_DATA = new Set(["noosphere"]);     // redrawn on every visit: cards and candidates change while you work
 const loaded = new Set();
 async function route() {
-  const page = (location.hash || "#live").slice(1);
-  for (const p of ["live", "results", "inside", "noosphere"]) $(`page-${p}`).hidden = p !== page;
+  const asked = (location.hash || "#live").slice(1);
+  const page = PAGES.includes(asked) ? asked : "live";
+  for (const p of PAGES) $(`page-${p}`).hidden = p !== page;
   document.querySelectorAll(".pages a").forEach((a) => a.setAttribute("aria-current", a.dataset.page === page ? "page" : "false"));
-  if (page !== "live" && !loaded.has(page)) {
+  if (page !== "live" && (!loaded.has(page) || LIVE_DATA.has(page))) {
     loaded.add(page);
     const mod = await import(`./${page}.js`);
     await mod.render($(`page-${page}`), { S });
