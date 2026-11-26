@@ -130,6 +130,22 @@ def create_replay_app(data_dir: str | Path, *, speed: float, feeder: dict, max_g
                          "snapshot": feeder.get("snapshot")}, **NOOSPHERE, "cards": [], "retrievals": [],
                 "library": {"available": False, "why": "a recorded run: the case library is not queried"}}
 
+    @app.get("/v1/platform/noosphere/candidates")
+    def no_candidates():
+        return []                             # nothing waits for review in a recording
+
+    @app.post("/v1/platform/incidents/{investigation_id}/outcome")
+    def no_outcome(investigation_id: str):
+        raise HTTPException(409, "a recorded run: no cause is recorded")
+
+    @app.post("/v1/platform/noosphere/candidates/{candidate_id}")
+    def no_review(candidate_id: str):
+        raise HTTPException(409, "a recorded run: no card is published")
+
+    @app.post("/v1/platform/noosphere/cards/{case_id}/revoke")
+    def no_revoke(case_id: str):
+        raise HTTPException(409, "a recorded run: no card is revoked")
+
     # ---------------- the live stream and Try it: a recording has neither ----------------
     @app.get("/v1/platform/replay")
     def stream_status():

@@ -108,3 +108,14 @@ def test_the_replay_answers_every_new_platform_route(tmp_path):
         assert client.get(path).status_code == 200, path
     assert client.post("/v1/platform/try", json={"house": "house_02", "fault": "meter_frozen"}).status_code == 409
     assert client.get("/v1/platform/replay").json()["state"] == "recorded"
+
+
+def test_the_replay_shows_sharing_read_only(tmp_path):
+    """Live clock plan Task 6: nothing waits for review in a recorded run, and no cause, card or revocation is sent."""
+    client = TestClient(app_for(tmp_path, FakeTime()))
+    assert client.get("/v1/platform/noosphere/candidates").json() == []
+    for path, body in (("/v1/platform/incidents/INV-I-1-1/outcome", {"verified_cause": "outage", "source": "inspection"}),
+                       ("/v1/platform/noosphere/candidates/K-1", {"decision": "approve", "scope": "x"}),
+                       ("/v1/platform/noosphere/cards/C-1/revoke", {"reason": "x"})):
+        r = client.post(path, json=body)
+        assert r.status_code == 409 and "recorded run" in r.json()["detail"], path
