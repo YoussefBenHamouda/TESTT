@@ -61,3 +61,44 @@ def test_index_down_is_a_503_not_an_empty_answer(tmp_path, monkeypatch):
     r = client.post("/v1/retrieval/evidence", json={"incident_id": "I", "incident_version": 1, "signature": {"a": 1.0},
                                                     "top_k": 3, "scope_token": tok})
     assert r.status_code == 503 and r.json()["error"]["code"] == "DEPENDENCY_UNAVAILABLE"
+
+
+def test_a_candidate_is_published_once_even_when_two_reviews_overlap(tmp_path):
+    # a double click: the second review arrives while the first is still indexing the card. One card, one refusal.
+    from energymind_services.cases.app import ReviewIn
+
+    class Slow:
+        lib = None
+        cards = []
+
+        def upsert(self, case):
+            self.cards.append(case["case_id"])
+            if len(self.cards) == 1:              # the second click lands now, mid-indexing
+                with pytest.raises(ValueError, match="already"):
+                    self.lib.review("K1", "rev-1", ReviewIn(decision="approve", scope="feeder:FDR-1"))
+
+    idx = Slow()
+    lib = CaseLibrary(tmp_path, index=idx)
+    idx.lib = lib
+    lib.submit(c.CaseCandidate.model_validate(cand()))
+    lib.review("K1", "rev-1", ReviewIn(decision="approve", scope="feeder:FDR-1"))
+    assert len(idx.cards) == 1 and len(lib.kv.all("cases")) == 1
+
+
+def test_a_review_that_failed_to_index_can_be_retried(tmp_path):
+    from energymind_services.cases.app import ReviewIn
+
+    class Flaky:
+        down = True
+
+        def upsert(self, case):
+            if self.down:
+                raise CasesUnavailable("case index unreachable")
+
+    idx = Flaky()
+    lib = CaseLibrary(tmp_path, index=idx)
+    lib.submit(c.CaseCandidate.model_validate(cand()))
+    with pytest.raises(CasesUnavailable):
+        lib.review("K1", "rev-1", ReviewIn(decision="approve", scope="feeder:FDR-1"))
+    idx.down = False
+    assert lib.review("K1", "rev-1", ReviewIn(decision="approve", scope="feeder:FDR-1")) is not None

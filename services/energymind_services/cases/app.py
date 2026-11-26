@@ -77,9 +77,15 @@ class CaseLibrary:
             raise KeyError(candidate_id)
         if cand["status"] != "pending":
             raise ValueError(f"candidate is {cand['status']}")
+        if r.decision == "reject" and not r.reason.strip():
+            raise ValueError("a rejection needs a reason")
+        if r.decision == "approve" and not r.scope.strip():
+            raise ValueError("approve needs a sharing scope")
+        # first review wins, atomically: a second one (a double click, another reviewer) arriving while the first is
+        # still indexing would otherwise publish the same card twice
+        if r.decision in ("approve", "reject") and                 not self.kv.put("reviewed", candidate_id, {"by": reviewer, "decision": r.decision}, overwrite=False):
+            raise ValueError("candidate already reviewed")
         if r.decision == "reject":
-            if not r.reason.strip():
-                raise ValueError("a rejection needs a reason")
             cand["status"] = "rejected"
             self.kv.put("candidates", candidate_id, cand)
             return None
@@ -94,7 +100,11 @@ class CaseLibrary:
                                                                  "supported_checks")})}
         case["summary"] = _card_summary(case)
         if self.index is not None:
-            self.index.upsert(case)                          # indexed before it is announced as approved
+            try:
+                self.index.upsert(case)                      # indexed before it is announced as approved
+            except Exception:
+                self.kv.delete("reviewed", candidate_id)     # not published: the review may be tried again
+                raise
         self.kv.put("cases", case_id, case)
         cand["status"] = "approved"
         self.kv.put("candidates", candidate_id, cand)

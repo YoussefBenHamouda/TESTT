@@ -125,12 +125,15 @@ export async function render(node) {
   node.querySelectorAll(".review-list li[data-id]").forEach((li) => li.querySelectorAll("button[data-d]").forEach((b) => {
     b.onclick = async () => {
       const out = li.querySelector(".out");
+      const buttons = li.querySelectorAll("button[data-d]");
+      buttons.forEach((x) => { x.disabled = true; });      // one review per card, whatever the clicking
       try {
         await post(`/v1/platform/noosphere/candidates/${encodeURIComponent(li.dataset.id)}`,
           { decision: b.dataset.d, scope: li.querySelector(".scope").value });
         out.innerHTML = `<span class="state-ok">${b.dataset.d === "approve" ? "Published to the library." : "Declined."}</span>`;
         setTimeout(() => render(node), 700);
       } catch (e) {
+        buttons.forEach((x) => { x.disabled = false; });
         out.innerHTML = `<span class="state-bad">${e instanceof ApiError && e.status === 403 ? "Reviewing needs the operator key." : esc(e.message)}</span>`;
       }
     };

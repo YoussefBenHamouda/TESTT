@@ -90,6 +90,16 @@ class KV:
         finally:
             db.close()
 
+    def delete(self, table: str, key: str) -> None:
+        db = self._db()
+        try:
+            with self._lock:
+                self._ensure(db, table)
+                db.execute(f'DELETE FROM "{table}" WHERE k = ?', (key,))
+                db.commit()
+        finally:
+            db.close()
+
     def all(self, table: str) -> list:
         db = self._db()
         try:
