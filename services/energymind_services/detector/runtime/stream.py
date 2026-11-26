@@ -226,7 +226,8 @@ class StreamDriver:
                 break
         return reports
 
-    def _run_event(self, k: int, ev: Event, ident: RunIdentity, keep: int, idle=None) -> tuple[dict, bool | None]:
+    def _run_event(self, k: int, ev: Event, ident: RunIdentity, keep: int, idle=None,
+                   on_posted=None) -> tuple[dict, bool | None]:
         """Mount the event so that its end is "now", post its newest windows and explanations, wait for its
         investigations. (report, settled); settled None = the mount failed and nothing was posted."""
         report = {"event": k, "nodes": ev.nodes, "data_start": ev.start.isoformat(), "data_end": ev.end.isoformat(),
@@ -247,6 +248,8 @@ class StreamDriver:
         report["posted_windows"] = len(posted)
         artifacts = self._explain([vs[-1] for vs in per_node.values()], ident)
         ids = self._post(report, posted, offset, ident, artifacts)
+        if on_posted:
+            on_posted(report)
         settled = self._wait(report, ids, idle=idle)
         report["seconds"] = round((self.ports.now() - live).total_seconds(), 1)
         return report, settled
@@ -295,7 +298,9 @@ class StreamDriver:
                 ev = queue.pop(0)
             state["current"], state["position"] = ev, ev.end.isoformat()
             publish()
-            report, settled = self._run_event(k, ev, ident, keep, idle=score_next)
+            report, settled = self._run_event(k, ev, ident, keep, idle=score_next,
+                                              on_posted=(lambda r: on_progress({"phase": "posted", "report": r}))
+                                              if on_progress else None)
             reports.append(report)
             k += 1
             if on_progress:

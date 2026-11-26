@@ -77,7 +77,7 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
 
     @r.get("/platform", include_in_schema=False)
     def page():
-        return FileResponse(STATIC / "index.html", media_type="text/html")
+        return FileResponse(STATIC / "index.html", media_type="text/html", headers={"Cache-Control": "no-cache"})
 
     types = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
 
@@ -342,7 +342,11 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
         except httpx.TransportError as exc:
             raise HTTPException(503, f"replay service unreachable ({type(exc).__name__})") from None
         if resp.status_code >= 400:
-            raise HTTPException(resp.status_code, resp.text[:300])
+            try:                              # the stream service's own sentence, not its JSON envelope
+                detail = resp.json().get("detail") or resp.text
+            except ValueError:
+                detail = resp.text
+            raise HTTPException(resp.status_code, str(detail)[:300])
         return resp.json()
 
     @r.get("/v1/platform/replay", dependencies=read)
@@ -357,6 +361,36 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
     @r.post("/v1/platform/replay/stop", dependencies=read)
     def replay_stop():
         return _replay("POST", "/v1/replay/stop")
+
+    # ---------------- Try it: a visitor's fault on one house (the stream service injects and scores it) ----------------
+    @r.post("/v1/platform/try", dependencies=read, status_code=202)
+    def try_it(body: dict):
+        return _replay("POST", "/v1/replay/inject", {"house": body.get("house"), "fault": body.get("fault")})
+
+    @r.get("/v1/platform/try/faults", dependencies=read)
+    def try_faults():
+        return _replay("GET", "/v1/replay/faults")
+
+    def _proposed(investigation_id: str) -> bool:
+        try:
+            return engine.resource(investigation_id).proposal is not None
+        except Exception:  # noqa: BLE001 - an investigation this agent does not know has no proposal here
+            return False
+
+    @r.get("/v1/platform/try", dependencies=read)
+    def try_list():
+        """The visitor's injections. What was injected stays hidden until the agent has proposed, so the page can never
+        show the answer before the agent reached its own; a fault the detector did not flag is shown at once."""
+        out = []
+        for row in _replay("GET", "/v1/replay/injections"):
+            ids = row.get("investigation_ids") or []
+            hidden = row.get("flagged") is not False and row.get("status") != "failed" and                 not any(_proposed(i) for i in ids)
+            if hidden:
+                row = {**row, "fault": None, "description": None, "params": None,
+                       "status": "waiting for the agent's proposal" if row.get("status") in ("investigating", "done")
+                       else row.get("status")}
+            out.append(row)
+        return out
 
     # ---------------- evidence: the impact study ----------------
     @r.get("/v1/platform/evidence", dependencies=read)

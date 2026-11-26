@@ -7,9 +7,11 @@ import { createRail, phaseOf } from "./incidents.js";
 import { createStage } from "./stage.js";
 import { newCauses, applyEvent, fromProposal, renderCauses } from "./causes.js";
 import { esc } from "./words.js";
+import { createTryIt } from "./tryit.js";
 
 const $ = (id) => document.getElementById(id);
-const S = { agent: null, families: {}, feeder: null, drawn: null, follow: true, causes: newCauses(), budgets: [] };
+const S = { agent: null, families: {}, feeder: null, drawn: null, follow: true, causes: newCauses(), budgets: [],
+  stream: null };
 
 // ---------------------------------------------------------------- sign-in
 async function signIn() {
@@ -79,6 +81,41 @@ function paintHouses(rows) {
     const ph = phaseOf(r);
     for (const n of r.nodes || []) S.drawn.setState(n, n === r.node ? state[ph] : ph === "closed" ? "closed" : "alarm");
   }
+  for (const q of S.stream?.queue || []) for (const n of q.nodes || []) S.drawn.setState(n, "alarm");   // detected, waiting
+}
+
+// ---------------------------------------------------------------- the stream: what is detected now, and the clock
+const dataTime = (s) => {
+  const d = new Date(String(s || "").slice(0, 19));
+  return isNaN(d) ? "" : d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+};
+const typeWords = (q) => (q.types?.length ? q.types : q.labels || []).map((t) => t.replaceAll("_", " ")).join(", ");
+
+function showStream(st) {
+  S.stream = st;
+  const line = $("nowLine"), box = $("queue");
+  if (!st || !["running", "starting", "stopping"].includes(st.state)) {
+    line.textContent = st?.state === "done" ? "The live stream reached the end of its range." : "";
+    box.hidden = true;
+    return;
+  }
+  const q = st.queue || [];
+  const parts = [st.position ? `Feeder time ${dataTime(st.position)}` : "Our detector is scoring the first day",
+    st.current ? "1 case under investigation" : "no case under investigation",
+    `${q.length} detected, waiting for the agent`];
+  line.textContent = parts.join(" · ");
+  box.hidden = !q.length;
+  box.innerHTML = `<h2>Detected, waiting for the agent</h2><ol class="incident-list">${q.slice(0, 4).map((x) => `<li>
+    <div class="incident" data-phase="detected"><span class="dot" aria-hidden="true"></span>
+      <span class="who">${esc((x.nodes || []).join(", "))}${x.injected ? ` <span class="tag-you">injected by you</span>` : ""}</span>
+      <span class="what">${esc(typeWords(x))}, ${esc(dataTime(x.data_start))}</span></div></li>`).join("")}</ol>
+    ${q.length > 4 ? `<p class="note">and ${q.length - 4} more</p>` : ""}`;
+  paintHouses(rail.rows());
+}
+
+async function pollStream() {
+  try { showStream(await get("/v1/platform/replay")); } catch { showStream(null); }
+  setTimeout(pollStream, 4000);
 }
 
 async function refreshRail() {
@@ -167,6 +204,9 @@ async function start() {
   renderCauses($("causes"), S.causes, S.families);
   await Promise.all([loadFeeder(), refreshRail()]);   // a slow graph never holds the incident list back
   paintHouses(rail.rows());
+  pollStream();
+  createTryIt($("tryit"), { houses: () => S.drawn?.houses || (S.feeder?.houses || []).map((h) => h.house),
+    onChange: () => stage.refreshInjection?.() }).start();
   footer();
   openStream({ onAudit, onBudget: showBudget, onState: showLink });
   document.addEventListener("keydown", (ev) => { if (!$("page-live").hidden) stage.keys(ev); });

@@ -101,7 +101,9 @@ def watch_env() -> dict[str, str]:
 def env_for(s: dict[str, str], p: dict[str, int], state: Path) -> dict[str, dict[str, str]]:
     url = {k: f"http://127.0.0.1:{v}" for k, v in p.items()}
     base = {k: v for k, v in os.environ.items() if not k.startswith(("EM_", "EMS_"))}
-    svc = {**base, "EMS_SCOPE_SECRET": s["SCOPE_SECRET"], "EMS_ADMIN_KEY": s["ADMIN_KEY"]}
+    svc = {**base, "EMS_SCOPE_SECRET": s["SCOPE_SECRET"], "EMS_ADMIN_KEY": s["ADMIN_KEY"],
+           # Try it: a visitor's fault is one overlay both the feeder and the detector read (data/overlay.py)
+           "EMS_OVERLAY_DIR": str(state / "overlays")}
     # EM_STACK_DATASET_CONFIG: the services serve another declared source (e.g. configs/dataset_injected.yaml)
     if os.environ.get("EM_STACK_DATASET_CONFIG"):
         svc["EMS_DATASET_CONFIG"] = os.environ["EM_STACK_DATASET_CONFIG"]

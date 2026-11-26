@@ -127,6 +127,8 @@ class Runner:
                                   events_total=self.state["events_done"] + len(p["queue"]) + (1 if p["current"] else 0))
                 if self.state["state"] == "starting":
                     self.state["state"] = "running"
+        if p.get("phase") == "posted":
+            self.tryit.on_posted(p["report"])
         if p.get("phase") == "event":
             self.tryit.on_report(p["report"])
 
@@ -189,6 +191,12 @@ def create_app(driver_factory: Callable | None = None, live_range: dict | None =
     def inject(body: InjectIn):
         """Try it: a visitor's measurement fault on one house, next in line for the agent."""
         return runner.inject(body)
+
+    @app.get("/v1/replay/faults", dependencies=admin)
+    def faults():
+        """The faults a visitor may inject, with their plain description."""
+        from ..detector.injector import FAULTS
+        return [{"fault": k, "description": v} for k, v in FAULTS.items()]
 
     @app.get("/v1/replay/injections", dependencies=admin)
     def injections():

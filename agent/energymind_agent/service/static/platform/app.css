@@ -267,3 +267,33 @@ svg.spark path { fill: none; stroke: var(--cable); stroke-width: 1.5; }
 
 .trail summary { cursor: pointer; font-weight: 600; }
 .trail .list li { font-size: var(--fs-0); }
+
+/* ---------------------------------------------------------------- the live stream and Try it (jury platform) */
+.now-line { margin: 0; padding: var(--s2) var(--s5); font-size: var(--fs-0); color: var(--ink-2);
+  border-bottom: 1px solid var(--rule); background: var(--sheet); min-height: 1.6em; }
+.now-line:empty { display: none; }
+.queue { margin-bottom: var(--s5); }
+.queue h2 { color: var(--fault); }
+.incident[data-phase="detected"] { cursor: default; }
+.incident[data-phase="detected"] .dot { background: var(--fault); animation: blink 1.6s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .incident[data-phase="detected"] .dot { animation: none; } }
+.tag-you { display: inline-block; font-size: var(--fs-0); font-weight: 650; color: var(--human);
+  background: var(--human-tint); border-radius: var(--radius-control); padding: 1px var(--s2); }
+p.tag-you { display: block; padding: var(--s2) var(--s3); margin: var(--s3) 0; }
+.tryit { margin-top: var(--s4); padding: var(--s4); border: 1px solid var(--rule); background: var(--sheet); }
+.tryit h2 { font-size: var(--fs-2); margin-bottom: var(--s2); }
+.tryit-form { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: var(--s2) var(--s3); align-items: end; }
+.tryit-form #tryWhat, .tryit-form #tryOut { grid-column: 1 / -1; margin: 0; }
+.tryit-form label { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-0); color: var(--ink-2); }
+.tryit-form select { padding: var(--s1) var(--s2); border: 1px solid var(--rule); border-radius: var(--radius-control);
+  background: var(--sheet); }
+.tryit-list { list-style: none; margin: var(--s3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2);
+  font-size: var(--fs-0); }
+.tryit-list li { border-left: 3px solid var(--rule); padding-left: var(--s2); }
+.tryit-list li[data-status="investigating"], .tryit-list li[data-status="waiting for the agent's proposal"] { border-left-color: var(--probe); }
+.tryit-list li[data-status="done"] { border-left-color: var(--held); }
+.tryit-list li[data-status="not flagged by the detector"], .tryit-list li[data-status="failed"] { border-left-color: var(--fault); }
+.tryit-list .note { display: block; margin-top: 2px; }
+.revealed { background: var(--human-tint); border-left: 3px solid var(--human); padding: var(--s3) var(--s4); }
+.revealed h2 { color: var(--human); }

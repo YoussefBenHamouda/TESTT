@@ -70,7 +70,7 @@ export function houseList(t) {
 }
 
 export function createStage(root, { onLook, onDecided }) {
-  let id = null, detail = null, trace = null, turns = new Map(), refreshTimer = null;
+  let id = null, detail = null, trace = null, turns = new Map(), refreshTimer = null, injection = null;
 
   const subjectHtml = () => {
     const v = detail.verdict || {};
@@ -142,6 +142,31 @@ export function createStage(root, { onLook, onDecided }) {
       </section></div>`;
   };
 
+  // a visitor's own fault (Try it): tagged at once; what it was is shown only after the agent has proposed
+  const injectionHtml = () => {
+    const r = injection;
+    if (!r) return "";
+    const when = String(r.data_start || "").slice(5, 16).replace("T", " ");
+    if (!r.fault) {
+      return `<p class="tag-you">Injected by you: a fault on ${esc(r.house)}, readings of ${esc(when)} onward.
+        What it was appears here once the agent has proposed.</p>`;
+    }
+    const seen = ((detail.verdict || {}).window || {}).detector?.types || [];
+    const d = trace?.draft;
+    const kept = (detail.resource?.proposal?.hypotheses || []).filter((h) => h.status === "supported").map((h) => h.kind);
+    const params = Object.entries(r.params || {}).filter(([k]) => k !== "seed")
+      .map(([k, v]) => `${k.replaceAll("_", " ")} ${Array.isArray(v) ? v.join(", ") : typeof v === "number" ? v.toFixed(2) : v}`);
+    return `<section class="revealed"><h2>What was injected</h2>
+      <p><b>${esc(r.fault.replaceAll("_", " "))}</b> on ${esc(r.house)}, readings of ${esc(when)} onward${params.length ? ` (${esc(params.join("; "))})` : ""}.</p>
+      <p class="note">${esc(r.description || "")}</p>
+      <dl class="kv">
+        <dt>Our detector flagged</dt><dd>${seen.length ? esc(seen.map((t) => t.replaceAll("_", " ")).join(", ")) : "no type"}</dd>
+        <dt>The agent backed</dt><dd>${kept.length ? esc(kept.map((k) => k.replaceAll("_", " ")).join(", ")) : "no cause yet"}</dd>
+      </dl>
+      ${d?.summary ? `<p class="note">The agent's conclusion: ${esc(d.summary)}</p>` : ""}
+    </section>`;
+  };
+
   const explanationHtml = () => {
     const ex = (detail.resource?.proposal || {}).explanation;
     if (!ex?.text) return "";
@@ -151,7 +176,7 @@ export function createStage(root, { onLook, onDecided }) {
   const render = () => {
     if (!detail) return;
     const list = [...turns.values()].sort((a, b) => a.n - b.n || (a.tool === "submit_proposal") - (b.tool === "submit_proposal"));
-    root.innerHTML = `${subjectHtml()}
+    root.innerHTML = `${subjectHtml()}${injectionHtml()}
       <section><h2>How the agent investigated</h2>
         <ol class="turns" id="turns">${list.map((t) => turnHtml(t)).join("")}</ol></section>
       ${conclusionHtml()}${gateHtml()}${explanationHtml()}${trailHtml(detail.trace)}`;
@@ -196,9 +221,11 @@ export function createStage(root, { onLook, onDecided }) {
 
   async function load() {
     if (!id) return;
-    const [d, t] = await Promise.all([get(`/v1/platform/incidents/${encodeURIComponent(id)}`),
-      get(`/v1/investigations/${encodeURIComponent(id)}/trace`).catch(() => null)]);
+    const [d, t, tries] = await Promise.all([get(`/v1/platform/incidents/${encodeURIComponent(id)}`),
+      get(`/v1/investigations/${encodeURIComponent(id)}/trace`).catch(() => null),
+      get("/v1/platform/try").catch(() => [])]);
     detail = d; trace = t;
+    injection = tries.find((r) => (r.investigation_ids || []).includes(id)) || null;
     for (const x of (t?.turns || [])) turns.set(`${x.n}:${x.tool}`, turnFrom(x));
     render();
     onLook && onLook([...turns.values()].flatMap(houseList), { pulse: false });
@@ -212,6 +239,13 @@ export function createStage(root, { onLook, onDecided }) {
       await load();
     },
     detail: () => detail,
+    // the visitor's injections changed (Try it): reload if this case is one of them
+    async refreshInjection() {
+      if (!id) return;
+      const tries = await get("/v1/platform/try").catch(() => []);
+      const next = tries.find((r) => (r.investigation_ids || []).includes(id)) || null;
+      if (JSON.stringify(next) !== JSON.stringify(injection)) { injection = next; render(); }
+    },
     // a live audit event for this incident
     onEvent(e) {
       if (!detail || e.incident_id !== detail.resource?.incident_id) return;

@@ -30,10 +30,12 @@
   </div>
 </header>
 
+<p class="now-line" id="nowLine" aria-live="polite"></p>
 <main>
   <!-- the stage -->
   <section id="page-live" class="page stage" aria-label="Live">
     <aside class="rail" aria-label="Incidents">
+      <section class="queue" id="queue" aria-label="Detected, waiting for the agent" hidden></section>
       <h2>Incidents</h2>
       <p class="rail-empty" id="railEmpty">No incident yet. The detector's verdicts open one as they arrive.</p>
       <ol id="incidentList" class="incident-list"></ol>
@@ -45,6 +47,7 @@
         <figcaption class="title-block" id="titleBlock"></figcaption>
       </figure>
       <section class="causes" id="causes" aria-label="Possible causes"></section>
+      <section class="tryit sheet" id="tryit" aria-label="Try it"></section>
     </div>
 
     <section class="case" id="case" aria-live="polite">

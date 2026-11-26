@@ -118,6 +118,16 @@ class TryIt:
             self._set(row, status="failed", error=f"{type(exc).__name__}: {exc}"[:300])
             return None
 
+    def on_posted(self, report: dict) -> None:
+        """The injected event's verdicts reached the agent: link its investigations now, while it is investigated."""
+        if not report.get("injected"):
+            return
+        with self.lock:
+            for r in self.rows:
+                if r["injection_id"] == report["injected"]:
+                    r["investigation_ids"] = list(report.get("investigations") or {})
+            self._save()
+
     def on_report(self, report: dict) -> None:
         """Link the investigations of an injected event, and close it once its event is done."""
         if not report.get("injected"):

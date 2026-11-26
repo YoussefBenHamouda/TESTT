@@ -146,3 +146,10 @@ def test_a_flagged_injection_becomes_the_next_event(tmp_path, monkeypatch):
     assert ev.injected == row["injection_id"] and ev.nodes == ["house_02"]
     assert t.list()[0]["flagged"] is True and t.list()[0]["status"] == "investigating"
     assert (tmp_path / "injections.json").exists()
+
+
+def test_the_investigation_is_linked_when_the_injected_event_is_posted(tmp_path, monkeypatch):
+    t, row, ev = _job(tmp_path, monkeypatch, alarm=True)
+    t.on_posted({"injected": row["injection_id"], "investigations": {"INV-9": "INC-9"}})
+    rec = t.list()[0]
+    assert rec["investigation_ids"] == ["INV-9"] and rec["status"] == "investigating"

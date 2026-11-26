@@ -164,3 +164,61 @@ def test_results_route_carries_the_detector_section(app_client, tmp_path, monkey
     d = app_client.get("/v1/platform/results", headers=OPR).json()
     assert d["detector"]["macro_f1"] == 0.71 and d["detector"]["teammate"]["macro_f1"] == 0.7296
     assert d["available"] is False                      # no agent evaluation file: the detector section still shows
+
+
+# ---------------------------------------------------------------- Try it (jury platform plan Task 3)
+def _replay_client(tmp_path, replay_url):
+    clock = FakeClock(NOW)
+    world = FakeWorld(truth="sensor_bias", clock=clock)
+    policy = load_policy(POLICY_PATH)
+    settings = Settings(data_dir=str(tmp_path), hmac_secret="service-test-secret", llm_enabled=False, groq_api_key=None,
+                        operator_api_key="k-operator", replay_url=replay_url, replay_admin_key="admin-k", **KEYS)
+    ports = Ports(context=world, evidence=world, checks=world, simulation=world, retrieval=world,
+                  policy=LocalPolicyPort(policy, clock), approvals=FakeApprovals())
+    from env import planner_agent
+    return TestClient(create_app(settings, ports=ports, clock=clock, policy=policy, agent=planner_agent))
+
+
+class _Resp:
+    def __init__(self, status, body):
+        self.status_code, self._body, self.text = status, body, json.dumps(body)
+
+    def json(self):
+        return self._body
+
+
+def test_try_forwards_to_the_stream_and_hides_the_truth_until_a_proposal(tmp_path, monkeypatch):
+    import httpx
+    sent = []
+    rows = [{"injection_id": "inj-1", "house": "house_02", "fault": "meter_frozen", "description": "Frozen meter",
+             "params": {}, "flagged": True, "status": "investigating", "investigation_ids": ["INV-unknown-1"],
+             "data_start": "2018-02-14T09:15:00", "data_end": "2018-02-14T15:15:00"}]
+
+    def fake(method, url, **kw):
+        sent.append((method, url, kw.get("json")))
+        return _Resp(202, {"injection_id": "inj-1"}) if method == "POST" else _Resp(200, rows)
+
+    monkeypatch.setattr(httpx, "request", fake)
+    c = _replay_client(tmp_path, "http://replay.test")
+    r = c.post("/v1/platform/try", json={"house": "house_02", "fault": "meter_frozen"}, headers=OPR)
+    assert r.status_code == 202 and sent[0] == ("POST", "http://replay.test/v1/replay/inject",
+                                                {"house": "house_02", "fault": "meter_frozen"})
+    got = c.get("/v1/platform/try", headers=OPR).json()
+    assert got[0]["fault"] is None and got[0]["params"] is None and got[0]["house"] == "house_02"
+    assert got[0]["status"] == "waiting for the agent's proposal"
+
+
+def test_an_unflagged_try_shows_its_truth_at_once(tmp_path, monkeypatch):
+    import httpx
+    rows = [{"injection_id": "inj-2", "house": "house_03", "fault": "falsified_under_report", "description": "Tampering",
+             "params": {"factor": 0.6}, "flagged": False, "status": "not flagged by the detector",
+             "investigation_ids": [], "data_start": "2018-02-14T09:15:00", "data_end": "2018-02-15T09:15:00"}]
+    monkeypatch.setattr(httpx, "request", lambda method, url, **kw: _Resp(200, rows))
+    got = _replay_client(tmp_path, "http://replay.test").get("/v1/platform/try", headers=OPR).json()
+    assert got[0]["fault"] == "falsified_under_report" and got[0]["flagged"] is False
+
+
+def test_try_says_when_the_stream_service_is_unreachable(tmp_path):
+    c = _replay_client(tmp_path, "http://127.0.0.1:9")
+    r = c.post("/v1/platform/try", json={"house": "house_02", "fault": "meter_frozen"}, headers=OPR)
+    assert r.status_code == 503 and "unreachable" in r.json()["detail"]
