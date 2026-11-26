@@ -265,3 +265,14 @@ def test_the_footer_names_a_recorded_demo_store(tmp_path):
     from env import planner_agent
     c = TestClient(create_app(settings, ports=ports, clock=clock, policy=policy, agent=planner_agent))
     assert c.get("/v1/platform/integrations", headers=OPR).json()["demo_recorded"] == "2026-11-26"
+
+
+def test_the_live_stream_status_reaches_the_page_with_its_clock(tmp_path, monkeypatch):
+    """Live clock plan Task 3: the page reads the feeder clock, the step summary and the strip through the platform."""
+    import httpx
+    status = {"state": "running", "pace": "fast", "step_s": 5, "position": "2018-02-12T09:15:00+01:00",
+              "summary": {"time": "2018-02-12T09:00:00+01:00", "power_kw": {"house_01": 1.2}, "flagged": [], "injected": []},
+              "strip": [{"time": "2018-02-12T09:00:00+01:00", "flagged": [], "injected": []}], "queue": [], "current": None}
+    monkeypatch.setattr(httpx, "request", lambda method, url, **kw: _Resp(200, status))
+    got = _replay_client(tmp_path, "http://replay.test").get("/v1/platform/replay", headers=OPR).json()
+    assert got["pace"] == "fast" and got["summary"]["power_kw"] == {"house_01": 1.2} and len(got["strip"]) == 1

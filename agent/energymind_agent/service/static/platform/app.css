@@ -334,3 +334,12 @@ p.tag-you { display: block; padding: var(--s2) var(--s3); margin: var(--s3) 0; }
   letter-spacing: .05em; padding: 1px var(--s2); border-radius: var(--radius-control); margin-right: var(--s2); }
 .proto-state[data-s="live"] { color: var(--held); background: var(--held-tint); }
 .proto-state[data-s="design"] { color: var(--ink-2); background: var(--rule); }
+
+/* ---------------------------------------------------------------- the feeder clock (live clock plan) */
+.house .power { font-size: 9.5px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.strip { margin-top: var(--s3); }
+.strip-marks { display: flex; gap: 2px; height: 14px; }
+.strip .mark { flex: 1; border-radius: 1px; background: var(--held-tint); border-bottom: 2px solid var(--held); }
+.strip .mark[data-k="flagged"] { background: var(--fault-tint); border-bottom-color: var(--fault); }
+.strip .mark[data-k="injected"] { background: var(--human-tint); border-bottom-color: var(--human); }
+.strip-axis { display: flex; justify-content: space-between; font-size: var(--fs-0); color: var(--ink-3); margin-top: 2px; }

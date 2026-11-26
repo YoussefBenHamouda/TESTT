@@ -96,7 +96,7 @@ export function drawFeeder(svg, feeder, { onPick } = {}) {
   lab.textContent = "MV supply";
   for (const b of keep) if ((kids.get(b) || []).length > 1 || atBus.has(b)) el("circle", { cx: x(b), cy: Y(b), r: 2.6, class: "bus" }, gMarks);
 
-  const nodes = new Map();
+  const nodes = new Map(), powers = new Map();
   for (const [bus, hs] of atBus) {
     if (!keep.has(bus)) continue;
     hs.forEach((h, i) => {
@@ -114,6 +114,9 @@ export function drawFeeder(svg, feeder, { onPick } = {}) {
         s.textContent = marks;
       }
       el("title", {}, g).textContent = `${h.house}${h.meter_id ? `, meter ${h.meter_id}` : ""}${h.pv_kwp ? `, ${h.pv_kwp} kWp solar` : ""}`;
+      // the house's active power at the step the feeder clock just scored (filled by setPower)
+      const pw = el("text", { x: x(bus) + 73, y: cy - 4, class: "power", "text-anchor": "start" }, g);   // right of the box, above the cable
+      powers.set(h.house, pw);
       g.addEventListener("click", () => onPick && onPick(h.house));
       g.addEventListener("keydown", (ev) => { if (ev.key === "Enter") onPick && onPick(h.house); });
       nodes.set(h.house, g);
@@ -124,6 +127,10 @@ export function drawFeeder(svg, feeder, { onPick } = {}) {
     houses: [...nodes.keys()],
     shown: { buses: keep.size, cables: cableEls.size },
     setState(house, state) { const g = nodes.get(house); if (g) g.dataset.state = state || "quiet"; },
+    setPower(house, kw) {
+      const t = powers.get(house);
+      if (t) t.textContent = kw == null ? "" : `${Number(kw).toFixed(1)} kW`;
+    },
     setSubject(house) { for (const [h, g] of nodes) g.classList.toggle("subject", h === house); },
     look(list, { pulse = true } = {}) {
       for (const h of list) {

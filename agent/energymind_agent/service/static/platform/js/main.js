@@ -104,10 +104,17 @@ function showStream(st) {
     return;
   }
   const q = st.queue || [];
-  const parts = [st.position ? `Feeder time ${dataTime(st.position)}` : "Our detector is scoring the first day",
-    st.current ? "1 case under investigation" : "no case under investigation",
-    `${q.length} detected, waiting for the agent`];
-  line.textContent = parts.join(" · ");
+  const sum = st.summary || {}, scored = Object.keys(sum.power_kw || {}).length;
+  const pace = st.pace === "fast" ? `fast, a step every ${Math.round(st.step_s || 5)} s`
+    : st.pace === "catching up" ? "catching up: scoring takes longer than a step"
+    : st.pace ? `investigation pace, a step every ${Math.round((st.step_s || 0) / 60 * 10) / 10} min` : "";
+  const found = (sum.flagged || []).length ? `${sum.flagged.length} flagged (${sum.flagged.join(", ")})`
+    : scored ? `${scored} houses scored, all normal` : "";
+  const parts = [st.position ? `Feeder time ${dataTime(st.position)}` : "Our detector is scoring the first step",
+    pace, found, st.current ? `1 case under investigation${q.length ? `, ${q.length} waiting` : ""}` : (q.length ? `${q.length} waiting` : "")];
+  line.textContent = parts.filter(Boolean).join(" · ");
+  for (const [h, kw] of Object.entries(sum.power_kw || {})) S.drawn?.setPower?.(h, kw);
+  drawStrip(st.strip || []);
   box.hidden = !q.length;
   box.innerHTML = `<h2>Detected, waiting for the agent</h2><ol class="incident-list">${q.slice(0, 4).map((x) => `<li>
     <div class="incident" data-phase="detected"><span class="dot" aria-hidden="true"></span>
@@ -117,9 +124,21 @@ function showStream(st) {
   paintHouses(rail.rows());
 }
 
+// the recent steps of the feeder clock, oldest first: green normal, red flagged, purple a visitor's fault
+function drawStrip(steps) {
+  const box = $("strip");
+  if (!box) return;
+  if (!steps.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const mark = (s) => (s.injected || []).length ? "injected" : (s.flagged || []).length ? "flagged" : "normal";
+  box.innerHTML = `<div class="strip-marks">${steps.map((s) => `<span class="mark" data-k="${mark(s)}"
+      title="${esc(dataTime(s.time))}: ${esc((s.flagged || []).length ? `flagged ${s.flagged.join(", ")}` : "all normal")}"></span>`).join("")}</div>
+    <div class="strip-axis"><span>${esc(dataTime(steps[0].time))}</span><span>${esc(dataTime(steps.at(-1).time))}</span></div>`;
+}
+
 async function pollStream() {
   try { showStream(await get("/v1/platform/replay")); } catch { showStream(null); }
-  setTimeout(pollStream, 4000);
+  setTimeout(pollStream, S.stream?.pace === "fast" ? 2000 : 4000);      // a fast clock ticks every 5 s
 }
 
 async function refreshRail() {
