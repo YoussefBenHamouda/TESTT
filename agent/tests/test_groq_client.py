@@ -237,3 +237,22 @@ def test_keys_from_the_environment_are_deduplicated_and_the_single_key_kept():
     from energymind_agent.harness.wiring import api_keys
     assert api_keys("gsk_one", "gsk_two,gsk_one, gsk_three ,") == ["gsk_one", "gsk_two", "gsk_three"]
     assert api_keys("gsk_one", None) == ["gsk_one"] and api_keys(None, "gsk_x") == ["gsk_x"]
+
+
+def test_a_429_with_no_retry_after_still_rests_the_key():
+    # review finding: retry-after 0 sent the same key straight back, in a tight loop, until the deadline
+    ft = FakeTime()
+    calls = []
+    seq = [RateLimited(retry_after_s=0.0, headers={}), reply("note")]
+
+    def transport(**kw):
+        calls.append(ft.now())
+        item = seq.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    llm = GroqLLM({**CFG, "min_rest_s": 2.0}, api_key="k", limiter=RateLimiter(8000, 1000, now=ft.now, sleep=ft.sleep),
+                  transport=transport, now=ft.now, sleep=ft.sleep)
+    llm.complete([{"role": "user", "content": "x"}], [], deadline=ft.now() + 60)
+    assert len(calls) == 2 and calls[1] - calls[0] >= 2.0

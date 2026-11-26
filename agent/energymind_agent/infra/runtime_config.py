@@ -110,6 +110,7 @@ class LLM(_Section):
     max_wait_s: float = Field(gt=0)
     transient_retries: int = Field(ge=0)
     timeout_s: float = Field(gt=0)
+    min_rest_s: float = Field(default=2.0, ge=0)   # a rate-limited key rests at least this long
 
 
 class RuntimeConfig(_Section):

@@ -186,7 +186,8 @@ class GroqLLM:
                     raw = slot.transport(**kw)
                 except RateLimited as rl:
                     slot.limiter.observe(rl.headers, used_tokens=0)
-                    slot.rest_until = self._now() + rl.retry_after_s      # this key rests; the next one is tried
+                    # this key rests (at least min_rest_s, even when Groq says 0); the next one is tried
+                    slot.rest_until = self._now() + max(rl.retry_after_s, float(self.cfg.get("min_rest_s", 0)))
                     continue
                 except TransientError as exc:
                     transient += 1

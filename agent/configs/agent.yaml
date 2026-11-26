@@ -70,4 +70,5 @@ llm:                         # sypen 2026-11-20: the agent loop's model (harness
   assumed_rpd: 1000
   max_wait_s: 90
   transient_retries: 3
+  min_rest_s: 2              # a 429 rests that key at least this long, even when Groq's retry-after says 0
   timeout_s: 60
