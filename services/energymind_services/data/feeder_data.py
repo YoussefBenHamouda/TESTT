@@ -97,6 +97,9 @@ class FeederData:
         """Canonical channels of one house (v, i, p, q, s, pf, per-phase, pv), indexed by local time."""
         if node in self._overrides:
             return self._overrides[node]
+        version = getattr(self.source, "overlay_version", lambda: "")()
+        if version != getattr(self, "_overlay_version", ""):       # an overlay was written: re-read the houses
+            self._frames, self._overlay_version = {}, version
         if node not in self._frames:
             if node not in self.nodes:
                 raise KeyError(f"unknown node {node!r}")

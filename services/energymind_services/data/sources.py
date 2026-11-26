@@ -14,6 +14,8 @@ from typing import Protocol
 
 import pandas as pd
 
+from .overlay import overlay_store
+
 from ..settings import measured_path
 
 log = logging.getLogger(__name__)
@@ -87,7 +89,13 @@ class CsvPerNodeSource:
         return sorted(p.stem for p in self.dir.glob("*.csv"))
 
     def raw(self, node: str) -> pd.DataFrame:
-        return read_timed_csv(self.dir / f"{node}.csv", self.cfg, self.opened)
+        raw = read_timed_csv(self.dir / f"{node}.csv", self.cfg, self.opened)
+        store = overlay_store(self.cfg)       # a visitor's injected fault, when one touches this house (data/overlay.py)
+        return store.apply(node, raw) if store else raw
+
+    def overlay_version(self) -> str:
+        store = overlay_store(self.cfg)
+        return store.version() if store else ""
 
     def boundary_raw(self) -> pd.DataFrame | None:
         return self._boundary

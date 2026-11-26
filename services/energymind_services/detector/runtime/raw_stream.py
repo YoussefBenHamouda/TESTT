@@ -82,6 +82,9 @@ class RawStreamSource:
         return pd.Timestamp(t.iloc[0]), pd.Timestamp(t.iloc[-1])
 
     def _house(self, node: str) -> pd.DataFrame:
+        version = getattr(self.measured.source, "overlay_version", lambda: "")()
+        if version != getattr(self, "_overlay_version", ""):       # an overlay was written: re-read the houses
+            self._houses, self._overlay_version = {}, version
         if node not in self._houses:
             raw = self.measured.source.raw(node)
             raw = raw[[c for c in raw.columns if not self.measured.registry.is_unused(c)]]   # never app_*
