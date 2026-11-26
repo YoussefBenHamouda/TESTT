@@ -349,3 +349,7 @@ p.tag-you { display: block; padding: var(--s2) var(--s3); margin: var(--s3) 0; }
 .record .form-row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: end; }
 .record label { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-0); color: var(--ink-2); }
 .record select { padding: var(--s1) var(--s2); border: 1px solid var(--rule); border-radius: var(--radius-control); background: var(--sheet); }
+.review-list li { padding: var(--s2) 0; border-bottom: 1px solid var(--rule); }
+.review-list .form-row { display: flex; gap: var(--s2); align-items: end; margin-top: var(--s2); flex-wrap: wrap; }
+.review-list label { display: flex; flex-direction: column; font-size: var(--fs-0); color: var(--ink-2); }
+.review-list input { padding: var(--s1) var(--s2); border: 1px solid var(--rule); border-radius: var(--radius-control); min-width: 220px; }

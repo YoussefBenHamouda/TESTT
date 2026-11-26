@@ -1,7 +1,7 @@
 // The Noosphere: challenge goal 4. What this site shares with others, what never leaves it, and why; the case library
 // working live on this site; peer sites drawn as the documented design (dashed, never animated as if live).
 
-import { get } from "./api.js";
+import { get, post, ApiError } from "./api.js";
 import { esc, causeName } from "./words.js";
 import { marker } from "./goals.js";
 
@@ -26,6 +26,49 @@ function drawing(d) {
   </svg>`;
 }
 
+const day = (s) => { const d = new Date(s); return isNaN(d) ? esc(s || "") : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); };
+const lawWords = (k) => k.replace(/^L\d+_/, "").replaceAll("_", " ");
+
+function packageHtml(p) {
+  if (!p) return "";
+  const det = p.detector;
+  return `<section class="sheet">
+      <h2>This site's shareable package</h2>
+      <p class="note">Stored here and ready to share: learned on this feeder's own clean history, feeder-wide values with no
+        house in them. Exchanging them with peer sites is the design.</p>
+      <div class="two">
+        <div><h3>Law tolerances (snapshot ${esc(p.snapshot || "")})</h3>
+          <table class="compare"><thead><tr><th scope="col">Law</th><th scope="col">Centre</th><th scope="col">Half-width</th>
+            <th scope="col">Windows</th></tr></thead>
+            <tbody>${(p.laws || []).map((l) => `<tr><th scope="row">${esc(lawWords(l.law))}</th><td class="num">${esc(Number(l.center).toFixed(3))}</td>
+              <td class="num">${esc(Number(l.half_width).toFixed(3))}</td><td class="num">${esc(l.n)}</td></tr>`).join("")
+              || `<tr><td colspan="4">No calibration found on this site.</td></tr>`}</tbody></table></div>
+        <div><h3>Check thresholds</h3>
+          <dl class="kv">${Object.entries(p.checks || {}).map(([k, v]) => `<dt>${esc(k.replaceAll("_", " "))}</dt>
+            <dd>${esc(v == null ? "not learned" : Number(v).toPrecision(3))}</dd>`).join("")}</dl>
+          <h3 style="margin-top:16px">Detector bundle</h3>
+          ${det ? `<dl class="kv"><dt>Model</dt><dd>${esc(det.model || "")}</dd><dt>Features</dt><dd>${esc(det.features ?? "")}</dd>
+            <dt>Leakage audit</dt><dd>${esc(det.suspect)} suspect, ${esc(det.expected)} expected by definition${det.stale ? " (stale)" : ""}</dd></dl>`
+            : `<p class="note">No detector audit configured.</p>`}</div>
+      </div>
+    </section>`;
+}
+
+function reviewHtml(cands, why) {
+  return `<section class="sheet">
+      <h2>Waiting for review</h2>
+      <p class="note">A cause recorded by an operator becomes a candidate card. A reviewer publishes it to the library, or
+        declines it. Only published cards can be retrieved.</p>
+      ${why ? `<p class="note">${esc(why)}</p>` : ""}
+      <ul class="list review-list">${cands.map((c) => `<li data-id="${esc(c.candidate_id)}">
+        <b>${esc(causeName(c.verified_cause))}</b> on ${esc(c.equipment_class)}, separated by
+        ${esc((c.supported_checks || []).map((x) => x.replaceAll("_", " ")).join(", ") || "no named check")}; expires ${day(c.expires_at)}
+        <div class="form-row"><label>Scope <input class="scope" value="${esc(c.proposed_scope || `equipment:${c.equipment_class}`)}"></label>
+          <button class="primary" data-d="approve">Publish</button><button data-d="decline">Decline</button></div>
+        <p class="note out"></p></li>`).join("") || "<li>Nothing waits for review.</li>"}</ul>
+    </section>`;
+}
+
 export async function render(node) {
   let d;
   try {
@@ -35,6 +78,8 @@ export async function render(node) {
     return;
   }
   const cards = d.cards || [], tries = (d.retrievals || []).slice().reverse();
+  let cands = [], candWhy = "";
+  try { cands = await get("/v1/platform/noosphere/candidates"); } catch (e) { candWhy = e.message; }
   node.innerHTML = `
     <h1>The Noosphere ${marker(4)}</h1>
     <p class="standfirst">Sites learn from each other without sharing anyone's readings. This site runs live; the peer
@@ -60,16 +105,34 @@ export async function render(node) {
         ${esc(p.text)}</li>`).join("")}</ol>
     </section>
 
+    ${reviewHtml(cands, candWhy)}
+
     <div class="two">
       <section class="sheet">
         <h2>This site's case library, live</h2>
         ${d.library?.available === false ? `<p class="note">${esc(d.library.why || "")}</p>` : ""}
-        <ul class="list">${cards.map((c) => `<li><b>${esc(causeName(c.verified_cause))}</b>, ${esc(c.status)}, scope ${esc(c.scope)}</li>`).join("")
+        <ul class="list">${cards.map((c) => `<li><b>${esc(causeName(c.verified_cause))}</b> on ${esc(c.equipment_class || "")},
+          ${esc(c.status)}, scope ${esc(c.scope)}, valid until ${day(c.valid_until)}</li>`).join("")
           || "<li>No reviewed case yet. A case an operator reviews becomes a card here.</li>"}</ul>
       </section>
       <section class="sheet">
         <h2>The agent's recent searches of the library</h2>
         <ul class="list">${tries.map((x) => `<li>${esc(x.incident_id)}: ${esc(x.status)}</li>`).join("") || "<li>None yet.</li>"}</ul>
       </section>
-    </div>`;
+    </div>
+
+    ${packageHtml(d.package)}`;
+  node.querySelectorAll(".review-list li[data-id]").forEach((li) => li.querySelectorAll("button[data-d]").forEach((b) => {
+    b.onclick = async () => {
+      const out = li.querySelector(".out");
+      try {
+        await post(`/v1/platform/noosphere/candidates/${encodeURIComponent(li.dataset.id)}`,
+          { decision: b.dataset.d, scope: li.querySelector(".scope").value });
+        out.innerHTML = `<span class="state-ok">${b.dataset.d === "approve" ? "Published to the library." : "Declined."}</span>`;
+        setTimeout(() => render(node), 700);
+      } catch (e) {
+        out.innerHTML = `<span class="state-bad">${e instanceof ApiError && e.status === 403 ? "Reviewing needs the operator key." : esc(e.message)}</span>`;
+      }
+    };
+  }));
 }

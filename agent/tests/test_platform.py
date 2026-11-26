@@ -295,3 +295,54 @@ def test_recording_before_a_proposal_is_refused(app_client):
     r = app_client.post("/v1/platform/incidents/INV-none-1/outcome",
                         json={"verified_cause": "sensor_bias", "source": "operator"}, headers=OPR)
     assert r.status_code == 409 and "has not proposed yet" in r.json()["detail"]
+
+
+# ---------------------------------------------------------------- publish cards; the shareable package (Task 5)
+def _noo_client(tmp_path, *, cases_url=None, with_calibration=True):
+    cal = tmp_path / "cal"
+    if with_calibration:
+        cal.mkdir()
+        (cal / "laws.json").write_text(json.dumps({"snapshot_id": "G-1", "params": {"train_fraction": 0.6},
+                                                   "laws": {"L4_zone_balance_p": {"*": {"center": 0.0008, "half_width": 0.037, "n": 1950}}}}))
+        (cal / "current.json").write_text(json.dumps({"name": "checks-calibration-1",
+                                                      "thresholds": {"frozen_run": {"*": 1.0}, "noise_level": {"*": 1481.4}}}))
+    clock = FakeClock(NOW)
+    world = FakeWorld(truth="sensor_bias", clock=clock)
+    policy = load_policy(POLICY_PATH)
+    settings = Settings(data_dir=str(tmp_path), hmac_secret="service-test-secret", llm_enabled=False, groq_api_key=None,
+                        operator_api_key="k-operator", cases_url=cases_url, cases_reviewer_key="k-rev",
+                        calibration_dir=str(cal), **KEYS)
+    ports = Ports(context=world, evidence=world, checks=world, simulation=world, retrieval=world,
+                  policy=LocalPolicyPort(policy, clock), approvals=FakeApprovals())
+    from env import planner_agent
+    return TestClient(create_app(settings, ports=ports, clock=clock, policy=policy, agent=planner_agent))
+
+
+def test_the_noosphere_shows_this_sites_shareable_package(tmp_path):
+    pkg = _noo_client(tmp_path).get("/v1/platform/noosphere", headers=OPR).json()["package"]
+    assert pkg["laws"] == [{"law": "L4_zone_balance_p", "center": 0.0008, "half_width": 0.037, "n": 1950}]
+    assert pkg["checks"] == {"frozen_run": 1.0, "noise_level": 1481.4} and pkg["snapshot"] == "G-1"
+
+
+def test_publishing_goes_through_the_library_with_the_reviewer_key(tmp_path, monkeypatch):
+    import httpx
+    sent = []
+
+    def fake(method, url, **kw):
+        sent.append((method, url, kw.get("json"), (kw.get("headers") or {}).get("X-API-Key")))
+        return _Resp(200, {"case_reference": {"case_id": "C-1", "status": "approved"}})
+
+    monkeypatch.setattr(httpx, "request", fake)
+    c = _noo_client(tmp_path, cases_url="http://cases.test")
+    r = c.post("/v1/platform/noosphere/candidates/K-1", json={"decision": "approve", "scope": "equipment:smart-3ph"},
+               headers=OPR)
+    assert r.status_code == 200 and sent[0][:3] == ("POST", "http://cases.test/v1/cases/candidates/K-1/review",
+                                                    {"decision": "approve", "scope": "equipment:smart-3ph", "reason": ""})
+    assert sent[0][3] == "k-rev"
+
+
+def test_publishing_when_the_library_is_down_says_so(tmp_path):
+    c = _noo_client(tmp_path, cases_url="http://127.0.0.1:9")
+    r = c.post("/v1/platform/noosphere/candidates/K-1", json={"decision": "approve", "scope": "equipment:smart-3ph"},
+               headers=OPR)
+    assert r.status_code == 503 and "unreachable" in r.json()["detail"]

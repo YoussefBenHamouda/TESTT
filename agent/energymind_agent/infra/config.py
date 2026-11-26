@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8000
     cases_curation_key: SecretStr | None = None   # lets the agent submit candidate cards
+    cases_reviewer_key: SecretStr | None = None   # lets the platform's reviewer publish or decline candidate cards
+    calibration_dir: str | None = None             # this site's learned law tolerances and check thresholds
     benchmark_mode: bool = False              # accepts simulated_ground_truth outcomes (benchmark only)
     testbench: bool = False                   # mounts /v1/testbench (dev and demo only)
     testbench_api_key: SecretStr | None = None

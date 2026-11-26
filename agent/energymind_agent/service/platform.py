@@ -67,6 +67,30 @@ NOOSPHERE = {
     ],}
 
 
+def shareable_package(settings) -> dict:
+    """What this site would share, read from its own files: the law tolerances and check thresholds it learned on its
+    clean history (feeder-wide values: no house data), and its detector bundle with the leakage audit."""
+    out: dict = {"laws": [], "checks": {}, "snapshot": None, "detector": None}
+    cal = Path(settings.calibration_dir) if settings.calibration_dir else None
+    if cal and (cal / "laws.json").exists():
+        d = json.loads((cal / "laws.json").read_text(encoding="utf-8"))
+        out["snapshot"] = d.get("snapshot_id")
+        for law, per in sorted((d.get("laws") or {}).items()):
+            whole = per.get("*") if isinstance(per, dict) else None
+            if whole:
+                out["laws"].append({"law": law, "center": whole.get("center"), "half_width": whole.get("half_width"),
+                                    "n": whole.get("n")})
+    if cal and (cal / "current.json").exists():
+        d = json.loads((cal / "current.json").read_text(encoding="utf-8"))
+        out["checks"] = {k: v.get("*") for k, v in sorted((d.get("thresholds") or {}).items()) if isinstance(v, dict)}
+    gate = detector_gate(settings.detector_audit)
+    if gate:
+        cfgp = Path(settings.detector_audit).parent / "model" / "model_config.json"
+        feats = len(json.loads(cfgp.read_text(encoding="utf-8")).get("features") or []) if cfgp.exists() else None
+        out["detector"] = {"model": gate.get("model"), "features": feats, **(gate.get("gate") or {})}
+    return out
+
+
 def detector_gate(audit_path: str | None) -> dict | None:
     """The detector bundle's leakage audit as Inside shows it: counts, when it ran, and whether the model changed since
     (its hashes no longer match the bundle's files). None when no audit file is configured."""
@@ -325,6 +349,7 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
             "site": {"feeder": f.get("feeder") or "FDR-1", "houses": len(f.get("houses") or []),
                      "snapshot": f.get("snapshot")},
             **NOOSPHERE,
+            "package": shareable_package(settings),
             "cards": lib.get("cards", []), "retrievals": lib.get("retrievals", []),
             "library": {"available": lib.get("available"), "why": lib.get("why")},
         }
@@ -423,6 +448,38 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
     @r.post("/v1/platform/replay/stop", dependencies=read)
     def replay_stop():
         return _replay("POST", "/v1/replay/stop")
+
+    # ---------------- the case library's review: publish or decline candidate cards (challenge goal 4) ----------------
+    def _library(method: str, path: str, body: dict | None = None):
+        if not settings.cases_url or settings.cases_reviewer_key is None:
+            raise HTTPException(503, "no case library review configured (EM_CASES_URL, EM_CASES_REVIEWER_KEY)")
+        try:
+            resp = httpx.request(method, settings.cases_url.rstrip("/") + path, json=body, timeout=10,
+                                 headers={"X-API-Key": settings.cases_reviewer_key.get_secret_value()})
+        except httpx.TransportError as exc:
+            raise HTTPException(503, f"case library unreachable ({type(exc).__name__})") from None
+        if resp.status_code >= 400:
+            try:
+                detail = resp.json().get("detail") or resp.text
+            except ValueError:
+                detail = resp.text
+            raise HTTPException(resp.status_code, str(detail)[:300])
+        return resp.json()
+
+    @r.get("/v1/platform/noosphere/candidates", dependencies=read)
+    def candidates():
+        return _library("GET", "/v1/cases/candidates")
+
+    @r.post("/v1/platform/noosphere/candidates/{candidate_id}", dependencies=[Depends(require("operator"))])
+    def review_candidate(candidate_id: str, body: dict):
+        decision = {"approve": "approve", "decline": "reject", "reject": "reject"}.get(str(body.get("decision")))
+        if decision is None:
+            raise HTTPException(422, "decision is approve or decline")
+        out = _library("POST", f"/v1/cases/candidates/{candidate_id}/review",
+                       {"decision": decision, "scope": str(body.get("scope") or ""), "reason": str(body.get("reason") or "")})
+        audit.append({"type": "card_reviewed", "candidate_id": candidate_id, "decision": decision,
+                      "scope": body.get("scope") or "", "reviewer": "operator"})
+        return out
 
     # ---------------- record the true cause of a decided case: a candidate card (challenge goal 4) ----------------
     @r.post("/v1/platform/incidents/{investigation_id}/outcome", dependencies=[Depends(require("operator"))])
