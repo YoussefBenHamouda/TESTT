@@ -47,10 +47,69 @@ function detectorSection(d) {
     </section>`;
 }
 
+// What the trust layer adds: the same verdicts acted on by the Phase 1 rule alone, and by our agent and policy.
+function valueStrip(r) {
+  const s = r.summary || {}, rule = s.phase1 || {}, ag = s.agent || {}, d = r.detector || {};
+  if (!r.available && !r.detector) return "";
+  const cell = (v, kind = "") => `<td class="num${kind}">${v == null ? "not measured" : esc(v)}</td>`;
+  const rows = [
+    ["Real events or false alarms 'repaired' automatically", rule.wrong_repairs, ag.wrong_repairs, true],
+    ["The true cause wrongly ruled out", rule.true_cause_ruled_out, ag.true_cause_ruled_out, true],
+    ["The true cause kept open", null, ag.true_family_kept != null ? pct(ag.true_family_kept) : null],
+    ["The true cause backed by evidence", null, ag.true_cause_supported != null ? pct(ag.true_cause_supported) : null],
+  ];
+  return `<section class="sheet value">
+      <h2>What the trust layer adds ${marker(3)}</h2>
+      <p>Detection alone acts on a score. Our layer checks every alarm against the grid's physics and lets a versioned
+        policy, not the model, decide what may happen. Measured on the same verdicts${ag.events ? ` (${esc(ag.events)} events)` : ""}:</p>
+      <table class="compare"><thead><tr><th scope="col"></th><th scope="col">Detection + Phase 1 rule</th>
+        <th scope="col">Detection + our agent and policy</th></tr></thead>
+        <tbody>${rows.map(([k, a, b, lower]) => `<tr><th scope="row">${esc(k)}</th>${cell(a, lower && a > 0 ? " badn" : "")}
+          ${cell(b, lower && b === 0 ? " good" : "")}</tr>`).join("")}</tbody></table>
+      ${d.detect ? `<p class="note">Our detector on data it never trained on: an alarm is a real anomaly ${pct(d.detect.precision)}
+        of the time, and it raises one on ${pct(d.detect.recall)} of anomalous steps.</p>` : ""}
+    </section>`;
+}
+
+// Running it: the brief's business scope, from measured tokens per investigation and declared limits and prices.
+function runningSection(c) {
+  if (!c) return "";
+  const k = (x) => (x == null ? "not measured" : `${Math.round(x / 1000)}k`);
+  const months = c.per_month;
+  return `<section class="sheet">
+      <h2>Running it</h2>
+      <div class="two">
+        <div>
+          <h3>What one investigation costs</h3>
+          <dl class="kv">
+            <dt>Model tokens, median</dt><dd>${esc(k(c.tokens_p50))} (slowest 5 %: ${esc(k(c.tokens_p95))})</dd>
+            <dt>Model calls, median</dt><dd>${esc(c.calls_p50 ?? "not measured")}</dd>
+            <dt>On the free tier</dt><dd>about ${esc(c.free_tier_investigations_per_day ?? "?")} investigations a day
+              (${esc(k(c.limits?.tokens_per_day))} tokens a day on ${esc(c.model || "the model")})</dd>
+            <dt>Measured on</dt><dd>${esc(c.investigations)} investigations of our live stack</dd>
+          </dl>
+          ${months ? `<table class="compare"><thead><tr><th scope="col">Investigations a day</th><th scope="col">Per month, USD</th></tr></thead>
+            <tbody>${months.map((m) => `<tr><th scope="row">${esc(m.investigations_per_day)}</th>
+              <td class="num">${esc(m.usd_low)} to ${esc(m.usd_high)}</td></tr>`).join("")}</tbody></table>`
+            : `<p class="note">The paid tier's price is not set in configs/running_cost.yaml, so no monthly cost is shown.</p>`}
+        </div>
+        <div>
+          <h3>Deploying and keeping it right</h3>
+          <dl class="kv">
+            <dt>Deployment</dt><dd>One Docker stack per feeder: the services, the graph (Neo4j), the case index (Qdrant), PostgreSQL and the agent.</dd>
+            <dt>Continuous training</dt><dd>A new detector bundle passes the leakage audit, is measured on held-out blocks, and only then serves.</dd>
+            <dt>Integration</dt><dd>Versioned contracts and ports: a utility's own meter feed, detector, approvals or model plug in without code changes.</dd>
+            <dt>Calibration</dt><dd>Law tolerances and check thresholds are learned per site on its own clean history.</dd>
+          </dl>
+        </div>
+      </div>
+    </section>`;
+}
+
 export async function render(node) {
   const r = await get("/v1/platform/results");
   if (!r.available) {
-    node.innerHTML = `<h1>Results</h1>${detectorSection(r.detector)}<div class="sheet"><p>${esc(r.why)}</p></div>`;
+    node.innerHTML = `<h1>Results</h1>${valueStrip(r)}${detectorSection(r.detector)}<div class="sheet"><p>${esc(r.why)}</p></div>${runningSection(r.running)}`;
     return;
   }
   const s = r.summary || {}, rule = s.phase1 || {}, all = s.agent || {}, done = s.agent_concluded_only || all;
@@ -69,6 +128,8 @@ export async function render(node) {
     <h1>Results, measured</h1>
     <p class="standfirst">What the detector and the agent did on data with known answers. The answers were opened only
       after each run, to score it.</p>
+
+    ${valueStrip(r)}
 
     ${detectorSection(r.detector)}
 
@@ -110,5 +171,7 @@ export async function render(node) {
         <p class="note">Faults injected into one simulated feeder, scored on a small sample. They show how the layer
           behaves on that data, not field performance.</p>
       </section>
-    </div>`;
+    </div>
+
+    ${runningSection(r.running)}`;
 }

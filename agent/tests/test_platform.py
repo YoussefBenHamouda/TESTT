@@ -242,3 +242,13 @@ def test_noosphere_says_what_is_shared_and_what_stays_local(app_client):
     assert any("raw readings" in x["what"] for x in d["local"]) and all(x["why"] for x in d["local"])
     assert d["peers"] and all(p["status"] == "design" for p in d["peers"])
     assert len(d["protocol"]) == 5 and "cards" in d and "retrievals" in d
+
+
+def test_results_route_carries_the_running_cost(app_client, tmp_path, monkeypatch):
+    f = tmp_path / "running_cost.json"
+    f.write_text(json.dumps({"investigations": 4, "tokens_p50": 33362, "calls_p50": 8,
+                             "free_tier_investigations_per_day": 5, "per_month": None}))
+    monkeypatch.setenv("EM_RUNNING_COST", str(f))
+    monkeypatch.setenv("EM_AGENT_RESULTS", str(tmp_path / "absent.json"))
+    d = app_client.get("/v1/platform/results", headers=OPR).json()
+    assert d["running"]["free_tier_investigations_per_day"] == 5 and d["running"]["per_month"] is None

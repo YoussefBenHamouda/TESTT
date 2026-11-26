@@ -342,11 +342,15 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
         # the detector measured by our scripts on v3's test blocks (services benchmark.detector_eval)
         det = Path(os.environ.get("EM_DETECTOR_RESULTS") or RESULTS_DIR.parent / "detector" / "v3_test.json")
         detector = json.loads(det.read_text(encoding="utf-8")) if det.exists() else None
+        # what running the agent costs, measured from its audit (services benchmark.running_cost)
+        rc = Path(os.environ.get("EM_RUNNING_COST") or RESULTS_DIR / "running_cost.json")
+        running = json.loads(rc.read_text(encoding="utf-8")) if rc.exists() else None
         if not path.exists():
             return {"available": False, "why": f"no evaluation at {path.name}: run agent/scripts/ml_impact_e2e.py",
-                    "detector": detector}
+                    "detector": detector, "running": running}
         d = json.loads(path.read_text(encoding="utf-8"))
         return {"available": True, "summary": d.get("summary", {}), "rows": d.get("rows", {}), "detector": detector,
+                "running": running,
                 **{k: d.get(k) for k in ("from", "to", "dataset", "note")}}
 
     # ---------------- integrations ----------------
