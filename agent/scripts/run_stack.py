@@ -137,7 +137,10 @@ def env_for(s: dict[str, str], p: dict[str, int], state: Path) -> dict[str, dict
                   "EM_TESTBENCH_OPERATOR_KEY": s["OPERATOR_KEY"], "EM_OPERATOR_API_KEY": s["OPERATOR_KEY"], "EM_PORT": str(p["agent"]),
                   "EM_MAINTENANCE_INTERVAL_S": "5", "EM_REPLAY_URL": url["replay"],
                   "EM_REPLAY_ADMIN_KEY": s["ADMIN_KEY"], **graph_urls, **watch_env(),
-                  "EM_DETECTOR_AUDIT": str(ROOT / "detector" / "bundle" / "leakage_audit.json")},
+                  "EM_DETECTOR_AUDIT": str(ROOT / "detector" / "bundle" / "leakage_audit.json"),
+                  # the recorded demo run, when it seeded this store: the footer says so, with its date
+                  **({"EM_DEMO_RECORDED": (state / "RECORDED").read_text(encoding="utf-8").strip()}
+                     if (state / "RECORDED").exists() else {})},
     }
 
 
@@ -209,6 +212,19 @@ def stop(procs: list[subprocess.Popen]) -> None:
             pr.kill()
 
 
+DEMO_STORE = ROOT / "demo" / "store"
+
+
+def seed_demo_store(state: Path, demo: Path = DEMO_STORE) -> bool:
+    """A fresh clone is never empty: copy the recorded demo run (demo/store) into a state folder that has no history
+    yet. Never over a store with its own history. True when it copied."""
+    import shutil
+    if not (demo / "agent" / "audit.jsonl").exists() or (state / "agent" / "audit.jsonl").exists():
+        return False
+    shutil.copytree(demo, state, dirs_exist_ok=True)
+    return True
+
+
 def main() -> None:
     if "--secrets-only" in sys.argv:          # for docker compose: write .stack.env and stop
         secrets_file()
@@ -217,6 +233,8 @@ def main() -> None:
     if "--platform" in sys.argv:
         os.environ.setdefault("EM_STACK_DATASET_CONFIG", "configs/dataset_v3.yaml")
         os.environ.setdefault("EM_LLM_ENABLED", "true")
+        if seed_demo_store(AGENT / "data" / "stack"):
+            print(f"no history yet: the recorded demo run ({DEMO_STORE}) was copied in")
     procs, s, p = start()
     if "--platform" in sys.argv and os.environ.get("EM_STACK_AUTOSTART", "1") != "0":
         # the detector starts streaming the dataset's live range (a v3 test block) as soon as the stack is up

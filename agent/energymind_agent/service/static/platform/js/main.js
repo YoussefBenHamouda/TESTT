@@ -187,7 +187,8 @@ async function footer() {
   } catch { /* the live platform: no recorded run */ }
   try {
     const i = await get("/v1/platform/integrations");
-    $("footer").textContent = `Contract ${i.contract}. Policy ${i.policy.version}. Every step is written to a hash-chained audit log.`;
+    $("footer").textContent = `Contract ${i.contract}. Policy ${i.policy.version}. Every step is written to a hash-chained audit log.`
+      + (i.demo_recorded ? ` The finished cases from ${i.demo_recorded} were recorded on this platform and ship with the repository; new ones run live.` : "");
   } catch { /* the footer is optional */ }
 }
 

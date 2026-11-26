@@ -387,7 +387,7 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
             out.append(row)
         return {"ports": out, "contract": __import__("energymind_contracts").CONTRACT_VERSION,
                 "policy": {"version": engine.policy["version"], "thresholds": engine.policy["thresholds"]},
-                "detector": detector_gate(settings.detector_audit)}
+                "detector": detector_gate(settings.detector_audit), "demo_recorded": settings.demo_recorded}
 
     # ---------------- the replay of the ML team's detector output ----------------
     def _replay(method: str, path: str, body: dict | None = None):

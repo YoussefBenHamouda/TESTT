@@ -252,3 +252,16 @@ def test_results_route_carries_the_running_cost(app_client, tmp_path, monkeypatc
     monkeypatch.setenv("EM_AGENT_RESULTS", str(tmp_path / "absent.json"))
     d = app_client.get("/v1/platform/results", headers=OPR).json()
     assert d["running"]["free_tier_investigations_per_day"] == 5 and d["running"]["per_month"] is None
+
+
+def test_the_footer_names_a_recorded_demo_store(tmp_path):
+    clock = FakeClock(NOW)
+    world = FakeWorld(truth="sensor_bias", clock=clock)
+    policy = load_policy(POLICY_PATH)
+    settings = Settings(data_dir=str(tmp_path), hmac_secret="service-test-secret", llm_enabled=False, groq_api_key=None,
+                        operator_api_key="k-operator", demo_recorded="2026-11-26", **KEYS)
+    ports = Ports(context=world, evidence=world, checks=world, simulation=world, retrieval=world,
+                  policy=LocalPolicyPort(policy, clock), approvals=FakeApprovals())
+    from env import planner_agent
+    c = TestClient(create_app(settings, ports=ports, clock=clock, policy=policy, agent=planner_agent))
+    assert c.get("/v1/platform/integrations", headers=OPR).json()["demo_recorded"] == "2026-11-26"

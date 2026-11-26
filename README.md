@@ -1,75 +1,91 @@
 # EnergyMind Tunisia: the trust layer (TSYP14 Phase 2)
 
-A trust layer between a smart-metered low-voltage feeder and any automated action on it. The ML teammate's detector
-flags a reading; an **LLM agent** (Groq, `openai/gpt-oss-120b`) investigates it by choosing tools over the grid
-graph, the measurements, the physical-law engine and reviewed past cases; a **deny-by-default policy** (never a model)
-decides what may run; an **operator** approves, rejects, overrides or asks the agent a question. Every step is in a
-hash-chained audit log.
+An AI that stands between a smart-metered low-voltage feeder and any automated action on it. **Our detector** flags a
+reading from the raw meter data; an **LLM agent** (Groq, `openai/gpt-oss-120b`) investigates it by choosing tools over
+the grid graph, the readings, the physical laws of the feeder and reviewed past cases; a **versioned policy**, never the
+model, decides what may run; an **operator** approves, rejects or questions the agent. Every step is in a hash-chained
+audit log.
 
-Design: [docs/superpowers/specs/2026-11-20-sypen-design.md](docs/superpowers/specs/2026-11-20-sypen-design.md) ·
-plan: [docs/superpowers/plans/2026-11-20-sypen-phase2.md](docs/superpowers/plans/2026-11-20-sypen-phase2.md).
+## Start it
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\up.ps1 -DatasetDir C:\path\to\energymind_v3_dataset
+```
+
+Needs Python 3.14 and Docker Desktop. It asks once for your Groq API key (https://console.groq.com/keys; stored in
+`.env`, never printed), installs the packages, sets up the dataset, learns this site's calibration (about 10 minutes,
+first run only), starts the stores and the platform, and opens **http://127.0.0.1:8000/platform**. Sign in with the
+`OPERATOR_KEY` line of `agent/.stack.env`. On Linux or macOS: `scripts/up.sh <dataset folder>`.
+
+A fresh clone is never empty: finished investigations recorded on this platform (`demo/store`, 26 November 2026) are
+copied in the first time, and the footer says so. The live stream then starts on a test block of the dataset (data the
+detector never trained on), and **Try it** lets you break a meter yourself and watch the detector and the agent handle it.
+
+## The four challenge goals, and where the platform answers them
+
+| Goal | What we built | Where to see it |
+|---|---|---|
+| 1. Anomaly and bias detection | XGBoost on 111 leakage-audited features from raw meter and transformer readings, 14 anomaly types, scored live every 15 minutes; the agent tells a real grid event from a measurement problem with the feeder's physics (18 laws, 9 checks) | Live: the feeder and the detected queue; Results: the detector on held-out blocks |
+| 2. Confidence and explainability | The model's probability and SHAP reasons on every verdict; the agent's explanation checked claim by claim against the evidence; a hash-chained audit trail | Live: the verdict, the agent's turns, the audit trail |
+| 3. Human-AI escalation | A deny-by-default policy: reversible flags run alone, inspections and repairs wait for a person, who approves, rejects or asks the agent | Live: the policy gate and "You decide" |
+| 4. Shared learning | Reviewed cases become cards other sites retrieve as hints, never proof; raw readings never leave the house | Noosphere page |
+
+Numbered markers on the platform open each goal's card; **Guide** walks through the page in five steps.
+
+## Measured
+
+- **Detector**, on the dataset's four test blocks (13 houses, 69,888 steps, labels opened after scoring): alarm
+  precision 0.98, step recall 0.52, macro F1 0.73 over the 14 types (0.93 over the 11 it detects), 0.14 false alarms
+  per house-day. Leakage audit: 0 suspect features. `results/detector/v3_test.json`
+- **Agent with policy vs the Phase 1 rule**, same verdicts (5 events, free model tier): wrong automatic repairs 0 vs 1,
+  true cause never ruled out, kept open in every event, backed by evidence in 67 %. `results/agent/ml_impact_agent.json`
+- **Cost**: about 33k model tokens and 8 calls per investigation; the free tier (200k tokens a day) allows about
+  5 investigations a day. `results/agent/running_cost.json`
 
 ## What is where
 
 | Folder | What it is |
 |---|---|
-| `agent/` | The agent: `energymind_agent/harness/` (Groq client and rate limiter, tool registry, case file, agent loop, specs), `engine/` (LangGraph shell: one checkpointed agent turn per step, policy, approvals, executor), `service/` (HTTP API and the operator platform), `configs/` (`agent.yaml`, `agents.yaml`, `policy.yaml`, `reasoning.yaml`) |
+| `agent/` | The agent: `harness/` (Groq client and rate limiter, tools, case file, agent loop), `engine/` (one checkpointed agent turn per step, policy, approvals, executor), `service/` (HTTP API and the platform), `configs/` (`agent.yaml`, `policy.yaml`, `reasoning.yaml`, the measured `law_power.yaml` / `check_power.yaml`) |
 | `physics/` | The physical-law engine (L1-L18) on any node context |
-| `knowledge/` | Knowledge stores: the Neo4j grid graph (`graph.py`) and the Qdrant case index (`cases_index.py`, multilingual-e5) |
-| `services/` | Feeder/measurement services, checks, case library, approvals, the detector runtime (the teammate's bundle as a plugin) |
-| `contracts/` | The typed messages every part speaks (`energymind_contracts`) |
-| `detector/bundle/` | The ML teammate's detector, run unchanged. A new delivery = replace this folder (or point `EMS_DETECTOR_DIR` at it) |
-| `data/` | The injected dataset (git-ignored; Kaggle: https://www.kaggle.com/datasets/azertyqsdfghqsdfgh/pes-test) |
-| `results/` | Measured results (`results/agent/live_trace.json`: a live investigation by the real model) |
-| `compose.yaml` | Neo4j, Qdrant, PostgreSQL (`docker compose --env-file .env up -d`) |
+| `knowledge/` | The Neo4j grid graph and the Qdrant case index (multilingual-e5) |
+| `services/` | Measurement store, checks, case library, approvals, the detector runtime (`raw_stream`), Try it (`replay/tryit.py`, `detector/injector.py`), benchmarks |
+| `contracts/` | The typed messages every part speaks |
+| `detector/bundle/` | Our detector: model, feature code, SHAP/LIME, leakage audit |
+| `detector/training/` | How the detector was trained and how the anomalies were injected (`scripts/02_inject.py`, `inject_lib.py`) |
+| `docs/ml/` | Reports: injection method, injection validation, benchmark, explainability, leakage audit |
+| `demo/store/` | Finished investigations recorded on this platform, copied into an empty stack |
+| `results/` | Every measured number the platform shows |
+| `compose.yaml` | Neo4j, Qdrant, PostgreSQL |
 
-## Run
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\bootstrap.ps1     # venv + every package; creates .env from .env.example
-```
-
-Fill `.env` (`GROQ_API_KEY`, database passwords). Then, from each package folder:
-
-```powershell
-..\.venv\Scripts\python -m pytest tests -q -m "not live"           # contracts, physics, knowledge, services, agent
-```
-
-```powershell
-..\.venv\Scripts\python -m pytest tests/test_agent_live.py -m live -s   # agent/: the real model investigates once
-```
-
-```powershell
-docker compose --env-file .env up -d                                # Neo4j, Qdrant, PostgreSQL
-```
-
-```powershell
-.venv\Scripts\python agent\scripts\run_stack.py                     # loads the feeder into Neo4j; http://127.0.0.1:8000/platform
-```
+The dataset (13 houses of a SimBench rural feeder adapted to Tunisia, 2018 at 15 minutes, 492 injected events,
+train/validation/test by 14-day blocks) is git-ignored; `scripts/up.ps1` copies it into `services/data/v3`.
 
 ## How the agent works
 
 1. A verdict (or a broken physical law) opens an incident; the engine validates it and reads the node's context.
-2. **Investigate**: each graph step is one LLM turn. The model reads the case file (incident, causes with the evidence
+2. **Investigate**: each step is one model turn. The model reads the case file (incident, causes with the evidence
    applied so far, tool results, budget) and calls a tool: `get_node_context`, `explore_grid`, `get_measurements`,
    `evaluate_laws`, `run_check`, `simulate_hypothesis`, `search_cases`, `get_explanation`, `note`, or
-   `submit_proposal`. Tool results move causes only through the study-backed rules; text never does.
-3. **Propose**: the model's explanation must pass the claim checker (every number and id from the evidence, every open
-   cause and violated law named); one repair turn, else the template. Its recommended action is kept only if the
-   evidence allows it, and may only make the outcome more cautious.
-4. **Policy** decides per action; **a person** decides the rest, or asks the agent a question (a new incident version).
-5. No LLM key → every case ends "agent unavailable": readings flagged, inspection requested, the reason shown.
+   `submit_proposal`. Tool results move causes only through study-backed rules (each measured on the dataset's
+   labelled events); text never does.
+3. **Propose**: the explanation must pass the claim checker (every number and id from the evidence); one repair turn,
+   else the template. A recommended action is kept only if the evidence allows it, and may only be more cautious.
+4. **Policy** decides per action; **a person** decides the rest, or asks the agent a question.
+5. No model key, or the quota spent: the case ends "agent could not conclude", readings flagged and an inspection
+   requested, the reason shown.
 
-## Status (2026-11-22)
+## Tests
 
-Done and verified: carried layer (contracts, physics, services, policy, approvals, audit); Groq harness; the agent loop
-in the engine; the grid graph in Neo4j (every house's node context equals the SimBench one; neighbours ranked by cable
-impedance in Cypher; the agent's explorer); the case index on the Qdrant server with the multilingual-e5 encoder;
-detector bundle swap; operator timeline and questions. Live on the full Docker stack with gpt-oss-120b: the Phase 1
-demo's isolated meter bias and real grid event both graded pass (no automatic repair, true cause kept, a person decides).
+```powershell
+.venv\Scripts\python -m pytest services\tests physics\tests -q
+```
 
-Free Groq tier (8k tokens/min): one investigation takes 3-8 minutes, so `investigation.deadline_s` is 600 in
-`agent/configs/agent.yaml`; on a paid tier set it back to the report's 180.
+```powershell
+cd agent; ..\.venv\Scripts\python -m pytest tests -q --ignore=tests/test_live_groq.py
+```
 
-Pending: the end-to-end evaluation on the dataset (spends Groq quota), the Phase 2 report, and the multi-agent
-version (supervisor and specialists) in the last phase.
+## Credits
+
+The detector, its training and injection code, the reports in `docs/ml` and the dataset were built by our ML
+teammate (`detector/TEAMMATE_README.md`); the platform runs them unchanged and measures them with its own scripts.

@@ -52,3 +52,27 @@ def test_the_house_ids_come_from_the_services_own_dataset_config(stack, tmp_path
     monkeypatch.setenv("EMS_DATA_ROOT", str(tmp_path))
     monkeypatch.delenv("EM_STACK_DATASET_CONFIG", raising=False)
     assert stack.house_ids() == ["house_01", "house_02"]
+
+
+# ---------------------------------------------------------------- the demo store (jury plan Task 7)
+def _demo(tmp_path):
+    demo = tmp_path / "demo"
+    (demo / "agent").mkdir(parents=True)
+    (demo / "agent" / "audit.jsonl").write_text("{}\n")
+    (demo / "RECORDED").write_text("2026-11-26")
+    return demo
+
+
+def test_demo_store_fills_only_an_empty_state(stack, tmp_path):
+    demo = _demo(tmp_path)
+    assert stack.seed_demo_store(tmp_path / "state", demo) is True
+    assert (tmp_path / "state" / "agent" / "audit.jsonl").exists()
+    assert stack.seed_demo_store(tmp_path / "state", demo) is False                 # never over a store with a history
+
+
+def test_a_state_with_its_own_history_is_never_replaced(stack, tmp_path):
+    state = tmp_path / "state"
+    (state / "agent").mkdir(parents=True)
+    (state / "agent" / "audit.jsonl").write_text('{"type": "mine"}\n')
+    assert stack.seed_demo_store(state, _demo(tmp_path)) is False
+    assert "mine" in (state / "agent" / "audit.jsonl").read_text()
