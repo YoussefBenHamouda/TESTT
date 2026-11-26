@@ -116,6 +116,7 @@ class StreamDriver:
             edges.append(pd.Timestamp(end))
         for a, b in zip(edges[:-1], edges[1:]):
             rows = self.source.rows(a, b, nodes=nodes)
+            self.last_rows = rows                       # clock mode reads each house's power from the step just scored
             for (_, r), v in zip(rows.iterrows(), self.plugin.score(rows)):
                 if v["label"] != "normal":
                     self._rows[(v["node_id"], v["start"])] = r
@@ -310,6 +311,148 @@ class StreamDriver:
                 break
         state["current"] = None
         publish()
+        return reports
+
+    def clock_mode(self, start, end, nodes=None, should_stop=None, on_progress=None, injections=None) -> list[dict]:
+        """The platform's live stream, on a feeder clock. Each tick scores ONE step of data time as the clock reaches it
+        and publishes what it found; the clock runs fast (`clock.quiet_step_s`) while no case is open or waiting, and at
+        the pace of an investigation otherwise (median of the last measured investigation times, clamped). A flagged
+        step opens an investigation at once when none runs (mounted so that its event ends "now"); a separate alarm
+        while one runs waits its turn; later steps of the open case are counted, not posted again (they would be in
+        the agent's future). The running investigation is polled once per tick, never waited on, so the clock never
+        stops. `injections` (Try it): `prepare(source)`, `tag(house, t) -> id | None`, `passed(t)`."""
+        c = {"quiet_step_s": 5, "pace_floor_s": 120, "pace_ceiling_s": 600, "pace_default_s": 400, "pace_window": 5,
+             **(self.s.get("clock") or {})}
+        ident = self._identity("clock", start, end, nodes)
+        keep = int(self.s["windows_posted_per_node"])
+        gap, margin = int(self.s["max_gap_steps"]), timedelta(minutes=float(self.s["event_margin_minutes"]))
+        w = self.s["wait"]
+        settled_states, wait_s = set(w["settled"]), float(w["wait_s"])
+        tz = ZoneInfo(self.tz)
+        self.investigation_times: list[float] = []
+        queue: list[Event] = []
+        current: dict | None = None
+        reports: list[dict] = []
+        k = 0
+        t = pd.Timestamp(start)
+        end = pd.Timestamp(end)
+
+        def aware(ts) -> datetime:
+            ts = pd.Timestamp(ts)
+            return (ts.tz_localize(tz) if ts.tz is None else ts).to_pydatetime()
+
+        def pace_s() -> float:
+            xs = sorted(self.investigation_times[-int(c["pace_window"]):])
+            m = xs[len(xs) // 2] if xs else float(c["pace_default_s"])
+            return min(max(m, float(c["pace_floor_s"])), float(c["pace_ceiling_s"]))
+
+        def start_next() -> None:
+            nonlocal current, k
+            ev = queue.pop(0)
+            report = {"event": k, "nodes": ev.nodes, "data_start": ev.start.isoformat(), "data_end": ev.end.isoformat(),
+                      "windows": len(ev.verdicts), "posted": 0, "artifacts": 0, "investigations": {}, "errors": [],
+                      "injected": ev.injected}
+            k += 1
+            reports.append(report)
+            live = self.ports.now()
+            try:
+                self.ports.mount({"set_dir": None, "mount_id": f"run-{ident.token}-{report['event']}",
+                                  "data_t0": ev.end.isoformat(), "live_t0": live.isoformat()})
+            except Exception as exc:  # noqa: BLE001 - without the mount the agent would read the wrong hours: skip it
+                report["errors"].append(f"mount: {_err(exc)}")
+                return
+            per_node: dict[str, list[dict]] = {}
+            for v in ev.verdicts:
+                per_node.setdefault(v["node_id"], []).append(v)
+            posted = sorted((v for vs in per_node.values() for v in vs[-keep:]), key=lambda v: (_t(v["start"]), v["node_id"]))
+            artifacts = self._explain([vs[-1] for vs in per_node.values()], ident)
+            ids = self._post(report, posted, live - ev.end, ident, artifacts)
+            if on_progress:
+                on_progress({"phase": "posted", "report": report})
+            current = {"event": ev, "ids": ids, "posted_at": live, "report": report}
+
+        def check_current() -> None:
+            nonlocal current
+            if current is None:
+                return
+            if not current["ids"]:                     # nothing reached the agent: nothing to wait for
+                current = None
+                return
+            states = {}
+            for i in current["ids"]:
+                try:
+                    states[i] = self.ports.investigation(i).get("state", "unknown")
+                except Exception as exc:  # noqa: BLE001
+                    states[i] = f"unreadable ({type(exc).__name__})"
+            took = (self.ports.now() - current["posted_at"]).total_seconds()
+            if all(s in settled_states for s in states.values()):
+                self.investigation_times.append(took)
+                current["report"].update(states=states, seconds=round(took, 1))
+            elif took >= wait_s:
+                current["report"]["errors"].append(f"gave up waiting after {wait_s:g} s: " + ", ".join(
+                    f"{i}={s}" for i, s in states.items() if s not in settled_states))
+                current["report"]["states"] = states
+            else:
+                return
+            if on_progress:
+                on_progress({"phase": "event", "report": current["report"]})
+            current = None
+
+        def place(alarms: list[dict], injected: dict[str, str]) -> None:
+            """Alarms of one step: part of the open case, of a waiting event, or a new event in the line."""
+            for v in alarms:
+                vs, ve = _t(v["start"]), _t(v["end"])
+                if current and (v["node_id"] in current["event"].nodes or vs <= current["event"].end + margin):
+                    current["report"]["windows"] += 1          # the open case: counted, not posted again
+                    continue
+                home = next((e for e in queue if (v["node_id"] in e.nodes and vs <= e.end + gap * self.step)
+                             or vs <= e.end + margin), None)
+                if home is None:
+                    home = Event([v["node_id"]], [], vs, ve, injected=injected.get(v["node_id"]))
+                    # a visitor's fault goes next in line, after any other injected event
+                    pos = sum(1 for e in queue if e.injected) if home.injected else len(queue)
+                    queue.insert(pos, home)
+                home.verdicts.append(v)
+                home.nodes = sorted({*home.nodes, v["node_id"]})
+                home.end = max(home.end, ve)
+
+        while t < end and not (should_stop and should_stop()):
+            tick0 = self.ports.now()
+            if injections is not None:
+                injections.prepare(self.source)
+            verdicts = self.score_range(t, t + self.step, nodes)
+            ident.model_version = ident.model_version or self.model_version
+            alarms = [v for v in verdicts if v["label"] != "normal"]
+            injected = {}
+            if injections is not None:
+                for v in alarms:
+                    tag = injections.tag(v["node_id"], t)
+                    if tag:
+                        injected[v["node_id"]] = tag
+                injections.passed(t + self.step)
+            place(alarms, injected)
+            check_current()
+            if current is None and queue:
+                start_next()
+            pace = "fast" if current is None and not queue else "investigation"
+            step_s = float(c["quiet_step_s"]) if pace == "fast" else pace_s()
+            spent = (self.ports.now() - tick0).total_seconds()
+            rows = getattr(self, "last_rows", None)
+            power = {}
+            if rows is not None and len(rows) and "f::P_TOT" in rows.columns:
+                power = {str(h): round(float(p) / 1000, 2) for h, p in zip(rows[self.plugin.node_col if hasattr(
+                    self.plugin, "node_col") else "house_id"], rows["f::P_TOT"]) if p == p}
+            if on_progress:
+                on_progress({"phase": "clock", "position": aware(t + self.step).isoformat(),
+                             "pace": "catching up" if spent > step_s else pace, "step_s": round(step_s, 1),
+                             "summary": {"time": aware(t).isoformat(), "power_kw": power,
+                                         "flagged": sorted({v["node_id"] for v in alarms}),
+                                         "injected": sorted(injected)},
+                             "queue": [e.summary() for e in queue],
+                             "current": current["event"].summary() if current else None})
+            if spent < step_s:
+                self.ports.sleep(step_s - spent)
+            t += self.step
         return reports
 
     def realtime_mode(self, start, end, nodes=None, max_steps=None) -> list[dict]:

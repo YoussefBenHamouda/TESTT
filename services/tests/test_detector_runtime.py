@@ -146,8 +146,11 @@ SETTINGS = {**RUNTIME["stream"], "windows_posted_per_node": 4, "explain": {"meth
 class FakePlugin:
     feature_columns = ["x"]
     constant_run_id = "run-1"
+    on_score = None                     # clock tests: spend time scoring
 
     def score(self, rows):
+        if self.on_score:
+            self.on_score()
         out = []
         for _, r in rows.iterrows():
             t = pd.Timestamp(r["timestamp"]).tz_localize(TZ)
@@ -204,6 +207,10 @@ class FakePorts:
         self.artifacts.append(a)
 
     def investigation(self, i):
+        self.polls = getattr(self, "polls", {})
+        self.polls[i] = self.polls.get(i, 0) + 1
+        if i in getattr(self, "settle_after", {}) and self.polls[i] >= self.settle_after[i]:
+            return {"state": "awaiting_approval"}
         return {"state": self.states.get(i, "closed")}
 
     def sleep(self, s):
@@ -412,3 +419,76 @@ def test_queue_mode_stops_when_asked():
     d, fp = driver({("house_01", 2): "measurement_problem", ("house_02", 15): "physical_event"})
     stop = iter([False, True])
     assert len(d.queue_mode(D0, D0 + 24 * STEP, should_stop=lambda: next(stop, True))) == 1
+
+
+# ---------------------------------------------------------------- clock mode (live clock plan Task 1)
+def _long_wait(d):
+    d.s = {**d.s, "wait": {**d.s["wait"], "wait_s": 36000}}
+    return d
+
+
+def test_quiet_steps_tick_at_the_quiet_pace_and_are_published():
+    d, fp = driver({})
+    seen = []
+    d.clock_mode(D0, D0 + 4 * STEP, on_progress=seen.append)
+    ticks = [p for p in seen if p["phase"] == "clock"]
+    assert len(ticks) == 4 and all(p["pace"] == "fast" for p in ticks) and fp.verdicts == []
+    assert sum(fp.sleeps) == pytest.approx(4 * 5, abs=1)
+    assert ticks[0]["summary"]["time"] == aware(0) and ticks[0]["summary"]["flagged"] == []
+
+
+def test_a_flagged_step_is_posted_at_once_and_the_pace_slows():
+    d, fp = driver({("house_01", 1): "measurement_problem"}, states={"INV-house_01": "investigating"})
+    _long_wait(d)
+    seen = []
+    d.clock_mode(D0, D0 + 3 * STEP, on_progress=seen.append)
+    assert [b["verdict"]["node_id"] for b in fp.verdicts] == ["house_01"] and len(fp.mounts) == 1
+    assert fp.mounts[0]["data_t0"] == aware(2)                       # the event ends "now" when it is posted
+    assert [p["pace"] for p in seen if p["phase"] == "clock"][1:] == ["investigation", "investigation"]
+
+
+def test_a_separate_alarm_waits_until_the_running_case_settles():
+    d, fp = driver({("house_01", 1): "measurement_problem", ("house_03", 6): "physical_event"},
+                   states={"INV-house_01": "investigating"})
+    _long_wait(d)
+    fp.settle_after = {"INV-house_01": 9}
+    seen = []
+    d.clock_mode(D0, D0 + 14 * STEP, on_progress=seen.append)
+    assert [b["verdict"]["node_id"] for b in fp.verdicts] == ["house_01", "house_03"]
+    assert fp.mounts[1]["data_t0"] > fp.mounts[0]["data_t0"]
+    waiting = [p for p in seen if p["phase"] == "clock" and p["queue"]]
+    assert waiting and waiting[0]["queue"][0]["nodes"] == ["house_03"]
+
+
+def test_later_steps_of_the_open_case_are_not_posted_again():
+    d, fp = driver({("house_01", 1): "measurement_problem", ("house_01", 2): "measurement_problem"},
+                   states={"INV-house_01": "investigating"})
+    _long_wait(d)
+    d.clock_mode(D0, D0 + 5 * STEP)
+    assert [b["verdict"]["node_id"] for b in fp.verdicts] == ["house_01"]
+
+
+def test_a_slow_step_makes_the_clock_wait_and_say_so():
+    d, fp = driver({})
+    d.plugin.on_score = lambda: fp.sleep(9)                       # scoring takes longer than the 5 s slot
+    seen = []
+    d.clock_mode(D0, D0 + 2 * STEP, on_progress=seen.append)
+    assert "catching up" in [p["pace"] for p in seen if p["phase"] == "clock"]
+
+
+def test_an_investigation_that_never_settles_is_released():
+    d, fp = driver({("house_01", 1): "measurement_problem", ("house_03", 12): "physical_event"},
+                   states={"INV-house_01": "investigating", "INV-house_03": "investigating"})
+    reports = d.clock_mode(D0, D0 + 16 * STEP)
+    assert any("gave up waiting" in e for r in reports for e in r["errors"])
+    assert [b["verdict"]["node_id"] for b in fp.verdicts] == ["house_01", "house_03"]
+
+
+def test_the_investigation_pace_follows_measured_investigation_times():
+    d, fp = driver({("house_01", 1): "measurement_problem"}, states={"INV-house_01": "investigating"})
+    _long_wait(d)
+    fp.settle_after = {"INV-house_01": 2}                          # settles on its second poll
+    seen = []
+    d.clock_mode(D0, D0 + 6 * STEP, on_progress=seen.append)
+    fast_again = [p for p in seen if p["phase"] == "clock"][-1]
+    assert fast_again["pace"] == "fast" and d.investigation_times and d.investigation_times[0] > 0

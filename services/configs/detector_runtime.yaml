@@ -19,6 +19,13 @@ stream:
   explain: {methods: [shap], attach: best_fidelity}      # SHAP rides on each alarm; LIME on demand
   wait: {poll_s: 2, wait_s: 720,   # sypen: the LLM agent on the free Groq tier needs up to deadline_s (600 s)
          settled: [awaiting_approval, closed, unresolved, superseded, rejected_input]}
+clock:                          # the live stream's feeder clock (stream.clock_mode)
+  quiet_step_s: 5               # one 15-min step every 5 s while no case is open or waiting
+  pace_floor_s: 120             # while a case runs: the median of the last pace_window investigation times,
+  pace_ceiling_s: 600           # never under the floor nor over the ceiling (one slow case cannot freeze the clock)
+  pace_default_s: 400           # before any investigation is measured
+  pace_window: 5
+  strip_steps: 24               # the platform's strip of recent steps
 try_it:                         # the platform's "Try it": a visitor's measurement fault on one house
   window_hours: 6               # the fault lasts from the stream's position for this long (data time)
   window_hours_by_fault:        # measured 2026-11-26 on v3 with the real model: tampering over 6 h was not flagged,
