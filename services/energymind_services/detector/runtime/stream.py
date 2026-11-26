@@ -24,6 +24,13 @@ class Event:
     verdicts: list[dict]
     start: datetime
     end: datetime
+    injected: str | None = None        # the injection id when a visitor's fault caused it ("Try it")
+
+    def summary(self) -> dict:
+        return {"nodes": self.nodes, "labels": sorted({v["label"] for v in self.verdicts}),
+                "types": sorted({t for v in self.verdicts for t in ((v.get("window") or {}).get("detector") or {})
+                                 .get("types", [])}),
+                "data_start": self.start.isoformat(), "data_end": self.end.isoformat(), "injected": self.injected}
 
 
 @dataclass
@@ -166,8 +173,9 @@ class StreamDriver:
                     report["errors"].append(f"artifact {a.get('artifact_id')}: {_err(exc)}")
         return list(dict.fromkeys(ids))
 
-    def _wait(self, report: dict, ids: list[str]) -> bool:
-        """True when every investigation settled (or none was started)."""
+    def _wait(self, report: dict, ids: list[str], idle=None) -> bool:
+        """True when every investigation settled (or none was started). `idle()` runs between polls (queue mode scores
+        ahead there) and returns False when it has nothing left to do."""
         w = self.s["wait"]
         settled = set(w["settled"])
         deadline = self.ports.now() + timedelta(seconds=float(w["wait_s"]))
@@ -184,7 +192,8 @@ class StreamDriver:
                 report["errors"].append(f"gave up waiting after {w['wait_s']} s: "
                                         + ", ".join(f"{i}={s}" for i, s in states.items() if s not in settled))
                 break
-            self.ports.sleep(float(w["poll_s"]))
+            if not (idle and idle()):
+                self.ports.sleep(float(w["poll_s"]))
         report["states"] = states
         return all(s in settled for s in states.values())
 
@@ -204,37 +213,98 @@ class StreamDriver:
         for k, ev in enumerate(chosen, start=skip):
             if should_stop and should_stop():
                 break
-            report = {"event": k, "nodes": ev.nodes, "data_start": ev.start.isoformat(), "data_end": ev.end.isoformat(),
-                      "windows": len(ev.verdicts), "posted": 0, "artifacts": 0, "investigations": {}, "errors": []}
+            report, settled = self._run_event(k, ev, ident, keep)
             reports.append(report)
-            live = self.ports.now()
-            offset = live - ev.end
-            t0 = live
-            try:
-                self.ports.mount({"set_dir": None, "mount_id": f"run-{ident.token}-{k}", "data_t0": ev.end.isoformat(),
-                                  "live_t0": live.isoformat()})
-            except Exception as exc:  # noqa: BLE001 - without the mount the agent would read the wrong hours: skip it
-                report["errors"].append(f"mount: {_err(exc)}")
-                if on_progress:
-                    on_progress({"phase": "event", "report": report})
-                continue
-            per_node: dict[str, list[dict]] = {}
-            for v in ev.verdicts:
-                per_node.setdefault(v["node_id"], []).append(v)
-            posted = sorted((v for vs in per_node.values() for v in vs[-keep:]),
-                            key=lambda v: (_t(v["start"]), v["node_id"]))
-            report["posted_windows"] = len(posted)
-            artifacts = self._explain([vs[-1] for vs in per_node.values()], ident)
-            ids = self._post(report, posted, offset, ident, artifacts)
-            settled = self._wait(report, ids)
-            report["seconds"] = round((self.ports.now() - t0).total_seconds(), 1)
             if on_progress:
                 on_progress({"phase": "event", "report": report})
+            if settled is None:
+                continue
             if not settled:
                 # the next mount would move the feeder's clock under investigations that still read it
                 report["errors"].append("stopped: investigations of this event have not settled, so the next event "
                                         "is not mounted (rerun with --skip to continue)")
                 break
+        return reports
+
+    def _run_event(self, k: int, ev: Event, ident: RunIdentity, keep: int, idle=None) -> tuple[dict, bool | None]:
+        """Mount the event so that its end is "now", post its newest windows and explanations, wait for its
+        investigations. (report, settled); settled None = the mount failed and nothing was posted."""
+        report = {"event": k, "nodes": ev.nodes, "data_start": ev.start.isoformat(), "data_end": ev.end.isoformat(),
+                  "windows": len(ev.verdicts), "posted": 0, "artifacts": 0, "investigations": {}, "errors": [],
+                  "injected": ev.injected}
+        live = self.ports.now()
+        offset = live - ev.end
+        try:
+            self.ports.mount({"set_dir": None, "mount_id": f"run-{ident.token}-{k}", "data_t0": ev.end.isoformat(),
+                              "live_t0": live.isoformat()})
+        except Exception as exc:  # noqa: BLE001 - without the mount the agent would read the wrong hours: skip it
+            report["errors"].append(f"mount: {_err(exc)}")
+            return report, None
+        per_node: dict[str, list[dict]] = {}
+        for v in ev.verdicts:
+            per_node.setdefault(v["node_id"], []).append(v)
+        posted = sorted((v for vs in per_node.values() for v in vs[-keep:]), key=lambda v: (_t(v["start"]), v["node_id"]))
+        report["posted_windows"] = len(posted)
+        artifacts = self._explain([vs[-1] for vs in per_node.values()], ident)
+        ids = self._post(report, posted, offset, ident, artifacts)
+        settled = self._wait(report, ids, idle=idle)
+        report["seconds"] = round((self.ports.now() - live).total_seconds(), 1)
+        return report, settled
+
+    def queue_mode(self, start, end, nodes=None, should_stop=None, on_progress=None, take_injection=None) -> list[dict]:
+        """The platform's live stream. Scoring runs ahead one chunk at a time (between polls of the running
+        investigation), every detected event joins a visible queue, and the agent gets them ONE AT A TIME (one model
+        budget, one feeder clock: each event is mounted at "now" when its investigation starts). `take_injection()`
+        returns None or a job `job(driver) -> Event | None` (a visitor's fault, built in this thread): it runs before
+        the next queued event. `on_progress` gets {"phase": "queue", "queue", "current", "position"} on every change."""
+        ident = self._identity("queue", start, end, nodes)
+        keep = int(self.s["windows_posted_per_node"])
+        gap, margin = int(self.s["max_gap_steps"]), timedelta(minutes=float(self.s["event_margin_minutes"]))
+        edges = list(pd.date_range(pd.Timestamp(start), pd.Timestamp(end), freq=self.s["chunk"]))
+        if not edges or edges[-1] < pd.Timestamp(end):
+            edges.append(pd.Timestamp(end))
+        chunks = list(zip(edges[:-1], edges[1:]))
+        queue: list[Event] = []
+        state: dict = {"current": None, "position": None}
+
+        def publish():
+            if on_progress:
+                on_progress({"phase": "queue", "queue": [e.summary() for e in queue],
+                             "current": state["current"].summary() if state["current"] else None,
+                             "position": state["position"]})
+
+        def score_next() -> bool:
+            """Score one more chunk into the queue; False when nothing is left to score."""
+            if not chunks:
+                return False
+            a, b = chunks.pop(0)
+            queue.extend(group_events(self.score_range(a, b, nodes), self.step, gap, margin))
+            ident.model_version = ident.model_version or self.model_version
+            publish()
+            return True
+
+        reports, k = [], 0
+        while not (should_stop and should_stop()):
+            job = take_injection() if take_injection else None
+            ev = job(self) if job else None
+            if ev is None:
+                while not queue and score_next():
+                    pass
+                if not queue:
+                    break
+                ev = queue.pop(0)
+            state["current"], state["position"] = ev, ev.end.isoformat()
+            publish()
+            report, settled = self._run_event(k, ev, ident, keep, idle=score_next)
+            reports.append(report)
+            k += 1
+            if on_progress:
+                on_progress({"phase": "event", "report": report})
+            if settled is False:
+                report["errors"].append("stopped: investigations of this event have not settled")
+                break
+        state["current"] = None
+        publish()
         return reports
 
     def realtime_mode(self, start, end, nodes=None, max_steps=None) -> list[dict]:

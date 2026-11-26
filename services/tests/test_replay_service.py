@@ -114,3 +114,74 @@ def test_replay_status_names_the_live_range(monkeypatch):
     monkeypatch.setenv("EMS_ADMIN_KEY", "admin-k")
     c = TestClient(create_app(driver_factory=lambda: FakeDriver(), live_range=LIVE))
     assert c.get("/v1/replay", headers=KEY).json()["live_range"] == LIVE
+
+
+# ---------------------------------------------------------------- Try it (jury platform plan Task 2)
+class QueueDriver:
+    """queue_mode like StreamDriver: publishes its position, runs injection jobs, waits on a gate between events."""
+
+    def __init__(self, position="2018-02-14T09:00:00+01:00", data_end="2018-12-31T23:45:00", events=2):
+        self.position, self.data_end, self.events = position, data_end, events
+        self.gate, self.jobs_run = threading.Event(), []
+
+    def queue_mode(self, start, end, nodes=None, should_stop=None, on_progress=None, take_injection=None):
+        for k in range(self.events):
+            on_progress({"phase": "queue", "queue": [], "current": {"nodes": ["house_01"]}, "position": self.position})
+            while not self.gate.wait(0.02):
+                job = take_injection()
+                if job:
+                    self.jobs_run.append(job)
+                if should_stop():
+                    return []
+            self.gate.clear()
+        return []
+
+
+def running(monkeypatch, d: QueueDriver) -> TestClient:
+    monkeypatch.setenv("EMS_ADMIN_KEY", "admin-k")
+    c = TestClient(create_app(driver_factory=lambda: d, live_range=LIVE))
+    c.post("/v1/replay/start", json={}, headers=KEY)
+    wait_state(c, "running")
+    return c
+
+
+def test_injection_is_refused_without_a_running_stream(monkeypatch):
+    monkeypatch.setenv("EMS_ADMIN_KEY", "admin-k")
+    c = TestClient(create_app(driver_factory=lambda: QueueDriver(), live_range=LIVE))
+    r = c.post("/v1/replay/inject", json={"house": "house_02", "fault": "meter_frozen"}, headers=KEY)
+    assert r.status_code == 409 and "start the live stream first" in r.json()["detail"]
+
+
+def test_an_injection_is_queued_for_the_next_turn_and_one_runs_at_a_time(monkeypatch):
+    d = QueueDriver()
+    c = running(monkeypatch, d)
+    r = c.post("/v1/replay/inject", json={"house": "house_02", "fault": "meter_frozen"}, headers=KEY)
+    assert r.status_code == 202
+    body = r.json()
+    assert body["house"] == "house_02" and body["data_start"].startswith("2018-02-14T09:15")
+    assert body["data_end"].startswith("2018-02-14T15:15")                         # 6 hours
+    assert c.post("/v1/replay/inject", json={"house": "house_03", "fault": "meter_noise"}, headers=KEY).status_code == 409
+    for _ in range(100):
+        if d.jobs_run:
+            break
+        time.sleep(0.02)
+    assert len(d.jobs_run) == 1
+    d.gate.set()
+
+
+def test_an_unknown_fault_or_house_is_refused(monkeypatch):
+    c = running(monkeypatch, QueueDriver())
+    assert c.post("/v1/replay/inject", json={"house": "house_02", "fault": "outage"}, headers=KEY).status_code == 422
+
+
+def test_injection_near_the_end_of_the_data_is_refused(monkeypatch):
+    c = running(monkeypatch, QueueDriver(position="2018-12-31T23:30:00+01:00"))
+    r = c.post("/v1/replay/inject", json={"house": "house_02", "fault": "meter_noise"}, headers=KEY)
+    assert r.status_code == 409 and "end of the data" in r.json()["detail"]
+
+
+def test_injections_list_keeps_the_truth_for_the_platform(monkeypatch):
+    c = running(monkeypatch, QueueDriver())
+    c.post("/v1/replay/inject", json={"house": "house_02", "fault": "meter_frozen"}, headers=KEY)
+    rows = c.get("/v1/replay/injections", headers=KEY).json()
+    assert rows[0]["fault"] == "meter_frozen" and rows[0]["status"] in ("queued", "injecting")

@@ -134,7 +134,7 @@ def test_builder_kind_without_a_declared_builder_is_refused():
 from datetime import datetime, timedelta, timezone  # noqa: E402
 
 import energymind_contracts as c  # noqa: E402
-from energymind_services.detector.runtime.stream import RunIdentity, StreamDriver, group_events, Ports  # noqa: E402
+from energymind_services.detector.runtime.stream import Event, RunIdentity, StreamDriver, group_events, Ports  # noqa: E402
 
 STEP = timedelta(minutes=15)
 D0 = pd.Timestamp("2018-11-02 10:00")
@@ -375,3 +375,40 @@ def test_the_report_records_each_posted_verdict_in_data_time_and_the_event_durat
     assert [(v["node"], v["label"]) for v in got] == [("house_01", "physical_event"), ("house_02", "measurement_problem")]
     assert got[0]["data_start"] == aware(4) and got[0]["confidence"] == 0.8 and got[0]["investigation_id"] == "INV-house_01"
     assert reports[0]["seconds"] >= 0
+
+
+# ---------------------------------------------------------------- queue mode (jury platform plan Task 2)
+def test_queue_mode_posts_each_event_after_the_previous_settled_and_publishes_its_queue():
+    d, fp = driver({("house_01", 2): "measurement_problem", ("house_02", 15): "physical_event"},
+                   states={"INV-house_01": "closed", "INV-house_02": "closed"})
+    seen = []
+    reports = d.queue_mode(D0, D0 + 24 * STEP, on_progress=seen.append)
+    assert [r["nodes"] for r in reports] == [["house_01"], ["house_02"]]
+    assert len(fp.mounts) == 2 and not any(r["injected"] for r in reports)
+    queues = [p for p in seen if p["phase"] == "queue"]
+    assert queues and len(queues[0]["queue"]) == 2 and queues[0]["queue"][0]["nodes"] == ["house_01"]
+    assert any(q["current"] and q["current"]["nodes"] == ["house_02"] for q in queues)
+    assert queues[-1]["current"] is None and queues[-1]["queue"] == []           # the stream ended
+
+
+def test_queue_mode_runs_an_injection_before_the_next_event():
+    d, fp = driver({("house_01", 2): "measurement_problem", ("house_02", 15): "physical_event"})
+    jobs = []
+
+    def job(drv):
+        vs = [v for v in drv.score_range(D0 + 20 * STEP, D0 + 22 * STEP, ["house_03"])]
+        return Event(["house_03"], vs or [{"label": "measurement_problem", "node_id": "house_03",
+                                           "start": aware(20), "end": aware(21), "probs": [0.1, 0.8, 0.1],
+                                           "confidence": 0.8, "incident_id": "I-x", "model_run_id": "run-1"}],
+                     datetime.fromisoformat(aware(20)), datetime.fromisoformat(aware(21)), injected="inj-1")
+
+    calls = iter([None, job])
+    reports = d.queue_mode(D0, D0 + 24 * STEP, take_injection=lambda: next(calls, None))
+    assert [r["injected"] for r in reports] == [None, "inj-1", None]
+    assert [r["nodes"] for r in reports] == [["house_01"], ["house_03"], ["house_02"]]
+
+
+def test_queue_mode_stops_when_asked():
+    d, fp = driver({("house_01", 2): "measurement_problem", ("house_02", 15): "physical_event"})
+    stop = iter([False, True])
+    assert len(d.queue_mode(D0, D0 + 24 * STEP, should_stop=lambda: next(stop, True))) == 1

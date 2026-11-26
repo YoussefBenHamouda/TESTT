@@ -19,3 +19,9 @@ stream:
   explain: {methods: [shap], attach: best_fidelity}      # SHAP rides on each alarm; LIME on demand
   wait: {poll_s: 2, wait_s: 720,   # sypen: the LLM agent on the free Groq tier needs up to deadline_s (600 s)
          settled: [awaiting_approval, closed, unresolved, superseded, rejected_input]}
+try_it:                         # the platform's "Try it": a visitor's measurement fault on one house
+  window_hours: 6               # the fault lasts from the stream's position for this long (data time)
+  window_hours_by_fault:        # measured 2026-11-26 on v3 with the real model: tampering over 6 h was not flagged,
+    falsified_under_report: 24  # over 24 h it was (4 of 4); the dataset's own tampering events last days
+  cooldown_s: 120               # between two visitor injections
+  daily_cap: 20                 # keeps model quota for the live stream

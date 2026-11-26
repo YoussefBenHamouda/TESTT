@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Callable
 
@@ -17,6 +18,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from ..common import key_guard
+from .tryit import Refused, TryIt
 
 log = logging.getLogger(__name__)
 RECENT = 20                      # last event reports kept for the status page (display bound, not a decision value)
@@ -49,16 +51,44 @@ def declared_live_range() -> dict | None:
     return (load_dataset_config().get("replay") or {}).get("live_range")
 
 
+class InjectIn(BaseModel):
+    house: str
+    fault: str
+
+
+def try_it_settings() -> dict:
+    from ..settings import load_yaml
+    try:
+        return load_yaml("detector_runtime.yaml").get("try_it") or {}
+    except FileNotFoundError:
+        return {}
+
+
 class Runner:
-    def __init__(self, driver_factory: Callable, live_range: dict | None = None):
+    def __init__(self, driver_factory: Callable, live_range: dict | None = None, tryit: TryIt | None = None):
         self.factory, self.lock, self.live_range = driver_factory, threading.Lock(), live_range
+        self.tryit = tryit or TryIt({}, None)
+        self.data_end: str | None = None
+        self.houses: list[str] | None = None
         self.state: dict = {"state": "idle", "events_total": None, "events_done": 0, "recent": [], "error": None,
                             "started_at": None, "finished_at": None, "range": None}
         self._stop = threading.Event()
 
     def status(self) -> dict:
         with self.lock:
-            return {**self.state, "recent": list(self.state["recent"]), "live_range": self.live_range}
+            return {**self.state, "recent": list(self.state["recent"]), "live_range": self.live_range,
+                    "queue": list(self.state.get("queue") or []), "current": self.state.get("current"),
+                    "position": self.state.get("position")}
+
+    def inject(self, body: InjectIn) -> dict:
+        st = self.status()
+        try:
+            return self.tryit.request(body.house, body.fault, running=st["state"] == "running",
+                                      position=st.get("position"), data_end=self.data_end, houses=self.houses)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except Refused as exc:
+            raise HTTPException(409, str(exc)) from None
 
     def start(self, body: StartIn) -> dict:
         if body.start is None or body.end is None:
@@ -92,14 +122,31 @@ class Runner:
             elif p.get("phase") == "event":
                 self.state["events_done"] += 1
                 self.state["recent"] = (self.state["recent"] + [p["report"]])[-RECENT:]
+            elif p.get("phase") == "queue":                  # queue mode: what is detected and waiting, and now
+                self.state.update(queue=p["queue"], current=p["current"], position=p["position"],
+                                  events_total=self.state["events_done"] + len(p["queue"]) + (1 if p["current"] else 0))
+                if self.state["state"] == "starting":
+                    self.state["state"] = "running"
+        if p.get("phase") == "event":
+            self.tryit.on_report(p["report"])
 
     def _run(self, body: StartIn) -> None:
         import pandas as pd
         try:
             driver = self.factory()
-            driver.events_mode(pd.Timestamp(body.start) if body.start[:1].isdigit() else body.start,
-                               pd.Timestamp(body.end) if body.end[:1].isdigit() else body.end, body.nodes,
-                               limit=body.limit, should_stop=self._stop.is_set, on_progress=self._progress)
+            start = pd.Timestamp(body.start) if body.start[:1].isdigit() else body.start
+            end = pd.Timestamp(body.end) if body.end[:1].isdigit() else body.end
+            source = getattr(driver, "source", None)
+            if source is not None and hasattr(source, "span"):
+                self.data_end, self.houses = str(source.span()[1]), list(source.nodes())
+            else:
+                self.data_end = getattr(driver, "data_end", None)
+            if hasattr(driver, "queue_mode"):           # the platform's live stream: visible queue, Try it
+                driver.queue_mode(start, end, body.nodes, should_stop=self._stop.is_set, on_progress=self._progress,
+                                  take_injection=self.tryit.take)
+            else:
+                driver.events_mode(start, end, body.nodes, limit=body.limit, should_stop=self._stop.is_set,
+                                   on_progress=self._progress)
             final = "stopped" if self._stop.is_set() else "done"
             err = None
         except Exception as exc:  # noqa: BLE001 - shown on the status, never swallowed
@@ -111,8 +158,11 @@ class Runner:
 
 def create_app(driver_factory: Callable | None = None, live_range: dict | None = None) -> FastAPI:
     app = FastAPI(title="EnergyMind replay service (the ML team's detector output into the agent)")
+    import os
+    state = os.environ.get("EMS_STATE_DIR")
     runner = Runner(driver_factory or default_driver,
-                    live_range if live_range is not None or driver_factory else declared_live_range())
+                    live_range if live_range is not None or driver_factory else declared_live_range(),
+                    TryIt(try_it_settings(), Path(state) if state else None))
     admin = [Depends(key_guard("EMS_ADMIN_KEY"))]
 
     @app.get("/healthz")
@@ -134,6 +184,16 @@ def create_app(driver_factory: Callable | None = None, live_range: dict | None =
     @app.post("/v1/replay/stop", dependencies=admin, status_code=202)
     def stop():
         return runner.stop()
+
+    @app.post("/v1/replay/inject", dependencies=admin, status_code=202)
+    def inject(body: InjectIn):
+        """Try it: a visitor's measurement fault on one house, next in line for the agent."""
+        return runner.inject(body)
+
+    @app.get("/v1/replay/injections", dependencies=admin)
+    def injections():
+        """What was injected (the truth): for the platform, which shows it only after the agent's proposal."""
+        return runner.tryit.list()
 
     return app
 
