@@ -100,7 +100,7 @@ class KeySlot:
 
     @property
     def label(self) -> str:
-        return f"…{self._key[-4:]}" if len(self._key) >= 4 else "…"
+        return "…" + self._key[-4:]
 
     def __repr__(self) -> str:
         return f"KeySlot({self.label})"

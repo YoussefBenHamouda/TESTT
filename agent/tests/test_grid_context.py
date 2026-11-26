@@ -119,3 +119,30 @@ def _hit():
                      equipment_class="smart-1ph", supported_checks=[], review_status="approved",
                      valid_until=NOW + timedelta(days=1), source_hash=c.sha256_of("C09"), staged_gate_passed=True,
                      summary="biais de capteur confirmé par inspection")
+
+
+class _ScopedGrid(FakeGrid):
+    """The graph service checks the scope token, as the real one does: an expired token is refused."""
+
+    def __init__(self, scope, **kw):
+        super().__init__(**kw)
+        self.scope = scope
+
+    def get_grid(self, asset_id, scope_token, snapshot=None):
+        if not self.scope.check(scope_token, asset_id):
+            raise PermissionError("scope token does not cover the asset (expired)")
+        return super().get_grid(asset_id, scope_token, snapshot)
+
+
+def test_late_approval_rechecks_the_topology_with_a_fresh_token(tmp_path):
+    # the case's own token lives deadline + 600 s; an operator may approve long after that and must not get a
+    # permanent 503: the agent re-reads the topology with a short token of its own for that one node
+    env = Env(tmp_path, version=3)
+    eng = env.engine(grid=_ScopedGrid(env.scope))
+    res = eng.investigate(env.request)
+    h = env.action(res, "request_inspection").action_hash
+    env.clock.advance(25 * 60)
+    try:
+        eng.resume(env.thread, env.resume_request(h))
+    except EngineError as e:
+        assert e.code != "DEPENDENCY_UNAVAILABLE", e.message

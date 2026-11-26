@@ -365,12 +365,17 @@ class Engine(IntakeSteps, AgenticSteps, InvestigationSteps, ProposalSteps, Execu
         grid = getattr(self.ports, "grid", None)
         if not pinned:
             return False
+        # the case's own token may have expired by the time a person decides (it lives deadline + extra): this read
+        # gets a short token of its own, for this one node only
+        inc = req.incident
+        token = self.scope.issue(inc.incident_id, inc.incident_version, [node], inc.feeder_id,
+                                 ttl_s=self.cfg.coordination.scope_ttl_extra_s)
         try:
             if state.get("context_source") == "node_context" and port is not None:
-                ctx, _ = parse_node_context(port.get_node_context(node, req.scope_token))
+                ctx, _ = parse_node_context(port.get_node_context(node, token))
                 current = ctx.topology_snapshot_id if ctx else None
             elif grid is not None:
-                current = c.GridContext.model_validate(grid.get_grid(node, req.scope_token)).topology_snapshot_id
+                current = c.GridContext.model_validate(grid.get_grid(node, token)).topology_snapshot_id
             else:
                 return False
         except Exception:  # noqa: BLE001 - cannot verify: the approval waits rather than acting on an unknown grid
