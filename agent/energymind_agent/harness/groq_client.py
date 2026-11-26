@@ -90,15 +90,77 @@ def groq_transport(api_key: str, timeout_s: float) -> Callable[..., RawReply]:
     return call
 
 
-class GroqLLM:
-    def __init__(self, cfg: dict, *, api_key: str, limiter: RateLimiter, transport: Callable[..., RawReply] | None = None,
-                 now: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep):
-        self.cfg, self.limiter, self._now, self._sleep = cfg, limiter, now, sleep
-        self.models = [m for m in (cfg["model"], cfg.get("fallback_model")) if m]
-        self._transport = transport or groq_transport(api_key, float(cfg["timeout_s"]))
+class KeySlot:
+    """One API key (one Groq account): its own budget, its own connection, and when it may be used again after Groq
+    said it is spent (a 429). The key itself is never shown: only its last four characters."""
 
-    def __repr__(self) -> str:      # never the key
-        return f"GroqLLM(models={self.models}, limiter={self.limiter!r})"
+    def __init__(self, key: str, limiter: RateLimiter, transport: Callable[..., RawReply]):
+        self._key, self.limiter, self.transport = key, limiter, transport
+        self.rest_until = 0.0
+
+    @property
+    def label(self) -> str:
+        return f"…{self._key[-4:]}" if len(self._key) >= 4 else "…"
+
+    def __repr__(self) -> str:
+        return f"KeySlot({self.label})"
+
+
+class PoolBudget:
+    """The budget of several keys, as the platform shows it: their sum, and each key by its last four characters."""
+
+    def __init__(self, slots: list[KeySlot], now: Callable[[], float]):
+        self.slots, self._now = slots, now
+
+    def snapshot(self) -> dict:
+        snaps = [s.limiter.snapshot() for s in self.slots]
+        now = self._now()
+        resets = [x["reset_in_s"] for x in snaps if x.get("reset_in_s") is not None]
+        return {"tokens_remaining": sum(x["tokens_remaining"] for x in snaps),
+                "tokens_limit": sum(x["tokens_limit"] for x in snaps),
+                "requests_remaining": sum(x["requests_remaining"] for x in snaps),
+                "requests_limit": sum(x["requests_limit"] for x in snaps),
+                "reset_in_s": min(resets) if resets else None, "waiting": sum(x["waiting"] for x in snaps),
+                "keys": [{"key": s.label, "tokens_remaining": x["tokens_remaining"],
+                          "resting_s": round(max(s.rest_until - now, 0.0), 1)} for s, x in zip(self.slots, snaps)]}
+
+    def __repr__(self) -> str:
+        return f"PoolBudget({len(self.slots)} keys)"
+
+
+class GroqLLM:
+    """The agent's model client. Several API keys (accounts) rotate: each call goes to a key that can serve it now; a
+    key Groq says is spent (429) rests until its retry-after while the call moves on to the next key."""
+
+    def __init__(self, cfg: dict, *, api_key: str | None = None, limiter: RateLimiter | None = None,
+                 transport: Callable[..., RawReply] | None = None, slots: list[KeySlot] | None = None,
+                 now: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep):
+        self.cfg, self._now, self._sleep = cfg, now, sleep
+        self.models = [m for m in (cfg["model"], cfg.get("fallback_model")) if m]
+        if slots is None:
+            slots = [KeySlot(api_key or "", limiter, transport or groq_transport(api_key, float(cfg["timeout_s"])))]
+        self.slots = slots
+        self.limiter = slots[0].limiter if len(slots) == 1 else PoolBudget(slots, now)
+
+    def __repr__(self) -> str:      # never a key
+        return f"GroqLLM(models={self.models}, keys={len(self.slots)}, limiter={self.limiter!r})"
+
+    def _pick(self, est: int, deadline: float) -> KeySlot:
+        """A key that may be used now, the one whose budget serves this call soonest; when every key rests, wait for
+        the first to come back, or give up if that is after the deadline."""
+        while True:
+            now = self._now()
+            ready = [s for s in self.slots if s.rest_until <= now]
+            if ready:
+                return min(ready, key=lambda s: (s.limiter.wait_for(est), -s.limiter.room()))
+            back = min(s.rest_until for s in self.slots)
+            if back > deadline:
+                if len(self.slots) == 1:
+                    raise LLMUnavailable(f"rate limited; Groq allows the next call in {back - now:.0f}s, after the "
+                                         f"deadline")
+                raise LLMUnavailable(f"rate limited on every key ({len(self.slots)}); the first comes back in "
+                                     f"{back - now:.0f}s, after the deadline")
+            self._sleep(back - now)
 
     def _estimate(self, messages: list[dict], tools: list[dict]) -> int:
         return len(json.dumps(messages, default=str)) // 4 + len(json.dumps(tools)) // 4 + \
@@ -111,7 +173,8 @@ class GroqLLM:
         for model in self.models:
             transient = 0
             while True:
-                self.limiter.acquire(est, priority, deadline)
+                slot = self._pick(est, deadline)
+                slot.limiter.acquire(est, priority, deadline)
                 kw = {"model": model, "messages": messages, "temperature": self.cfg["temperature"],
                       "max_completion_tokens": int(self.cfg["max_completion_tokens"])}
                 if tools:
@@ -120,13 +183,10 @@ class GroqLLM:
                     kw["reasoning_effort"] = self.cfg["reasoning_effort"]
                 t0 = self._now()
                 try:
-                    raw = self._transport(**kw)
+                    raw = slot.transport(**kw)
                 except RateLimited as rl:
-                    self.limiter.observe(rl.headers, used_tokens=0)
-                    if self._now() + rl.retry_after_s > deadline:
-                        raise LLMUnavailable(f"rate limited; Groq allows the next call in {rl.retry_after_s:.0f}s, "
-                                             f"after the deadline") from None
-                    self._sleep(rl.retry_after_s)
+                    slot.limiter.observe(rl.headers, used_tokens=0)
+                    slot.rest_until = self._now() + rl.retry_after_s      # this key rests; the next one is tried
                     continue
                 except TransientError as exc:
                     transient += 1
@@ -138,12 +198,12 @@ class GroqLLM:
                 except RejectedRequest as exc:
                     last = str(exc)
                     break
-                return self._turn(raw, model, int((self._now() - t0) * 1000))
+                return self._turn(raw, model, int((self._now() - t0) * 1000), slot)
         raise LLMUnavailable(f"no usable LLM answer: {last}")
 
-    def _turn(self, raw: RawReply, model: str, latency_ms: int) -> LLMTurn:
+    def _turn(self, raw: RawReply, model: str, latency_ms: int, slot: KeySlot) -> LLMTurn:
         usage = raw.data.get("usage") or {}
-        self.limiter.observe(raw.headers, used_tokens=int(usage.get("total_tokens") or 0))
+        slot.limiter.observe(raw.headers, used_tokens=int(usage.get("total_tokens") or 0))
         msg = (raw.data.get("choices") or [{}])[0].get("message") or {}
         calls = [ToolCallReq(id=tc.get("id") or f"call-{i}", name=tc["function"]["name"],
                              arguments=tc["function"].get("arguments") or "{}")

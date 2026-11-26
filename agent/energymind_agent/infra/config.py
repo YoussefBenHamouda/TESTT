@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="EM_", env_file=(str(REPO_ROOT / ".env"), ".env"), extra="ignore", populate_by_name=True)
 
     groq_api_key: SecretStr | None = Field(default=None, validation_alias=AliasChoices("GROQ_API_KEY", "groq_api_key"))
+    # more keys, one per account, comma-separated: the agent's client rotates between them (harness/wiring.py)
+    groq_api_keys: SecretStr | None = Field(default=None, validation_alias=AliasChoices("GROQ_API_KEYS", "groq_api_keys"))
     llm_enabled: bool = True
     llm_required: bool = True
     llm_model: str = "openai/gpt-oss-120b"

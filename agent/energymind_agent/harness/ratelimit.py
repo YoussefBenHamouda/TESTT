@@ -89,6 +89,19 @@ class RateLimiter:
                 reset = h.get("x-ratelimit-reset-requests")
                 self._requests_reset = now + parse_duration(reset) + _RESET_PAD_S if reset else self._requests_reset
 
+    def wait_for(self, est_tokens: int) -> float:
+        """How long a call of `est_tokens` would wait now (0 = it fits), without reserving anything."""
+        with self._lock:
+            now = self._now()
+            self._refill(now)
+            return max(0.0, self._wait_needed(est_tokens, now))
+
+    def room(self) -> float:
+        """Tokens left in this window."""
+        with self._lock:
+            self._refill(self._now())
+            return self._tokens
+
     # ------------------------------------------------------------------ acquire
     def acquire(self, est_tokens: int, priority: int, deadline: float) -> None:
         """Block until the call fits (and it is this caller's turn), then reserve it. Raises LLMUnavailable when the

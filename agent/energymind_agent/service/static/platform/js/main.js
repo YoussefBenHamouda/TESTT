@@ -59,7 +59,10 @@ function showBudget(b) {
   $("budget").dataset.low = String(share < 0.25);
   const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
   $("budgetNum").textContent = `${k(b.tokens_remaining)} of ${k(b.tokens_limit)}`;
-  $("budget").title = `Tokens the agent may still send to ${b.model} this minute${b.waiting ? `; ${b.waiting} turn(s) waiting` : ""}`;
+  const keys = (b.keys || []).map((x) => `key ${x.key}: ${x.resting_s ? `resting ${Math.round(x.resting_s)} s` : `${k(x.tokens_remaining)} left`}`);
+  $("budget").title = `Tokens the agent may still send to ${b.model} this minute${b.waiting ? `; ${b.waiting} turn(s) waiting` : ""}`
+    + (keys.length ? `
+${keys.length} keys, rotated: ${keys.join("; ")}` : "");
   S.budgets.push({ t: Date.now(), r: b.tokens_remaining, l: b.tokens_limit });
   if (S.budgets.length > 600) S.budgets.shift();
   document.dispatchEvent(new CustomEvent("em:budget", { detail: b }));

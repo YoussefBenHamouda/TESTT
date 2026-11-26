@@ -17,6 +17,11 @@ Needs Python 3.14 and Docker Desktop. It asks once for your Groq API key (https:
 first run only), starts the stores and the platform, and opens **http://127.0.0.1:8000/platform**. Sign in with the
 `OPERATOR_KEY` line of `agent/.stack.env`. On Linux or macOS: `scripts/up.sh <dataset folder>`.
 
+More model capacity: list several Groq keys in `.env` as `GROQ_API_KEYS=key1,key2,...` (one per account you are
+allowed to pool). The agent gives each call to a key with budget left; a key Groq reports as spent rests until its
+retry-after while the call moves on. The budget bar shows the pooled budget; its tooltip lists each key by its last
+four characters.
+
 A fresh clone is never empty: finished investigations recorded on this platform (`demo/store`, 26 November 2026) are
 copied in the first time, and the footer says so. The live stream then starts on a test block of the dataset (data the
 detector never trained on), and **Try it** lets you break a meter yourself and watch the detector and the agent handle it.

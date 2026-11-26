@@ -163,3 +163,77 @@ def test_after_a_refill_a_second_short_bucket_still_refills():
     lim.acquire(7000, priority=1, deadline=ft.now() + 300)       # waits ~5 s, refills, reserves 7000
     lim.acquire(7000, priority=1, deadline=ft.now() + 300)       # 1000 left, no reset known: must still come back
     assert sum(ft.slept) <= 5 + 61 + 1
+
+
+# ---------------------------------------------------------------- several keys (accounts): rotation
+def _slots(ft, behaviours: dict[str, list]):
+    """behaviours: {key: [reply or exception, ...]}; records which key served each call."""
+    from energymind_agent.harness.groq_client import KeySlot
+    served = []
+
+    def transport_for(key):
+        def t(**kw):
+            item = behaviours[key].pop(0)
+            if isinstance(item, Exception):
+                raise item
+            served.append(key)
+            return item
+        return t
+
+    return [KeySlot(key, RateLimiter(8000, 1000, now=ft.now, sleep=ft.sleep), transport_for(key)) for key in behaviours], served
+
+
+def test_a_rate_limited_key_hands_the_call_to_the_next_key_without_waiting():
+    ft = FakeTime()
+    slots, served = _slots(ft, {"gsk_aaaa1111": [RateLimited(retry_after_s=600.0, headers={})],
+                                "gsk_bbbb2222": [reply("note")]})
+    llm = GroqLLM(CFG, slots=slots, now=ft.now, sleep=ft.sleep)
+    turn = llm.complete([{"role": "user", "content": "x"}], [], deadline=ft.now() + 60)
+    assert turn.tool_calls[0].name == "note" and served == ["gsk_bbbb2222"] and not [s for s in ft.slept if s > 1]
+
+
+def test_a_resting_key_is_skipped_until_its_retry_after_passes():
+    ft = FakeTime()
+    slots, served = _slots(ft, {"gsk_aaaa1111": [RateLimited(retry_after_s=600.0, headers={}), reply("note")],
+                                "gsk_bbbb2222": [reply("note"), reply("note")]})
+    llm = GroqLLM(CFG, slots=slots, now=ft.now, sleep=ft.sleep)
+    for _ in range(2):
+        llm.complete([{"role": "user", "content": "x"}], [], deadline=ft.now() + 60)
+    assert served == ["gsk_bbbb2222", "gsk_bbbb2222"]                     # key a rests 600 s
+    ft.t += 601
+    slots[1].limiter.observe({"x-ratelimit-remaining-tokens": "10", "x-ratelimit-reset-tokens": "50s"}, used_tokens=0)
+    llm.complete([{"role": "user", "content": "x"}], [], deadline=ft.now() + 60)
+    assert served[-1] == "gsk_aaaa1111"                                   # rested, and b is short this minute
+
+
+def test_the_key_with_room_is_chosen_over_one_that_must_wait():
+    ft = FakeTime()
+    slots, served = _slots(ft, {"gsk_aaaa1111": [reply("note")], "gsk_bbbb2222": [reply("note")]})
+    slots[0].limiter.observe({"x-ratelimit-remaining-tokens": "100", "x-ratelimit-reset-tokens": "40s"}, used_tokens=0)
+    GroqLLM(CFG, slots=slots, now=ft.now, sleep=ft.sleep).complete([{"role": "user", "content": "x"}], [],
+                                                                    deadline=ft.now() + 60)
+    assert served == ["gsk_bbbb2222"] and not ft.slept
+
+
+def test_every_key_resting_past_the_deadline_is_unavailable_and_says_so():
+    ft = FakeTime()
+    slots, _ = _slots(ft, {"gsk_aaaa1111": [RateLimited(retry_after_s=600.0, headers={})],
+                           "gsk_bbbb2222": [RateLimited(retry_after_s=900.0, headers={})]})
+    with pytest.raises(LLMUnavailable, match="every key"):
+        GroqLLM(CFG, slots=slots, now=ft.now, sleep=ft.sleep).complete([{"role": "user", "content": "x"}], [],
+                                                                        deadline=ft.now() + 60)
+
+
+def test_the_pool_budget_adds_the_keys_and_names_them_by_their_last_four_characters():
+    ft = FakeTime()
+    slots, _ = _slots(ft, {"gsk_aaaa1111": [], "gsk_bbbb2222": []})
+    snap = GroqLLM(CFG, slots=slots, now=ft.now, sleep=ft.sleep).limiter.snapshot()
+    assert snap["tokens_limit"] == 16000 and snap["tokens_remaining"] == 16000
+    assert [k["key"] for k in snap["keys"]] == ["…1111", "…2222"]
+    assert "gsk_aaaa1111" not in repr(snap) and "aaaa" not in repr(snap)
+
+
+def test_keys_from_the_environment_are_deduplicated_and_the_single_key_kept():
+    from energymind_agent.harness.wiring import api_keys
+    assert api_keys("gsk_one", "gsk_two,gsk_one, gsk_three ,") == ["gsk_one", "gsk_two", "gsk_three"]
+    assert api_keys("gsk_one", None) == ["gsk_one"] and api_keys(None, "gsk_x") == ["gsk_x"]
