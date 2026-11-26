@@ -8,6 +8,7 @@ import { createStage } from "./stage.js";
 import { newCauses, applyEvent, fromProposal, renderCauses } from "./causes.js";
 import { esc } from "./words.js";
 import { createTryIt } from "./tryit.js";
+import { installGoalCards, startGuide } from "./goals.js";
 
 const $ = (id) => document.getElementById(id);
 const S = { agent: null, families: {}, feeder: null, drawn: null, follow: true, causes: newCauses(), budgets: [],
@@ -212,6 +213,9 @@ async function start() {
   document.addEventListener("keydown", (ev) => { if (!$("page-live").hidden) stage.keys(ev); });
   window.addEventListener("hashchange", route);
   route();
+  installGoalCards();
+  $("guideLink").onclick = (ev) => { ev.preventDefault(); location.hash = "#live"; startGuide({ force: true }); };
+  setTimeout(() => startGuide(), 2500);          // first visit only, once the stage has something to point at
 }
 
 start().catch((e) => {

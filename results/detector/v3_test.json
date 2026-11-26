@@ -146,7 +146,7 @@
  "false_alarms_per_house_day": 0.1401098901098901,
  "steps": 69888,
  "house_days": 728,
- "teammate": {
+ "training_report": {
   "macro_f1": 0.7296,
   "detect_precision": 0.98,
   "detect_recall": 0.5217,

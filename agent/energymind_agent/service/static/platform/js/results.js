@@ -1,20 +1,21 @@
-// Results: the agent on the ML teammate's detector output, scored against their labels after the run.
+// Results: our detector and the agent on data with known answers, scored against the labels after each run.
 // Every number comes from /v1/platform/results (results/agent/ml_impact_agent.json).
 
 import { get } from "./api.js";
 import { esc, pct } from "./words.js";
+import { marker } from "./goals.js";
 
 const n = (x) => (x == null ? "not measured" : esc(x));
 const share = (x) => (x == null ? "not measured" : pct(x));
 const day = (s) => { const d = new Date(String(s || "").slice(0, 10)); return isNaN(d) ? esc(s || "") : d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); };
 
-// The ML teammate's detector, measured by our scripts on v3's test blocks (results/detector/v3_test.json), beside
-// the scores the teammate reported for the same blocks.
+// Our detector, measured by our scripts on the test blocks (results/detector/v3_test.json), beside the scores
+// reported when it was trained.
 const num = (x, d = 2) => (x == null ? "not measured" : Number(x).toFixed(d));
 function detectorSection(d) {
   if (!d) return `<section class="sheet"><h2>The detector</h2><p class="note">Not measured yet: run
     services benchmark.detector_eval on the v3 test blocks.</p></section>`;
-  const t = d.teammate || {}, det = d.detect || {};
+  const t = d.training_report || {}, det = d.detect || {};
   const rows = [
     ["Macro F1, every type of the model (a disabled type counts 0)", d.macro_f1_all_types, t.macro_f1],
     ["Macro F1, over the types the model detects", d.macro_f1, null],
@@ -25,12 +26,12 @@ function detectorSection(d) {
   ];
   const types = Object.entries(d.per_type || {});
   return `<section class="sheet">
-      <h2>The detector, on data it never trained on</h2>
-      <p>The ML teammate's model, run unchanged by the platform's own streaming runtime, scored every 15-minute step of
+      <h2>The detector, on data it never trained on ${marker(1)}</h2>
+      <p>Our detector, run by the platform's own streaming runtime, scored every 15-minute step of
         v3's test blocks (${esc((d.blocks || []).join(", "))}) on ${esc(d.houses)} houses. The labels were opened only
-        afterwards. The teammate's own reported scores sit beside ours.</p>
+        afterwards. The scores reported when the model was trained sit beside the ones we measured.</p>
       <table class="compare"><thead><tr><th scope="col">Measure</th><th scope="col">Our measurement</th>
-        <th scope="col">Teammate's report</th></tr></thead>
+        <th scope="col">Reported at training</th></tr></thead>
         <tbody>${rows.map(([k, a, b]) => `<tr><th scope="row">${esc(k)}</th><td class="num">${num(a, 3)}</td>
           <td class="num">${num(b, 3)}</td></tr>`).join("")}</tbody></table>
       <h2 style="margin-top:24px">By anomaly type</h2>
@@ -41,7 +42,7 @@ function detectorSection(d) {
           : `<tr><th scope="row">${esc(k.replaceAll("_", " "))}</th><td class="num">${esc(v.events)}</td>
              <td class="num">${esc(v.events_found)}</td><td class="num">${num(v.precision)}</td>
              <td class="num">${num(v.recall)}</td></tr>`).join("")}</tbody></table>
-      <p class="note">${esc(d.note || "")} Events found counts each event once per house it touched; the teammate's
+      <p class="note">${esc(d.note || "")} Events found counts each event once per house it touched; the training
         report counts events differently, and runs of alarm steps are split differently for false alarms.</p>
     </section>`;
 }
@@ -73,7 +74,7 @@ export async function render(node) {
 
     <section class="sheet">
       <h2>What the agent did on the detector's own data</h2>
-      <p>The ML teammate's detector, run unchanged, scored ${day(r.from)} to ${day(r.to)} of ${esc(r.dataset || "the dataset")}.
+      <p>Our detector scored ${day(r.from)} to ${day(r.to)} of ${esc(r.dataset || "the dataset")}.
         Each event went to the agent, and the same verdicts were also given to the Phase 1 rule.</p>
       <h2>The same events, two ways of acting</h2>
       <p>The agent concluded ${n(all.agent_concluded)} of ${n(all.events)} events by itself.

@@ -3,6 +3,7 @@
 
 import { get, post, ApiError } from "./api.js";
 import { esc, actionName, causeName } from "./words.js";
+import { marker } from "./goals.js";
 
 const RELATIONS = [["supply_path", "Its supply path"], ["zone", "Houses around it"], ["same_bus", "Its bus"],
   ["meters", "Its meters"], ["equipment", "Its equipment"]];
@@ -64,7 +65,7 @@ export async function render(node, { S }) {
 
     <div class="two">
       <section class="sheet">
-        <h2>Shared lessons</h2>
+        <h2>Shared lessons ${marker(4)}</h2>
         <p>A reviewed outcome becomes a card other houses can retrieve as a hint, never as proof. Raw readings never leave the house.</p>
         ${cases.available ? `<ul class="list">${(cases.cards || []).map((c) => `<li><b>${esc(causeName(c.verified_cause))}</b>,
           ${esc(c.status)}, scope ${esc(c.scope)}</li>`).join("") || "<li>No reviewed case yet.</li>"}</ul>`

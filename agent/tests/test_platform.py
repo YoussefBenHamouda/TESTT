@@ -158,11 +158,11 @@ def test_results_route_carries_the_detector_section(app_client, tmp_path, monkey
     f = tmp_path / "v3_test.json"
     f.write_text(json.dumps({"macro_f1": 0.71, "detect": {"precision": 0.97, "recall": 0.5, "f1": 0.66},
                              "per_type": {"meter_drift": "disabled by the model"}, "blocks": [3, 9, 16, 22],
-                             "teammate": {"macro_f1": 0.7296}}))
+                             "training_report": {"macro_f1": 0.7296}}))
     monkeypatch.setenv("EM_DETECTOR_RESULTS", str(f))
     monkeypatch.setenv("EM_AGENT_RESULTS", str(tmp_path / "absent.json"))
     d = app_client.get("/v1/platform/results", headers=OPR).json()
-    assert d["detector"]["macro_f1"] == 0.71 and d["detector"]["teammate"]["macro_f1"] == 0.7296
+    assert d["detector"]["macro_f1"] == 0.71 and d["detector"]["training_report"]["macro_f1"] == 0.7296
     assert d["available"] is False                      # no agent evaluation file: the detector section still shows
 
 
@@ -222,3 +222,13 @@ def test_try_says_when_the_stream_service_is_unreachable(tmp_path):
     c = _replay_client(tmp_path, "http://127.0.0.1:9")
     r = c.post("/v1/platform/try", json={"house": "house_02", "fault": "meter_frozen"}, headers=OPR)
     assert r.status_code == 503 and "unreachable" in r.json()["detail"]
+
+
+def test_no_screen_names_a_teammate():
+    """One team voice on the platform (jury plan Task 4): credits live in the README and the report."""
+    import re
+    static = Path(__file__).resolve().parents[1] / "energymind_agent" / "service" / "static" / "platform"
+    hits = [f"{p.name}:{i}" for p in static.rglob("*") if p.suffix in (".js", ".html")
+            for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+            if re.search(r"teammate|ML owner|ML team|their detector", line, re.I)]
+    assert not hits, hits

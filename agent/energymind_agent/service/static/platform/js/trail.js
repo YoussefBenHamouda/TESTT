@@ -1,4 +1,5 @@
 // The audit trail of one incident, every recorded step told in words (the log itself is hash-chained on the server).
+import { marker } from "./goals.js";
 
 import { esc, causeName, lawName, checkName, actionName, toolSentence } from "./words.js";
 
@@ -54,6 +55,6 @@ export function sentence(e) {
 export function trailHtml(events) {
   const rows = (events || []).map((e) => [e, sentence(e)]).filter(([, s]) => s);
   if (!rows.length) return "";
-  return `<details class="trail"><summary>The audit trail (${rows.length} recorded steps)</summary>
+  return `<details class="trail"><summary>The audit trail (${rows.length} recorded steps) ${marker(2)}</summary>
     <ol class="list">${rows.map(([e, s]) => `<li><span class="note">${esc(String(e.ts || "").slice(11, 19))}</span> ${s}</li>`).join("")}</ol></details>`;
 }

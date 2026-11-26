@@ -4,6 +4,7 @@
 import { get, post, ApiError } from "./api.js";
 import { esc, toolSentence, causeName, lawName, checkName, actionName, LABELS, pct } from "./words.js";
 import { trailHtml } from "./trail.js";
+import { marker } from "./goals.js";
 
 const turnFrom = (t) => ({
   n: t.n, tool: t.tool, args: t.args || {}, ok: t.ok !== false, error: t.error || "",
@@ -77,12 +78,12 @@ export function createStage(root, { onLook, onDecided }) {
     const others = (detail.verdicts || []).filter((x) => x.node_id !== v.node_id).length;
     const opened = detail.origin === "physics" ? "a broken physical law" : "the detector";
     return `<header class="subject">
-      <h2>${esc(v.node_id || "")}</h2>
+      <h2>${esc(v.node_id || "")} ${marker(1)}</h2>
       <p class="said">Opened by ${opened}${v.label ? `: it reads <b>${esc(LABELS[v.label] || v.label)}</b>${v.confidence != null ? ` at ${pct(v.confidence)}` : ""}` : ""}.
         ${others ? `${others} other house${others === 1 ? "" : "s"} alarmed in the same window.` : ""}</p>${detectorHtml(v)}</header>`;
   };
 
-  // the v3 detector's own account of the verdict: the types it flagged, its SHAP reasons in the teammate's words, and
+  // the v3 detector's own account of the verdict: the types it flagged, its SHAP reasons in the model's own words, and
   // its suggested action, which is shown only: the agent investigates and the policy decides
   const detectorHtml = (v) => {
     const d = (v.window || {}).detector;
@@ -90,7 +91,7 @@ export function createStage(root, { onLook, onDecided }) {
     const why = String(v.explanation || "").split("; ").filter(Boolean).slice(0, 3);
     return `<div class="detector-said">
       <p class="note">The model flagged <b>${esc((d.types || []).map((t) => t.replaceAll("_", " ")).join(" and "))}</b>.</p>
-      ${why.length ? `<p class="note">Why, by its SHAP attribution:</p><ul class="list">${why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+      ${why.length ? `<p class="note">Why, by its SHAP attribution: ${marker(2)}</p><ul class="list">${why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
       ${d.suggests ? `<p class="note">The detector suggests: ${esc(d.suggests)} <i>(shown only: the policy decides)</i></p>` : ""}
     </div>`;
   };
@@ -130,7 +131,7 @@ export function createStage(root, { onLook, onDecided }) {
     const mine = (p.proposed_actions || []).filter((a) => pending.has(a.action_hash));
     return `<div class="gate" id="gate">
       <section><h3>1. The claim check</h3>${claim}</section>
-      <section><h3>2. The policy decides, not the model</h3><ul class="actions">${acts}</ul></section>
+      <section><h3>2. The policy decides, not the model ${marker(3)}</h3><ul class="actions">${acts}</ul></section>
       <section class="you"><h3>3. You decide</h3>
         ${mine.length ? mine.map((a) => `<p>${esc(actionName(a.action))} on ${esc(a.scope?.node_id || "")}</p>
           <div class="decide"><button class="approve" data-dec="approved" data-h="${a.action_hash}">Approve<kbd>A</kbd></button>
@@ -170,7 +171,7 @@ export function createStage(root, { onLook, onDecided }) {
   const explanationHtml = () => {
     const ex = (detail.resource?.proposal || {}).explanation;
     if (!ex?.text) return "";
-    return `<section><h2>The explanation for the operator</h2><p class="thought">${esc(ex.text)}</p></section>`;
+    return `<section><h2>The explanation for the operator ${marker(2)}</h2><p class="thought">${esc(ex.text)}</p></section>`;
   };
 
   const render = () => {

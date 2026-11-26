@@ -297,3 +297,20 @@ p.tag-you { display: block; padding: var(--s2) var(--s3); margin: var(--s3) 0; }
 .tryit-list .note { display: block; margin-top: 2px; }
 .revealed { background: var(--human-tint); border-left: 3px solid var(--human); padding: var(--s3) var(--s4); }
 .revealed h2 { color: var(--human); }
+
+/* ---------------------------------------------------------------- the four challenge goals and the guide */
+.goal-mark { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
+  padding: 0; margin-left: var(--s1); border-radius: 50%; border: 1.5px solid var(--cable); background: var(--sheet);
+  color: var(--cable); font-size: 11px; font-weight: 700; line-height: 1; vertical-align: middle; cursor: help; }
+.goal-mark:hover, .goal-mark:focus-visible { background: var(--cable); color: var(--sheet); }
+.goal-card, .guide { position: absolute; z-index: 50; max-width: 360px; background: var(--sheet); color: var(--ink);
+  border: 1px solid var(--ink); border-radius: var(--radius-sheet); padding: var(--s4); font-size: var(--fs-1);
+  box-shadow: 0 8px 24px rgba(22, 35, 45, .18); }
+.goal-card h3 { font-size: var(--fs-2); margin: 0 0 var(--s2); }
+.goal-card p { margin: 0 0 var(--s2); }
+.goal-n { font-size: var(--fs-0); color: var(--cable); font-weight: 650; text-transform: uppercase; letter-spacing: .04em;
+  margin: 0 0 var(--s2); }
+.guide { position: fixed; right: var(--s5); bottom: var(--s5); max-width: 420px; }
+.guide-buttons { display: flex; gap: var(--s2); justify-content: flex-end; margin-top: var(--s3); }
+.guide-target { outline: 3px solid var(--probe); outline-offset: 4px; border-radius: var(--radius-sheet); }
+.guide-link { margin-left: var(--s4); }

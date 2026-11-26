@@ -8,7 +8,7 @@
 2. Score: only then the test labels decide. Per type: step precision / recall / F1 and events found (an event is
    found when one of its steps on its house has its type active). Detection: any anomaly per step. A false alarm is a
    run of consecutive alarm steps on a house with no labelled step in it, per house-day. Types the model disables are
-   named, never scored as 0. The teammate's reported test scores are shown beside ours.
+   named, never scored as 0. The scores reported at training are shown beside ours.
 """
 from __future__ import annotations
 
@@ -109,13 +109,13 @@ def main() -> None:
     truth = read_v3_labels(cfg, splits=("labels_test.csv",))               # 2. only now the labels
     s = score_steps(pred, truth, types=list(mcfg["labels"]), disabled=list(mcfg.get("disabled_labels") or []))
     report = {"dataset": cfg["name"], "model": mcfg["model"], "blocks": [b for b, _, _ in blocks],
-              "houses": int(pred["house_id"].nunique()), **s, "teammate": mcfg.get("test_scores"),
+              "houses": int(pred["house_id"].nunique()), **s, "training_report": mcfg.get("test_scores"),
               "note": "computed by our scripts from the platform's own streaming runtime on v3's test blocks; labels "
                       "opened only after every step was scored. Simulated feeder, injected anomalies: not field "
                       "performance."}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(report, indent=1, default=str), encoding="utf-8", newline="\n")
-    print(f"macro F1 {s['macro_f1']:.3f} (teammate {mcfg['test_scores']['macro_f1']}), detect P {s['detect']['precision']:.3f}"
+    print(f"macro F1 {s['macro_f1']:.3f} (training report {mcfg['test_scores']['macro_f1']}), detect P {s['detect']['precision']:.3f}"
           f" R {s['detect']['recall']:.3f}, false alarms {s['false_alarms_per_house_day']:.3f}/house-day -> {OUT}")
 
 
