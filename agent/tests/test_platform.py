@@ -370,3 +370,19 @@ def test_publishing_when_the_library_is_down_says_so(tmp_path):
     r = c.post("/v1/platform/noosphere/candidates/K-1", json={"decision": "approve", "scope": "equipment:smart-3ph"},
                headers=OPR)
     assert r.status_code == 503 and "unreachable" in r.json()["detail"]
+
+
+def test_the_library_shows_each_card_once_in_its_latest_state(tmp_path, monkeypatch):
+    # the library's change log has a line per change: published, then revoked. The page shows the card once, revoked.
+    import httpx
+    log = [{"case_id": "C-1", "status": "approved", "reason": ""}, {"case_id": "C-2", "status": "approved", "reason": ""},
+           {"case_id": "C-1", "status": "revoked", "reason": "duplicate"}]
+
+    class Log(_Resp):
+        def raise_for_status(self):
+            return None
+
+    monkeypatch.setattr(httpx, "get", lambda url, **kw: Log(200, log))
+    c = _noo_client(tmp_path, cases_url="http://cases.test")
+    cards = c.get("/v1/platform/noosphere", headers=OPR).json()["cards"]
+    assert [(x["case_id"], x["status"]) for x in cards] == [("C-1", "revoked"), ("C-2", "approved")]

@@ -332,7 +332,10 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
         try:
             resp = httpx.get(settings.cases_url.rstrip("/") + "/v1/cases/events", timeout=live["probe_timeout_s"])
             resp.raise_for_status()
-            return {"available": True, "cards": resp.json(), "retrievals": retrievals}
+            latest: dict = {}                   # the library's change log: one line per change; keep each card's last
+            for e in resp.json():
+                latest[e.get("case_id")] = e      # dicts keep first-seen order, so a card stays where it first appeared
+            return {"available": True, "cards": list(latest.values()), "retrievals": retrievals}
         except Exception as exc:  # noqa: BLE001 - the page says why, it never shows an empty library as the truth
             return {"available": False, "why": f"case library unreachable ({type(exc).__name__})", "cards": [],
                     "retrievals": retrievals}
