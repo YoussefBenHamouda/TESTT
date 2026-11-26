@@ -72,11 +72,14 @@ Anti-goals
 ## 5. Design
 
 ### 5.1 Never idle (J1)
-- **Stream without waiting.** A new stream mode posts each event when the (accelerated) clock reaches it and does not
-  wait for its investigation; at most `max_in_flight` investigations (default 3) run at once, further events queue
-  and the page shows them as "waiting for the model". Time speed is configurable (default: one data day in ~2 min,
-  so the 7 events of test block 3 arrive within ~30 min), scoring runs ahead in the background so the first alarm
-  arrives within a minute of starting.
+- **Detection shows at once, the agent works through it.** Scoring runs ahead in the background, day by day, so the
+  first alarm arrives within a minute. Every alarm the detector raises appears at once on the feeder and in the
+  incident list as "detected, waiting for the agent" (the detector's verdict, its types and SHAP reasons visible);
+  the agent investigates them one at a time, its turns appearing as they land.
+  Why not parallel investigations (revised during planning, 2026-11-26): on the free tier every investigation shares
+  the same 8k tokens/min, so parallel cases each run slower with no gain in throughput; and the feeder maps data time
+  onto the live clock with one offset while the policy refuses evidence older than 15 min, so each case is mounted at
+  "now" when it starts, which parallel cases would move under each other.
 - **Finished cases stay.** The live stack keeps its store between restarts (it already does; the demo stack must
   not start from a wiped folder). Before a demo, a warm-up run fills it. The incident list shows finished cases with
   their time ("investigated 26 Nov, 14:02"), newest first, so a visitor always has complete stories to open.
@@ -90,8 +93,8 @@ Anti-goals
   runs fast enough (the builder measures; under ~30 s it is in).
 - On submit: the injector applies the fault to that house's readings over the next hours of the stream's data time
   with the teammate's own injection functions, writes the result as an overlay that both the feeder and the
-  detector read (one place, two readers), and the stream scores it like any data. The visitor's case jumps the
-  queue (highest priority) so it starts at once.
+  detector read (one place, two readers), and the stream scores it like any data. The visitor's case goes
+  next in line, after the investigation running now.
 - The case is labelled "injected by you: frozen meter on house_07 at 14:05" everywhere it appears, and after the
   decision the page shows whether the detector and the agent named it right (the injector knows the truth; it is
   revealed only after the agent's proposal, as for the measured results).
@@ -138,7 +141,8 @@ Anti-goals
 - Approach A; the free Groq tier; the jury sees the demo video, the live pitch and the GitHub repo (no hosting).
 
 ## 7. Claude's calls (check while reading)
-- At most 3 investigations in flight; visitor injections jump the queue; one visitor injection at a time.
+- One investigation at a time (see 5.1 for why); detections queue visibly; a visitor injection goes next in line;
+  one visitor injection at a time.
 - Injected faults use the teammate's own injection functions (credited in the report, not on screen).
 - The truth of an injected case is shown only after the agent's proposal.
 - Peer sites are drawn and labelled as a design, never animated as if live.
