@@ -327,7 +327,7 @@ class StreamDriver:
         keep = int(self.s["windows_posted_per_node"])
         gap, margin = int(self.s["max_gap_steps"]), timedelta(minutes=float(self.s["event_margin_minutes"]))
         w = self.s["wait"]
-        settled_states, wait_s = set(w["settled"]), float(w["wait_s"])
+        settled_states, wait_s, poll_s = set(w["settled"]), float(w["wait_s"]), float(w["poll_s"])
         tz = ZoneInfo(self.tz)
         self.investigation_times: list[float] = []
         queue: list[Event] = []
@@ -475,8 +475,17 @@ class StreamDriver:
                                          "injected": sorted(injected)},
                              "queue": [e.summary() for e in queue],
                              "current": current["event"].summary() if current else None})
-            if spent < step_s:
-                self.ports.sleep(step_s - spent)
+            # the rest of the tick: while a case runs, look at it every poll, so its time is measured to the poll
+            # (not to the tick) and the next waiting alarm starts as soon as it settles
+            left = step_s - spent
+            while left > 0:
+                nap = min(left, poll_s) if current else left
+                self.ports.sleep(nap)
+                left -= nap
+                if current:
+                    check_current()
+                    if current is None:
+                        break
             t += self.step
         return reports
 

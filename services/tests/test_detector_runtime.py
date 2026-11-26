@@ -451,7 +451,7 @@ def test_a_separate_alarm_waits_until_the_running_case_settles():
     d, fp = driver({("house_01", 1): "measurement_problem", ("house_03", 6): "physical_event"},
                    states={"INV-house_01": "investigating"})
     _long_wait(d)
-    fp.settle_after = {"INV-house_01": 9}
+    fp.settle_after = {"INV-house_01": 600}                # still running when house_03 alarms (looked at every poll)
     seen = []
     d.clock_mode(D0, D0 + 14 * STEP, on_progress=seen.append)
     assert [b["verdict"]["node_id"] for b in fp.verdicts] == ["house_01", "house_03"]
@@ -545,3 +545,17 @@ def test_a_visitors_fault_during_an_ongoing_fault_is_not_suppressed():
     fp.settle_after = {"INV-house_01": 2}
     reports = d.clock_mode(D0, D0 + 16 * STEP, injections=_Visitor("house_01", 7))
     assert [r["injected"] for r in reports] == [None, "inj-1"]
+
+
+def test_a_case_that_settles_at_once_is_measured_short_and_frees_the_clock():
+    # review finding: the time was measured once per tick, so it could never fall below the pace itself
+    d, fp = driver({("house_01", 1): "measurement_problem", ("house_03", 2): "physical_event"},
+                   states={"INV-house_01": "investigating", "INV-house_03": "investigating"})
+    _long_wait(d)
+    fp.settle_after = {"INV-house_01": 1, "INV-house_03": 1}       # settled at the first look
+    d.clock_mode(D0, D0 + 6 * STEP)
+    poll = d.s["wait"]["poll_s"]
+    assert d.investigation_times and d.investigation_times[0] <= poll + 1
+    # the second case started right after the first settled, not a whole default pace (400 s) later
+    t0, t1 = (datetime.fromisoformat(m["live_t0"]) for m in fp.mounts[:2])
+    assert (t1 - t0).total_seconds() < 400

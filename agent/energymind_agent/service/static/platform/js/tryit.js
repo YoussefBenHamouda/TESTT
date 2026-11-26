@@ -8,7 +8,8 @@ import { esc } from "./words.js";
 const STATUS = {
   queued: "Queued: it goes in after the case under investigation.",
   injecting: "Writing the fault into the readings and scoring them.",
-  investigating: "Detected. The agent is investigating it.",
+  "waiting for the clock": "Written into the readings just ahead of the clock: the detector scores it when the clock gets there.",
+  investigating: "Detected. It is the agent's next case, or its case now.",
   "waiting for the agent's proposal": "Detected. The agent is investigating it.",
   "not flagged by the detector": "Our detector did not flag it: no case was opened.",
   done: "Done.",
@@ -28,7 +29,7 @@ export function createTryIt(root, { houses, onChange }) {
     if (!box) return;
     box.innerHTML = mine.length ? `<ol class="tryit-list">${mine.map((r) => `<li data-status="${esc(r.status)}">
         <b>${describe(r)}</b>, readings of ${esc(String(r.data_start).slice(5, 16).replace("T", " "))}
-        <span class="note">${esc(STATUS[r.status] || r.status)}${r.error ? ` ${esc(r.error)}` : ""}</span></li>`).join("")}</ol>` : "";
+        <span class="note">${esc(STATUS[r.status] || (r.status.startsWith("stopped") ? "Stopped: the stream stopped before its case was investigated." : r.status))}${r.error ? ` ${esc(r.error)}` : ""}</span></li>`).join("")}</ol>` : "";
   };
 
   const render = () => {
