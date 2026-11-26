@@ -168,6 +168,32 @@ export function createStage(root, { onLook, onDecided }) {
     </section>`;
   };
 
+  // challenge goal 4: once the case is decided, a person records what the cause really was; it becomes a candidate
+  // card that a reviewer may publish to the case library (Noosphere page). Never before the agent has proposed.
+  const recordHtml = () => {
+    const res = detail.resource || {}, p = res.proposal;
+    if (!p || (res.pending_approval_action_hashes || []).length) return "";
+    const done = (detail.trace || []).find((e) => e.type === "outcome_reviewed");
+    if (done) {
+      return `<section class="record"><h2>The true cause ${marker(4)}</h2>
+        <p>Recorded: <b>${esc(causeName(done.verified_cause))}</b> (${esc(done.source)}). A candidate card went to the case
+          library; a reviewer publishes it on the <a href="#noosphere">Noosphere</a> page.</p></section>`;
+    }
+    const hyps = (p.hypotheses || []).slice().sort((a, b) => (a.status === "supported" ? 0 : a.status === "open" ? 1 : 2)
+      - (b.status === "supported" ? 0 : b.status === "open" ? 1 : 2));
+    const kinds = [...new Set(hyps.map((h) => h.kind))];
+    return `<section class="record"><h2>Record the true cause ${marker(4)}</h2>
+      <p class="note">What did the inspection or your own judgement find? It becomes a card other sites can retrieve as a
+        hint once a reviewer publishes it. No house and no time leave this site.</p>
+      <form class="form-row" id="recordForm">
+        <label>The cause <select id="recCause">${kinds.map((k) => `<option value="${esc(k)}">${esc(causeName(k))}</option>`).join("")}</select></label>
+        <label>Found by <select id="recSource"><option value="inspection">an inspection</option>
+          <option value="operator">operator judgement</option></select></label>
+        <button class="primary">Record</button>
+      </form>
+      <p class="note" id="recOut"></p></section>`;
+  };
+
   const explanationHtml = () => {
     const ex = (detail.resource?.proposal || {}).explanation;
     if (!ex?.text) return "";
@@ -180,7 +206,7 @@ export function createStage(root, { onLook, onDecided }) {
     root.innerHTML = `${subjectHtml()}${injectionHtml()}
       <section><h2>How the agent investigated</h2>
         <ol class="turns" id="turns">${list.map((t) => turnHtml(t)).join("")}</ol></section>
-      ${conclusionHtml()}${gateHtml()}${explanationHtml()}${trailHtml(detail.trace)}`;
+      ${conclusionHtml()}${gateHtml()}${recordHtml()}${explanationHtml()}${trailHtml(detail.trace)}`;
     wire();
   };
 
@@ -188,6 +214,19 @@ export function createStage(root, { onLook, onDecided }) {
     root.querySelectorAll("button[data-dec]").forEach((b) => b.onclick = () => decide(b.dataset.h, b.dataset.dec));
     const ask = root.querySelector("#ask");
     if (ask) ask.onsubmit = (ev) => { ev.preventDefault(); askAgent(); };
+    const rec = root.querySelector("#recordForm");
+    if (rec) rec.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const out = root.querySelector("#recOut");
+      try {
+        await post(`/v1/platform/incidents/${encodeURIComponent(id)}/outcome`, {
+          verified_cause: root.querySelector("#recCause").value, source: root.querySelector("#recSource").value });
+        out.innerHTML = `<span class="state-ok">Recorded. A candidate card waits for review on the Noosphere page.</span>`;
+        setTimeout(load, 600);
+      } catch (e) {
+        out.innerHTML = `<span class="state-bad">${e instanceof ApiError && e.status === 403 ? "Recording needs the operator key." : esc(e.message)}</span>`;
+      }
+    };
   };
 
   const note = (html) => { const n = root.querySelector("#gateNote"); if (n) n.innerHTML = html; };

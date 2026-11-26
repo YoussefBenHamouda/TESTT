@@ -106,7 +106,7 @@ def _url(settings, port: dict) -> str | None:
 
 
 def build_router(engine, store, audit, settings, require, ports, cfg_path: str | None = None,
-                 scope=None, bus=None, role_of=None) -> APIRouter:
+                 scope=None, bus=None, role_of=None, record_outcome=None) -> APIRouter:
     pcfg = load_platform_config(cfg_path or settings.platform_config_path)
     live = pcfg["live"]
     r = APIRouter()
@@ -423,6 +423,30 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
     @r.post("/v1/platform/replay/stop", dependencies=read)
     def replay_stop():
         return _replay("POST", "/v1/replay/stop")
+
+    # ---------------- record the true cause of a decided case: a candidate card (challenge goal 4) ----------------
+    @r.post("/v1/platform/incidents/{investigation_id}/outcome", dependencies=[Depends(require("operator"))])
+    def record_cause(investigation_id: str, body: dict):
+        import secrets
+        from datetime import datetime, timezone
+
+        import energymind_contracts as c
+        state = engine.snapshot(investigation_id) if record_outcome else None
+        if not record_outcome:
+            raise HTTPException(503, "recording outcomes is not available on this service")
+        if state is None or state.get("proposal") is None:
+            raise HTTPException(409, "the agent has not proposed yet: a cause is recorded once the case is decided")
+        prop = c.Proposal.model_validate(state["proposal"])
+        evidence = list(prop.evidence_ids) or sorted((state.get("evidence") or {}).keys())[:1]
+        try:
+            out = c.ReviewedOutcome(outcome_id=f"O-{secrets.token_hex(4)}", incident_id=prop.incident_id,
+                                    incident_version=prop.incident_version, verified_cause=body.get("verified_cause"),
+                                    evidence_ids=evidence, reviewer_id="operator",
+                                    source=body.get("source") or "operator",
+                                    decided_at=datetime.now(timezone.utc))
+        except Exception as exc:  # noqa: BLE001 - a cause the contract does not know, a bad source
+            raise HTTPException(422, f"not a recordable outcome: {exc}"[:300]) from None
+        return record_outcome(investigation_id, out)
 
     # ---------------- Try it: a visitor's fault on one house (the stream service injects and scores it) ----------------
     @r.post("/v1/platform/try", dependencies=read, status_code=202)

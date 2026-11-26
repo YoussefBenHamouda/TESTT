@@ -343,3 +343,9 @@ p.tag-you { display: block; padding: var(--s2) var(--s3); margin: var(--s3) 0; }
 .strip .mark[data-k="flagged"] { background: var(--fault-tint); border-bottom-color: var(--fault); }
 .strip .mark[data-k="injected"] { background: var(--human-tint); border-bottom-color: var(--human); }
 .strip-axis { display: flex; justify-content: space-between; font-size: var(--fs-0); color: var(--ink-3); margin-top: 2px; }
+
+/* ---------------------------------------------------------------- record the true cause (goal 4) */
+.record { border-left: 3px solid var(--cable); padding-left: var(--s4); }
+.record .form-row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: end; }
+.record label { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-0); color: var(--ink-2); }
+.record select { padding: var(--s1) var(--s2); border: 1px solid var(--rule); border-radius: var(--radius-control); background: var(--sheet); }

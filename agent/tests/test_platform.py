@@ -276,3 +276,22 @@ def test_the_live_stream_status_reaches_the_page_with_its_clock(tmp_path, monkey
     monkeypatch.setattr(httpx, "request", lambda method, url, **kw: _Resp(200, status))
     got = _replay_client(tmp_path, "http://replay.test").get("/v1/platform/replay", headers=OPR).json()
     assert got["pace"] == "fast" and got["summary"]["power_kw"] == {"house_01": 1.2} and len(got["strip"]) == 1
+
+
+# ---------------------------------------------------------------- record the true cause (live clock plan Task 4)
+def test_recording_the_true_cause_makes_a_candidate_card(app_client):
+    app_client.post("/v1/verdicts", json=verdict_body(), headers=DET)
+    inv = app_client.get("/v1/platform/incidents", headers=OPR).json()[0]["investigation_id"]
+    r = app_client.post(f"/v1/platform/incidents/{inv}/outcome",
+                        json={"verified_cause": "sensor_bias", "source": "operator"}, headers=OPR)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["candidate"]["verified_cause"] == "sensor_bias" and "house" not in json.dumps(body["candidate"])
+    trail = app_client.get("/v1/platform/events?after=0", headers=OPR).json()["events"]
+    assert any(e["type"] == "outcome_reviewed" and e["verified_cause"] == "sensor_bias" for e in trail)
+
+
+def test_recording_before_a_proposal_is_refused(app_client):
+    r = app_client.post("/v1/platform/incidents/INV-none-1/outcome",
+                        json={"verified_cause": "sensor_bias", "source": "operator"}, headers=OPR)
+    assert r.status_code == 409 and "has not proposed yet" in r.json()["detail"]

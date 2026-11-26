@@ -317,8 +317,9 @@ def create_app(settings: Settings, *, ports: Ports, clock=None, policy=None, llm
         cases_port = HttpCasesPort(settings.cases_url, timeout_s=settings.http_timeout_s,
                                    headers={"X-API-Key": settings.cases_curation_key.get_secret_value()})
 
-    @app.post("/v1/investigations/{investigation_id}/outcome")
-    def outcome(investigation_id: str, body: c.ReviewedOutcome, _: str = Depends(require("approvals"))):
+    def record_outcome(investigation_id: str, body: c.ReviewedOutcome) -> dict:
+        """A cause verified by a person becomes a candidate card for the case library (challenge goal 4); used by the
+        approval service's route and by the platform's 'Record the true cause'."""
         from ..coordination.curation import CurationRefused, curate
         state = engine.snapshot(investigation_id)
         if state is None or state.get("proposal") is None:
@@ -332,6 +333,10 @@ def create_app(settings: Settings, *, ports: Ports, clock=None, policy=None, llm
                       "verified_cause": body.verified_cause, "source": body.source, "candidate_id": cand.candidate_id})
         submitted = cases_port.submit(cand) if cases_port else {"status": "not_submitted: no case library configured"}
         return {"candidate": cand.model_dump(mode="json"), "library": submitted}
+
+    @app.post("/v1/investigations/{investigation_id}/outcome")
+    def outcome(investigation_id: str, body: c.ReviewedOutcome, _: str = Depends(require("approvals"))):
+        return record_outcome(investigation_id, body)
 
     # ---------------- quality effects (report Table 15) ----------------
     @app.get("/v1/quality")
@@ -353,7 +358,7 @@ def create_app(settings: Settings, *, ports: Ports, clock=None, policy=None, llm
         from .platform import build_router as platform_router
         app.include_router(operator_router(engine, store, settings, require, cfg))
         app.include_router(platform_router(engine, store, audit, settings, require, ports, scope=scope, bus=bus,
-                                           role_of=role_of))
+                                           role_of=role_of, record_outcome=record_outcome))
 
     # ---------------- test bench (dev / demo only) ----------------
     if settings.testbench:
