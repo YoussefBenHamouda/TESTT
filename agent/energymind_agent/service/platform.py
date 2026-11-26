@@ -481,6 +481,16 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
                       "scope": body.get("scope") or "", "reviewer": "operator"})
         return out
 
+    @r.post("/v1/platform/noosphere/cards/{case_id}/revoke", dependencies=[Depends(require("operator"))])
+    def revoke_card(case_id: str, body: dict):
+        """A published card withdrawn (wrong, outdated, a duplicate): retrieval stops returning it at once."""
+        reason = str(body.get("reason") or "").strip()
+        if not reason:
+            raise HTTPException(422, "revoking a card needs a reason")
+        out = _library("POST", f"/v1/cases/{case_id}/revoke", {"reason": reason})
+        audit.append({"type": "card_revoked", "case_id": case_id, "reason": reason, "reviewer": "operator"})
+        return out
+
     # ---------------- record the true cause of a decided case: a candidate card (challenge goal 4) ----------------
     @r.post("/v1/platform/incidents/{investigation_id}/outcome", dependencies=[Depends(require("operator"))])
     def record_cause(investigation_id: str, body: dict):

@@ -341,6 +341,30 @@ def test_publishing_goes_through_the_library_with_the_reviewer_key(tmp_path, mon
     assert sent[0][3] == "k-rev"
 
 
+def test_revoking_a_card_goes_through_the_library_and_is_audited(tmp_path, monkeypatch):
+    import httpx
+    sent = []
+
+    def fake(method, url, **kw):
+        sent.append((method, url, kw.get("json"), (kw.get("headers") or {}).get("X-API-Key")))
+        return _Resp(200, {"case_reference": {"case_id": "C-1", "status": "revoked"}})
+
+    monkeypatch.setattr(httpx, "request", fake)
+    c = _noo_client(tmp_path, cases_url="http://cases.test")
+    r = c.post("/v1/platform/noosphere/cards/C-1/revoke", json={"reason": "duplicate of C-2"}, headers=OPR)
+    assert r.status_code == 200, r.text
+    assert sent[0] == ("POST", "http://cases.test/v1/cases/C-1/revoke", {"reason": "duplicate of C-2"}, "k-rev")
+    trail = c.get("/v1/platform/events?after=0", headers=OPR).json()["events"]
+    assert any(e["type"] == "card_revoked" and e["case_id"] == "C-1" and e["reason"] == "duplicate of C-2"
+               for e in trail)
+
+
+def test_revoking_needs_a_reason_and_the_operator(tmp_path):
+    c = _noo_client(tmp_path, cases_url="http://cases.test")
+    assert c.post("/v1/platform/noosphere/cards/C-1/revoke", json={"reason": "  "}, headers=OPR).status_code == 422
+    assert c.post("/v1/platform/noosphere/cards/C-1/revoke", json={"reason": "x"}).status_code == 401
+
+
 def test_publishing_when_the_library_is_down_says_so(tmp_path):
     c = _noo_client(tmp_path, cases_url="http://127.0.0.1:9")
     r = c.post("/v1/platform/noosphere/candidates/K-1", json={"decision": "approve", "scope": "equipment:smart-3ph"},

@@ -111,8 +111,11 @@ export async function render(node) {
       <section class="sheet">
         <h2>This site's case library, live</h2>
         ${d.library?.available === false ? `<p class="note">${esc(d.library.why || "")}</p>` : ""}
-        <ul class="list">${cards.map((c) => `<li><b>${esc(causeName(c.verified_cause))}</b> on ${esc(c.equipment_class || "")},
-          ${esc(c.status)}, scope ${esc(c.scope)}, valid until ${day(c.valid_until)}</li>`).join("")
+        <ul class="list card-list">${cards.map((c) => `<li data-case="${esc(c.case_id)}"><b>${esc(causeName(c.verified_cause))}</b> on ${esc(c.equipment_class || "")},
+          ${esc(c.status)}, scope ${esc(c.scope)}, valid until ${day(c.valid_until)}
+          <span class="note">${esc(c.case_id)}${c.status === "revoked" && c.reason ? `: ${esc(c.reason)}` : ""}</span>
+          ${c.status === "approved" ? `<div class="form-row"><label>Why withdraw it <input class="why" placeholder="wrong, outdated, a duplicate"></label>
+            <button data-revoke>Revoke</button></div><p class="note out"></p>` : ""}</li>`).join("")
           || "<li>No reviewed case yet. A case an operator reviews becomes a card here.</li>"}</ul>
       </section>
       <section class="sheet">
@@ -122,6 +125,21 @@ export async function render(node) {
     </div>
 
     ${packageHtml(d.package)}`;
+  node.querySelectorAll(".card-list li[data-case] button[data-revoke]").forEach((b) => {
+    b.onclick = async () => {
+      const li = b.closest("li"), out = li.querySelector(".out"), why = li.querySelector(".why").value.trim();
+      if (!why) { out.innerHTML = `<span class="state-bad">Say why the card is withdrawn.</span>`; return; }
+      b.disabled = true;
+      try {
+        await post(`/v1/platform/noosphere/cards/${encodeURIComponent(li.dataset.case)}/revoke`, { reason: why });
+        out.innerHTML = `<span class="state-ok">Revoked: the agent no longer retrieves it.</span>`;
+        setTimeout(() => render(node), 700);
+      } catch (e) {
+        b.disabled = false;
+        out.innerHTML = `<span class="state-bad">${e instanceof ApiError && e.status === 403 ? "Revoking needs the operator key." : esc(e.message)}</span>`;
+      }
+    };
+  });
   node.querySelectorAll(".review-list li[data-id]").forEach((li) => li.querySelectorAll("button[data-d]").forEach((b) => {
     b.onclick = async () => {
       const out = li.querySelector(".out");
