@@ -90,3 +90,27 @@ def test_the_admin_key_is_required(monkeypatch):
     c = client(monkeypatch, FakeDriver())
     assert c.get("/v1/replay").status_code == 401
     assert c.post("/v1/replay/start", json={"from": "a", "to": "b"}, headers={"X-API-Key": "nope"}).status_code == 401
+
+
+class RecordingDriver(FakeDriver):
+    def events_mode(self, start, end, *a, **k):
+        self.range = (str(start), str(end))
+        return super().events_mode(start, end, *a, **k)
+
+
+LIVE = {"from": "2018-02-12T00:00", "to": "2018-02-26T00:00"}
+
+
+def test_an_empty_start_streams_the_declared_live_range(monkeypatch):
+    d = RecordingDriver(events=1)
+    monkeypatch.setenv("EMS_ADMIN_KEY", "admin-k")
+    c = TestClient(create_app(driver_factory=lambda: d, live_range=LIVE))
+    assert c.post("/v1/replay/start", json={}, headers=KEY).status_code == 202
+    wait_state(c, "done")
+    assert d.range == ("2018-02-12 00:00:00", "2018-02-26 00:00:00")
+
+
+def test_replay_status_names_the_live_range(monkeypatch):
+    monkeypatch.setenv("EMS_ADMIN_KEY", "admin-k")
+    c = TestClient(create_app(driver_factory=lambda: FakeDriver(), live_range=LIVE))
+    assert c.get("/v1/replay", headers=KEY).json()["live_range"] == LIVE

@@ -23,8 +23,8 @@ RECENT = 20                      # last event reports kept for the status page (
 
 
 class StartIn(BaseModel):
-    start: str = Field(alias="from")
-    end: str = Field(alias="to")
+    start: str | None = Field(default=None, alias="from")     # None: the dataset's declared live range
+    end: str | None = Field(default=None, alias="to")
     nodes: list[str] | None = None
     limit: int | None = Field(default=None, ge=1)
 
@@ -43,18 +43,29 @@ def default_driver():
     return StreamDriver(plugin, source, http_ports(), rt["stream"], tz, step=step)
 
 
+def declared_live_range() -> dict | None:
+    """The range the platform streams live by default (dataset config `replay.live_range`, e.g. a v3 test block)."""
+    from ..settings import load_dataset_config
+    return (load_dataset_config().get("replay") or {}).get("live_range")
+
+
 class Runner:
-    def __init__(self, driver_factory: Callable):
-        self.factory, self.lock = driver_factory, threading.Lock()
+    def __init__(self, driver_factory: Callable, live_range: dict | None = None):
+        self.factory, self.lock, self.live_range = driver_factory, threading.Lock(), live_range
         self.state: dict = {"state": "idle", "events_total": None, "events_done": 0, "recent": [], "error": None,
                             "started_at": None, "finished_at": None, "range": None}
         self._stop = threading.Event()
 
     def status(self) -> dict:
         with self.lock:
-            return {**self.state, "recent": list(self.state["recent"])}
+            return {**self.state, "recent": list(self.state["recent"]), "live_range": self.live_range}
 
     def start(self, body: StartIn) -> dict:
+        if body.start is None or body.end is None:
+            if not self.live_range:
+                raise HTTPException(422, "give from and to: the dataset declares no replay.live_range")
+            body = StartIn(**{"from": body.start or self.live_range["from"], "to": body.end or self.live_range["to"],
+                              "nodes": body.nodes, "limit": body.limit})
         with self.lock:
             if self.state["state"] in ("starting", "running", "stopping"):
                 raise HTTPException(409, "a replay is already running: stop it first")
@@ -98,9 +109,10 @@ class Runner:
             self.state.update(state=final, error=err, finished_at=datetime.now(timezone.utc).isoformat())
 
 
-def create_app(driver_factory: Callable | None = None) -> FastAPI:
+def create_app(driver_factory: Callable | None = None, live_range: dict | None = None) -> FastAPI:
     app = FastAPI(title="EnergyMind replay service (the ML team's detector output into the agent)")
-    runner = Runner(driver_factory or default_driver)
+    runner = Runner(driver_factory or default_driver,
+                    live_range if live_range is not None or driver_factory else declared_live_range())
     admin = [Depends(key_guard("EMS_ADMIN_KEY"))]
 
     @app.get("/healthz")

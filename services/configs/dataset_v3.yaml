@@ -49,6 +49,9 @@ boundary:
 calibration:
   dir: data/work/calibration-v3
   trim_mad_k: null          # learned on the clean view (dataset_v3_clean.yaml): no injected event to trim
+# BENCHMARK ONLY: how the scoring scripts read this source's labels (benchmark/v3_labels.py); no service reads them
+labels:
+  kind: v3
 # BENCHMARK ONLY (benchmark/truth.py): the true loads of the power flow, from the clean view. v3's P_TOT is net of PV.
 ground_truth:
   p_load: P_TOT

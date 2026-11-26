@@ -41,7 +41,8 @@ function detectorSection(d) {
           : `<tr><th scope="row">${esc(k.replaceAll("_", " "))}</th><td class="num">${esc(v.events)}</td>
              <td class="num">${esc(v.events_found)}</td><td class="num">${num(v.precision)}</td>
              <td class="num">${num(v.recall)}</td></tr>`).join("")}</tbody></table>
-      <p class="note">${esc(d.note || "")}</p>
+      <p class="note">${esc(d.note || "")} Events found counts each event once per house it touched; the teammate's
+        report counts events differently, and runs of alarm steps are split differently for false alarms.</p>
     </section>`;
 }
 
@@ -64,14 +65,16 @@ export async function render(node) {
   const cell = (v, kind) => `<td class="num${kind === "lower" && v === 0 ? " good" : kind === "lower" && v > 0 ? " badn" : ""}">${v == null ? "not measured" : esc(v)}</td>`;
   const byType = Object.entries(all.by_truth || {}).sort((a, b) => b[1].n - a[1].n);
   node.innerHTML = `
-    <h1>What the agent did on the detector's own data</h1>
-    <p class="standfirst">The ML teammate's detector, run unchanged, scored ${day(r.from)} to ${day(r.to)} of the
-      injected dataset. Each event went to the agent. The labels were opened only afterwards, to score it against
-      the Phase 1 rule acting on the same verdicts.</p>
+    <h1>Results, measured</h1>
+    <p class="standfirst">What the detector and the agent did on data with known answers. The answers were opened only
+      after each run, to score it.</p>
 
     ${detectorSection(r.detector)}
 
     <section class="sheet">
+      <h2>What the agent did on the detector's own data</h2>
+      <p>The ML teammate's detector, run unchanged, scored ${day(r.from)} to ${day(r.to)} of ${esc(r.dataset || "the dataset")}.
+        Each event went to the agent, and the same verdicts were also given to the Phase 1 rule.</p>
       <h2>The same events, two ways of acting</h2>
       <p>The agent concluded ${n(all.agent_concluded)} of ${n(all.events)} events by itself.
         ${fellBack ? `The other ${esc(fellBack)} fell back to flagging the readings and requesting an inspection,

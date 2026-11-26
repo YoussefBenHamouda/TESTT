@@ -7,12 +7,13 @@ secret, approvals key, curation key). The Groq key is read from the root .env as
 EM_WATCH_ENABLED=1 turns the agent's physics watch on for every house of the served dataset (EM_WATCH_NODES overrides the list).
 Ports: agent 8000, feeder 8101, cases 8102, approvals 8103, bench 8105, replay 8106 (override with EM_STACK_BASE_PORT).
 
-    .venv\\Scripts\\python scripts\\run_stack.py --platform   # the platform: the feeder serves the ML team's injected
-                                                       # dataset, the replay of their detector is ready, LLM on
+    .venv\\Scripts\\python scripts\\run_stack.py --platform   # the platform: the feeder serves the teammate's v3
+                                                       # dataset, their detector streams its live range, LLM on
 """
 from __future__ import annotations
 
 import os
+import re
 import secrets
 import signal
 import subprocess
@@ -133,7 +134,8 @@ def env_for(s: dict[str, str], p: dict[str, int], state: Path) -> dict[str, dict
                   "EM_BENCH_API_KEY": s["BENCH_KEY"], "EM_SERVICES_ADMIN_KEY": s["ADMIN_KEY"],
                   "EM_TESTBENCH_OPERATOR_KEY": s["OPERATOR_KEY"], "EM_OPERATOR_API_KEY": s["OPERATOR_KEY"], "EM_PORT": str(p["agent"]),
                   "EM_MAINTENANCE_INTERVAL_S": "5", "EM_REPLAY_URL": url["replay"],
-                  "EM_REPLAY_ADMIN_KEY": s["ADMIN_KEY"], **graph_urls, **watch_env()},
+                  "EM_REPLAY_ADMIN_KEY": s["ADMIN_KEY"], **graph_urls, **watch_env(),
+                  "EM_DETECTOR_AUDIT": str(ROOT / "detector" / "bundle" / "leakage_audit.json")},
     }
 
 
@@ -168,8 +170,12 @@ def start(state: Path | None = None, *, quiet: bool = False) -> tuple[list[subpr
         for name in ("feeder", "cases", "approvals", "bench", "replay"):
             wait(f"http://127.0.0.1:{p[name]}/healthz", name)
         if envs["graph"].get("NEO4J_PASSWORD"):         # the grid graph: load the served feeder, then serve it
-            subprocess.run([str(SPY), "-m", "energymind_services.graph.load"], cwd=SERVICES, env=envs["graph"],
-                           check=True, stdout=out, stderr=out)
+            loaded = subprocess.run([str(SPY), "-m", "energymind_services.graph.load"], cwd=SERVICES,
+                                    env=envs["graph"], check=True, capture_output=True, text=True)
+            # serve exactly the snapshot of the dataset just loaded: Neo4j may hold others (another dataset, a test)
+            snap = re.search(r"loaded snapshot (\S+):", loaded.stdout)
+            if snap:
+                envs["graph"]["EMS_GRAPH_SNAPSHOT"] = snap.group(1)
             procs.append(subprocess.Popen([str(SPY), "-m", "uvicorn", "energymind_services.graph.app:app",
                                            "--port", str(p["graph"]), "--log-level", "warning"],
                                           cwd=SERVICES, env=envs["graph"], stdout=out, stderr=out))
@@ -207,9 +213,14 @@ def main() -> None:
         print(f"secrets written to {STACK_ENV}")
         return
     if "--platform" in sys.argv:
-        os.environ.setdefault("EM_STACK_DATASET_CONFIG", "configs/dataset_injected.yaml")
+        os.environ.setdefault("EM_STACK_DATASET_CONFIG", "configs/dataset_v3.yaml")
         os.environ.setdefault("EM_LLM_ENABLED", "true")
     procs, s, p = start()
+    if "--platform" in sys.argv and os.environ.get("EM_STACK_AUTOSTART", "1") != "0":
+        # the detector starts streaming the dataset's live range (a v3 test block) as soon as the stack is up
+        r = httpx.post(f"http://127.0.0.1:{p['replay']}/v1/replay/start", json={}, timeout=10,
+                       headers={"X-API-Key": s["ADMIN_KEY"]})
+        print(f"live stream: {r.status_code} {r.json().get('range') if r.status_code < 300 else r.text[:200]}")
     print(f"\nEnergyMind layer is up.\n  platform: http://127.0.0.1:{p['agent']}/platform  (sign in with the OPERATOR_KEY"
           f" line of {STACK_ENV})\n  console : http://127.0.0.1:{p['agent']}/console"
           f"\n  key     : the TESTBENCH_KEY line of {STACK_ENV}\n  readyz  : http://127.0.0.1:{p['agent']}/readyz"

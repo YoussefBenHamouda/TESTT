@@ -1,9 +1,9 @@
 r"""The agent's impact on the ML owner's detector output, end to end, on its OWN stack (no Docker, ports 9300+, a
-throw-away state directory: a stack already running is never touched). The feeder serves their injected dataset, the
-agent runs with rules and templates only (no LLM quota), their detector runs unchanged through our runtime, and their
-labels are opened only after the run, to score it (energymind_services.benchmark.ml_impact).
+throw-away state directory: a stack already running is never touched). The feeder serves the teammate's v3 dataset,
+their v3 detector streams from raw readings through our runtime, the LLM agent investigates each event (the free Groq
+tier limits how many), and their labels are opened only after the run, to score it (benchmark.ml_impact).
 
-    .venv\Scripts\python scripts\ml_impact_e2e.py --from 2018-11-01T00:00 --to 2019-01-01T00:00 [--limit 40]
+    .venv\Scripts\python scripts\ml_impact_e2e.py [--from 2018-02-12T00:00 --to 2018-02-26T00:00] [--limit 5]
 
 Writes results/services/ml_impact.json (and .runs.json) and prints the summary.
 """
@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ.setdefault("EM_STACK_BASE_PORT", "9300")
 os.environ.setdefault("EM_STACK_AGENT_PORT", "9300")
-os.environ.setdefault("EM_STACK_DATASET_CONFIG", "configs/dataset_injected.yaml")
+os.environ.setdefault("EM_STACK_DATASET_CONFIG", "configs/dataset_v3.yaml")
 
 import run_stack  # noqa: E402
 from energymind_agent.infra.paths import SERVICES_RESULTS_DIR  # noqa: E402
@@ -27,8 +27,8 @@ from energymind_agent.infra.paths import SERVICES_RESULTS_DIR  # noqa: E402
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--from", dest="start", default="2018-11-01T00:00")
-    ap.add_argument("--to", dest="end", default="2019-01-01T00:00")
+    ap.add_argument("--from", dest="start", default="2018-02-12T00:00")      # v3 test block 3
+    ap.add_argument("--to", dest="end", default="2018-02-26T00:00")
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--out", default=str(SERVICES_RESULTS_DIR / "ml_impact.json"))
     a = ap.parse_args()

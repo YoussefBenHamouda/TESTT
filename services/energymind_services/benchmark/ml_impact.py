@@ -232,11 +232,16 @@ def _policy_thresholds() -> dict | None:
 
 def score(run: dict) -> dict:
     cfg = load_dataset_config()
-    labels = pd.read_parquet(labels_path(cfg), columns=["timestamp", "house_id", "is_anomaly", "anomaly_type"])
+    if (cfg.get("labels") or {}).get("kind") == "v3":
+        from .v3_labels import read_v3_labels
+        labels = read_v3_labels(cfg)
+    else:
+        labels = pd.read_parquet(labels_path(cfg), columns=["timestamp", "house_id", "is_anomaly", "anomaly_type"])
     th = run.get("thresholds") or {"auto_quarantine_min": 0.9, "advisory_min": 0.7}
     rows = score_events(run["events"], labels, cfg["grid"]["timezone"], th)
-    return {"note": "the ML owner's detector (unchanged) on their injected dataset; the agent with the LLM off; their "
-                    "labels opened only to score. Per event; the Phase 1 rule (report Table 14) on the same verdicts.",
+    return {"note": f"the ML owner's detector (unchanged) on {cfg['name']}; the LLM agent investigated each event; "
+                    "their labels opened only to score. Per event; the Phase 1 rule (report Table 14) on the same "
+                    "verdicts.",
             "dataset": run["dataset"], "from": run["from"], "to": run["to"], "summary": summarise(rows), "rows": rows}
 
 

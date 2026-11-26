@@ -79,7 +79,20 @@ export function createStage(root, { onLook, onDecided }) {
     return `<header class="subject">
       <h2>${esc(v.node_id || "")}</h2>
       <p class="said">Opened by ${opened}${v.label ? `: it reads <b>${esc(LABELS[v.label] || v.label)}</b>${v.confidence != null ? ` at ${pct(v.confidence)}` : ""}` : ""}.
-        ${others ? `${others} other house${others === 1 ? "" : "s"} alarmed in the same window.` : ""}</p></header>`;
+        ${others ? `${others} other house${others === 1 ? "" : "s"} alarmed in the same window.` : ""}</p>${detectorHtml(v)}</header>`;
+  };
+
+  // the v3 detector's own account of the verdict: the types it flagged, its SHAP reasons in the teammate's words, and
+  // its suggested action, which is shown only: the agent investigates and the policy decides
+  const detectorHtml = (v) => {
+    const d = (v.window || {}).detector;
+    if (!d) return "";
+    const why = String(v.explanation || "").split("; ").filter(Boolean).slice(0, 3);
+    return `<div class="detector-said">
+      <p class="note">The model flagged <b>${esc((d.types || []).map((t) => t.replaceAll("_", " ")).join(" and "))}</b>.</p>
+      ${why.length ? `<p class="note">Why, by its SHAP attribution:</p><ul class="list">${why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+      ${d.suggests ? `<p class="note">The detector suggests: ${esc(d.suggests)} <i>(shown only: the policy decides)</i></p>` : ""}
+    </div>`;
   };
 
   const conclusionHtml = () => {
