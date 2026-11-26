@@ -8,10 +8,47 @@ const n = (x) => (x == null ? "not measured" : esc(x));
 const share = (x) => (x == null ? "not measured" : pct(x));
 const day = (s) => { const d = new Date(String(s || "").slice(0, 10)); return isNaN(d) ? esc(s || "") : d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); };
 
+// The ML teammate's detector, measured by our scripts on v3's test blocks (results/detector/v3_test.json), beside
+// the scores the teammate reported for the same blocks.
+const num = (x, d = 2) => (x == null ? "not measured" : Number(x).toFixed(d));
+function detectorSection(d) {
+  if (!d) return `<section class="sheet"><h2>The detector</h2><p class="note">Not measured yet: run
+    services benchmark.detector_eval on the v3 test blocks.</p></section>`;
+  const t = d.teammate || {}, det = d.detect || {};
+  const rows = [
+    ["Macro F1, every type of the model (a disabled type counts 0)", d.macro_f1_all_types, t.macro_f1],
+    ["Macro F1, over the types the model detects", d.macro_f1, null],
+    ["Detection precision (an alarm is a real anomaly)", det.precision, t.detect_precision],
+    ["Detection recall (an anomalous step raises an alarm)", det.recall, t.detect_recall],
+    ["Events found, mean over types", d.event_recall_macro, t.event_recall_macro],
+    ["False alarms per house and day", d.false_alarms_per_house_day, t.false_alarms_per_house_day],
+  ];
+  const types = Object.entries(d.per_type || {});
+  return `<section class="sheet">
+      <h2>The detector, on data it never trained on</h2>
+      <p>The ML teammate's model, run unchanged by the platform's own streaming runtime, scored every 15-minute step of
+        v3's test blocks (${esc((d.blocks || []).join(", "))}) on ${esc(d.houses)} houses. The labels were opened only
+        afterwards. The teammate's own reported scores sit beside ours.</p>
+      <table class="compare"><thead><tr><th scope="col">Measure</th><th scope="col">Our measurement</th>
+        <th scope="col">Teammate's report</th></tr></thead>
+        <tbody>${rows.map(([k, a, b]) => `<tr><th scope="row">${esc(k)}</th><td class="num">${num(a, 3)}</td>
+          <td class="num">${num(b, 3)}</td></tr>`).join("")}</tbody></table>
+      <h2 style="margin-top:24px">By anomaly type</h2>
+      <table class="compare"><thead><tr><th scope="col">Anomaly</th><th scope="col">Events</th><th scope="col">Found</th>
+        <th scope="col">Step precision</th><th scope="col">Step recall</th></tr></thead>
+        <tbody>${types.map(([k, v]) => typeof v === "string"
+          ? `<tr><th scope="row">${esc(k.replaceAll("_", " "))}</th><td class="num" colspan="4">${esc(v)}</td></tr>`
+          : `<tr><th scope="row">${esc(k.replaceAll("_", " "))}</th><td class="num">${esc(v.events)}</td>
+             <td class="num">${esc(v.events_found)}</td><td class="num">${num(v.precision)}</td>
+             <td class="num">${num(v.recall)}</td></tr>`).join("")}</tbody></table>
+      <p class="note">${esc(d.note || "")}</p>
+    </section>`;
+}
+
 export async function render(node) {
   const r = await get("/v1/platform/results");
   if (!r.available) {
-    node.innerHTML = `<h1>Results</h1><div class="sheet"><p>${esc(r.why)}</p></div>`;
+    node.innerHTML = `<h1>Results</h1>${detectorSection(r.detector)}<div class="sheet"><p>${esc(r.why)}</p></div>`;
     return;
   }
   const s = r.summary || {}, rule = s.phase1 || {}, all = s.agent || {}, done = s.agent_concluded_only || all;
@@ -31,6 +68,8 @@ export async function render(node) {
     <p class="standfirst">The ML teammate's detector, run unchanged, scored ${day(r.from)} to ${day(r.to)} of the
       injected dataset. Each event went to the agent. The labels were opened only afterwards, to score it against
       the Phase 1 rule acting on the same verdicts.</p>
+
+    ${detectorSection(r.detector)}
 
     <section class="sheet">
       <h2>The same events, two ways of acting</h2>

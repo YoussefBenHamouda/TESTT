@@ -152,3 +152,15 @@ def test_integrations_show_the_detector_gate(tmp_path):
 def test_integrations_flag_a_stale_detector_audit(tmp_path):
     d = _audited_client(tmp_path, change_model=True).get("/v1/platform/integrations", headers=OPR).json()["detector"]
     assert d["gate"]["stale"] is True
+
+
+def test_results_route_carries_the_detector_section(app_client, tmp_path, monkeypatch):
+    f = tmp_path / "v3_test.json"
+    f.write_text(json.dumps({"macro_f1": 0.71, "detect": {"precision": 0.97, "recall": 0.5, "f1": 0.66},
+                             "per_type": {"meter_drift": "disabled by the model"}, "blocks": [3, 9, 16, 22],
+                             "teammate": {"macro_f1": 0.7296}}))
+    monkeypatch.setenv("EM_DETECTOR_RESULTS", str(f))
+    monkeypatch.setenv("EM_AGENT_RESULTS", str(tmp_path / "absent.json"))
+    d = app_client.get("/v1/platform/results", headers=OPR).json()
+    assert d["detector"]["macro_f1"] == 0.71 and d["detector"]["teammate"]["macro_f1"] == 0.7296
+    assert d["available"] is False                      # no agent evaluation file: the detector section still shows
