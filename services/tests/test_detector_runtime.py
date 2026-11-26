@@ -492,3 +492,21 @@ def test_the_investigation_pace_follows_measured_investigation_times():
     d.clock_mode(D0, D0 + 6 * STEP, on_progress=seen.append)
     fast_again = [p for p in seen if p["phase"] == "clock"][-1]
     assert fast_again["pace"] == "fast" and d.investigation_times and d.investigation_times[0] > 0
+
+
+def test_a_long_fault_is_investigated_once_not_again_after_each_case():
+    labels = {("house_01", k): "measurement_problem" for k in range(1, 12)}       # one fault lasting 11 steps
+    d, fp = driver(labels, states={"INV-house_01": "investigating"})
+    _long_wait(d)
+    fp.settle_after = {"INV-house_01": 2}
+    d.clock_mode(D0, D0 + 16 * STEP)
+    assert [b["verdict"]["node_id"] for b in fp.verdicts] == ["house_01"]
+
+
+def test_a_new_fault_after_the_house_went_normal_is_investigated_again():
+    labels = {("house_01", 1): "measurement_problem", ("house_01", 8): "measurement_problem"}
+    d, fp = driver(labels, states={"INV-house_01": "investigating"})
+    _long_wait(d)
+    fp.settle_after = {"INV-house_01": 2}
+    d.clock_mode(D0, D0 + 12 * STEP)
+    assert [b["verdict"]["node_id"] for b in fp.verdicts] == ["house_01", "house_01"]

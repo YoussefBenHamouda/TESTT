@@ -333,6 +333,7 @@ class StreamDriver:
         queue: list[Event] = []
         current: dict | None = None
         reports: list[dict] = []
+        investigated: dict[str, datetime] = {}      # house -> last flagged step of its episode already investigated
         k = 0
         t = pd.Timestamp(start)
         end = pd.Timestamp(end)
@@ -367,6 +368,8 @@ class StreamDriver:
             posted = sorted((v for vs in per_node.values() for v in vs[-keep:]), key=lambda v: (_t(v["start"]), v["node_id"]))
             artifacts = self._explain([vs[-1] for vs in per_node.values()], ident)
             ids = self._post(report, posted, live - ev.end, ident, artifacts)
+            for n in ev.nodes:
+                investigated[n] = ev.end
             if on_progress:
                 on_progress({"phase": "posted", "report": report})
             current = {"event": ev, "ids": ids, "posted_at": live, "report": report}
@@ -402,8 +405,13 @@ class StreamDriver:
             """Alarms of one step: part of the open case, of a waiting event, or a new event in the line."""
             for v in alarms:
                 vs, ve = _t(v["start"]), _t(v["end"])
-                if current and (v["node_id"] in current["event"].nodes or vs <= current["event"].end + margin):
+                n = v["node_id"]
+                if current and (n in current["event"].nodes or vs <= current["event"].end + margin):
                     current["report"]["windows"] += 1          # the open case: counted, not posted again
+                    investigated[n] = max(investigated.get(n, ve), ve)
+                    continue
+                if n in investigated and vs <= investigated[n] + gap * self.step:
+                    investigated[n] = ve                       # the same fault goes on: investigated once already
                     continue
                 home = next((e for e in queue if (v["node_id"] in e.nodes and vs <= e.end + gap * self.step)
                              or vs <= e.end + margin), None)

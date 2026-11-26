@@ -56,6 +56,14 @@ class InjectIn(BaseModel):
     fault: str
 
 
+def clock_settings() -> dict:
+    from ..settings import load_yaml
+    try:
+        return load_yaml("detector_runtime.yaml").get("clock") or {}
+    except FileNotFoundError:
+        return {}
+
+
 def try_it_settings() -> dict:
     from ..settings import load_yaml
     try:
@@ -70,6 +78,7 @@ class Runner:
         self.tryit = tryit or TryIt({}, None)
         self.data_end: str | None = None
         self.houses: list[str] | None = None
+        self.strip_steps = int(clock_settings().get("strip_steps", 24))
         self.state: dict = {"state": "idle", "events_total": None, "events_done": 0, "recent": [], "error": None,
                             "started_at": None, "finished_at": None, "range": None}
         self._stop = threading.Event()
@@ -78,7 +87,9 @@ class Runner:
         with self.lock:
             return {**self.state, "recent": list(self.state["recent"]), "live_range": self.live_range,
                     "queue": list(self.state.get("queue") or []), "current": self.state.get("current"),
-                    "position": self.state.get("position")}
+                    "position": self.state.get("position"), "pace": self.state.get("pace"),
+                    "step_s": self.state.get("step_s"), "summary": self.state.get("summary"),
+                    "strip": list(self.state.get("strip") or [])}
 
     def inject(self, body: InjectIn) -> dict:
         st = self.status()
@@ -122,6 +133,12 @@ class Runner:
             elif p.get("phase") == "event":
                 self.state["events_done"] += 1
                 self.state["recent"] = (self.state["recent"] + [p["report"]])[-RECENT:]
+            elif p.get("phase") == "clock":                  # clock mode: one scored step of the feeder clock
+                self.state.update(queue=p["queue"], current=p["current"], position=p["position"], pace=p["pace"],
+                                  step_s=p["step_s"], summary=p["summary"],
+                                  strip=((self.state.get("strip") or []) + [p["summary"]])[-self.strip_steps:])
+                if self.state["state"] == "starting":
+                    self.state["state"] = "running"
             elif p.get("phase") == "queue":                  # queue mode: what is detected and waiting, and now
                 self.state.update(queue=p["queue"], current=p["current"], position=p["position"],
                                   events_total=self.state["events_done"] + len(p["queue"]) + (1 if p["current"] else 0))
@@ -143,7 +160,10 @@ class Runner:
                 self.data_end, self.houses = str(source.span()[1]), list(source.nodes())
             else:
                 self.data_end = getattr(driver, "data_end", None)
-            if hasattr(driver, "queue_mode"):           # the platform's live stream: visible queue, Try it
+            if hasattr(driver, "clock_mode"):           # the platform's live stream: the feeder clock, Try it
+                driver.clock_mode(start, end, body.nodes, should_stop=self._stop.is_set, on_progress=self._progress,
+                                  injections=self.tryit)
+            elif hasattr(driver, "queue_mode"):
                 driver.queue_mode(start, end, body.nodes, should_stop=self._stop.is_set, on_progress=self._progress,
                                   take_injection=self.tryit.take)
             else:

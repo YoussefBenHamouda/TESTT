@@ -153,3 +153,46 @@ def test_the_investigation_is_linked_when_the_injected_event_is_posted(tmp_path,
     t.on_posted({"injected": row["injection_id"], "investigations": {"INV-9": "INC-9"}})
     rec = t.list()[0]
     assert rec["investigation_ids"] == ["INV-9"] and rec["status"] == "investigating"
+
+
+# ---------------------------------------------------------------- Try it ahead of the clock (live clock plan Task 2)
+def _clock_tryit(tmp_path, monkeypatch, position):
+    from energymind_services.replay.tryit import TryIt
+    monkeypatch.setenv("EMS_OVERLAY_DIR", str(tmp_path / "overlays"))
+    t = TryIt({"window_hours": 6}, tmp_path)
+    row = t.request("house_02", "meter_frozen", running=True, position=position, data_end="2018-12-31T23:45:00",
+                    houses=None)
+    return t, row
+
+
+class _ClockSource:
+    def __init__(self, raw):
+        self.raw = raw
+
+    def _house(self, node):
+        return self.raw
+
+
+def _rows_at(start, n=800):
+    raw = house_rows(n)
+    raw["timestamp"] = pd.date_range(start, periods=n, freq="15min")
+    return raw
+
+
+def test_an_injection_is_written_ahead_of_the_clock_and_tagged_when_reached(tmp_path, monkeypatch):
+    t, row = _clock_tryit(tmp_path, monkeypatch, position="2018-02-14T09:00:00")
+    t.prepare(_ClockSource(_rows_at("2018-02-10")))
+    assert t.list()[0]["status"] == "waiting for the clock"
+    assert list((tmp_path / "overlays" / row["injection_id"]).glob("house_02.csv"))
+    assert t.tag("house_03", pd.Timestamp("2018-02-14T10:00")) is None
+    assert t.tag("house_02", pd.Timestamp("2018-02-14T10:00")) == row["injection_id"]
+    assert t.list()[0]["flagged"] is True and t.list()[0]["status"] == "investigating"
+
+
+def test_an_injection_the_clock_passed_untagged_is_not_flagged(tmp_path, monkeypatch):
+    t, row = _clock_tryit(tmp_path, monkeypatch, position="2018-02-14T09:00:00")
+    t.prepare(_ClockSource(_rows_at("2018-02-10")))
+    t.passed(pd.Timestamp("2018-02-14T12:00"))
+    assert t.list()[0]["status"] == "waiting for the clock"                 # its window has not ended
+    t.passed(pd.Timestamp("2018-02-14T16:00"))
+    assert t.list()[0]["status"] == "not flagged by the detector" and t.list()[0]["flagged"] is False

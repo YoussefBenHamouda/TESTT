@@ -49,7 +49,8 @@ class TryIt:
         with self.lock:
             if not running or position is None:
                 raise Refused("start the live stream first: a fault is injected at the stream's current position")
-            busy = self.pending or next((r for r in self.rows if r["status"] in ("queued", "injecting", "investigating")), None)
+            busy = self.pending or next((r for r in self.rows if r["status"] in (
+                "queued", "injecting", "investigating", "waiting for the clock")), None)
             if busy:
                 raise Refused(f"one injection at a time: {busy['fault'].replace('_', ' ')} on {busy['house']} is still "
                               f"{busy['status']}")
@@ -117,6 +118,58 @@ class TryIt:
         except Exception as exc:  # noqa: BLE001 - shown on the platform, the stream goes on
             self._set(row, status="failed", error=f"{type(exc).__name__}: {exc}"[:300])
             return None
+
+    # ------------------------------------------------------------------ the feeder clock (stream.clock_mode)
+    def prepare(self, source) -> None:
+        """Before the clock scores its next step: write the pending fault into the readings just ahead of the clock.
+        The clock then reaches the window and our detector scores it like any data."""
+        with self.lock:
+            row, self.pending = self.pending, None
+        if row is None:
+            return
+        try:
+            store = overlay_store()
+            if store is None:
+                raise RuntimeError("no overlay folder is configured (EMS_OVERLAY_DIR)")
+            house = source._house(row["house"])
+            t = house["timestamp"].to_numpy()
+            i = int(t.searchsorted(pd.Timestamp(row["data_start"]).to_datetime64()))
+            j = int(t.searchsorted(pd.Timestamp(row["data_end"]).to_datetime64()))
+            if i < HISTORY:
+                raise RuntimeError("not enough readings before the fault window")
+            rng = np.random.default_rng(int(row["injection_id"].encode().hex(), 16) % 2**32)
+            rows, params = inject(house, row["fault"], i, j, rng)
+            store.write(row["house"], rows, row["injection_id"])
+            self._set(row, params=params, status="waiting for the clock")
+        except Exception as exc:  # noqa: BLE001 - shown on the platform, the stream goes on
+            self._set(row, status="failed", error=f"{type(exc).__name__}: {exc}"[:300])
+
+    def tag(self, house: str, t) -> str | None:
+        """The clock flagged `house` at data time `t`: the injection whose window holds it, if any."""
+        t = pd.Timestamp(t)
+        t = t.tz_localize(None) if t.tz is not None else t
+        with self.lock:
+            for r in self.rows:
+                if r["house"] == house and r["status"] in ("waiting for the clock", "investigating") and \
+                        pd.Timestamp(r["data_start"]) <= t < pd.Timestamp(r["data_end"]):
+                    if r["status"] == "waiting for the clock":
+                        r.update(status="investigating", flagged=True)
+                        self._save()
+                    return r["injection_id"]
+        return None
+
+    def passed(self, t) -> None:
+        """The clock reached data time `t`: an injection whose window ended without an alarm was not flagged."""
+        t = pd.Timestamp(t)
+        t = t.tz_localize(None) if t.tz is not None else t
+        with self.lock:
+            changed = False
+            for r in self.rows:
+                if r["status"] == "waiting for the clock" and pd.Timestamp(r["data_end"]) <= t:
+                    r.update(status="not flagged by the detector", flagged=False)
+                    changed = True
+            if changed:
+                self._save()
 
     def on_posted(self, report: dict) -> None:
         """The injected event's verdicts reached the agent: link its investigations now, while it is investigated."""
