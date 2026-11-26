@@ -22,6 +22,7 @@ from ..detector.runtime.stream import Event
 
 STEP = pd.Timedelta(minutes=15)
 MIN_STEPS = 4
+OPEN = ("queued", "injecting", "investigating", "waiting for the clock")
 
 
 class Refused(Exception):
@@ -38,6 +39,7 @@ class TryIt:
         self.now, self.lock = now, threading.Lock()
         self.rows: list[dict] = json.loads(self.file.read_text(encoding="utf-8")) if self.file and self.file.exists() else []
         self.pending: dict | None = None
+        self.close_open("stopped: the stream restarted before its case was investigated")
 
     # ------------------------------------------------------------------ requests (HTTP thread)
     def request(self, house: str, fault: str, *, running: bool, position: str | None, data_end: str | None,
@@ -49,8 +51,7 @@ class TryIt:
         with self.lock:
             if not running or position is None:
                 raise Refused("start the live stream first: a fault is injected at the stream's current position")
-            busy = self.pending or next((r for r in self.rows if r["status"] in (
-                "queued", "injecting", "investigating", "waiting for the clock")), None)
+            busy = self.pending or next((r for r in self.rows if r["status"] in OPEN), None)
             if busy:
                 raise Refused(f"one injection at a time: {busy['fault'].replace('_', ' ')} on {busy['house']} is still "
                               f"{busy['status']}")
@@ -78,6 +79,27 @@ class TryIt:
             self.pending = row
             self._save()
             return dict(row)
+
+    def close_open(self, status: str) -> None:
+        """Rows no stream will finish any more (the stream stopped, ended or restarted) get a final status, so
+        they never block the next injection."""
+        with self.lock:
+            self.pending = None
+            changed = False
+            for r in self.rows:
+                if r["status"] in OPEN:
+                    r["status"] = status
+                    changed = True
+            if changed:
+                self._save()
+
+    def new_stream(self) -> None:
+        """A stream starts from the live range: earlier visitors' faults leave the readings (or they would be
+        scored again as if they were real), and unfinished rows are closed."""
+        store = overlay_store()
+        if store is not None:
+            store.clear()
+        self.close_open("stopped: the stream restarted before its case was investigated")
 
     def list(self) -> list[dict]:
         with self.lock:

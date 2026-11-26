@@ -9,6 +9,7 @@ Overlay ids sort by creation time (`inj-YYYYmmddTHHMMSS-xxxx`): on rows two over
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
 
 import pandas as pd
@@ -38,6 +39,13 @@ class OverlayStore:
         rows.to_csv(tmp, index=False)
         os.replace(tmp, out)                 # a reader never sees half a file
         return out
+
+    def clear(self) -> None:
+        """Every overlay leaves the readings (a new stream starts from clean data)."""
+        if self.root.exists():
+            for d in self.root.iterdir():
+                if d.is_dir():
+                    shutil.rmtree(d, ignore_errors=True)
 
     def apply(self, node: str, raw: pd.DataFrame) -> pd.DataFrame:
         """`raw` indexed by tz-aware time: rows of every overlay of `node` replace the matching timestamps (columns both

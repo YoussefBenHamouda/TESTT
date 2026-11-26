@@ -161,6 +161,7 @@ class Runner:
             else:
                 self.data_end = getattr(driver, "data_end", None)
             if hasattr(driver, "clock_mode"):           # the platform's live stream: the feeder clock, Try it
+                self.tryit.new_stream()
                 driver.clock_mode(start, end, body.nodes, should_stop=self._stop.is_set, on_progress=self._progress,
                                   injections=self.tryit)
             elif hasattr(driver, "queue_mode"):
@@ -174,6 +175,7 @@ class Runner:
         except Exception as exc:  # noqa: BLE001 - shown on the status, never swallowed
             log.exception("replay failed")
             final, err = "failed", f"{type(exc).__name__}: {exc}"[:400]
+        self.tryit.close_open("stopped: the stream ended before its case was investigated")
         with self.lock:
             self.state.update(state=final, error=err, finished_at=datetime.now(timezone.utc).isoformat())
 

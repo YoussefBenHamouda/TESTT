@@ -510,3 +510,38 @@ def test_a_new_fault_after_the_house_went_normal_is_investigated_again():
     fp.settle_after = {"INV-house_01": 2}
     d.clock_mode(D0, D0 + 12 * STEP)
     assert [b["verdict"]["node_id"] for b in fp.verdicts] == ["house_01", "house_01"]
+
+
+class _Visitor:
+    """A Try it stand-in: the visitor's fault is on `house` from step `k0` on."""
+
+    def __init__(self, house, k0):
+        self.house, self.k0 = house, k0
+
+    def prepare(self, source):
+        pass
+
+    def tag(self, house, t):
+        return "inj-1" if house == self.house and pd.Timestamp(t) >= D0 + self.k0 * STEP else None
+
+    def passed(self, t):
+        pass
+
+
+def test_a_visitors_fault_on_the_house_under_investigation_gets_its_own_case():
+    labels = {("house_01", 1): "measurement_problem", ("house_01", 3): "measurement_problem"}
+    d, fp = driver(labels, states={"INV-house_01": "investigating"})
+    _long_wait(d)
+    fp.settle_after = {"INV-house_01": 4}
+    reports = d.clock_mode(D0, D0 + 12 * STEP, injections=_Visitor("house_01", 3))
+    assert [r["injected"] for r in reports] == [None, "inj-1"]
+    assert [b["verdict"]["node_id"] for b in fp.verdicts] == ["house_01", "house_01"]
+
+
+def test_a_visitors_fault_during_an_ongoing_fault_is_not_suppressed():
+    labels = {("house_01", k): "measurement_problem" for k in range(1, 12)}
+    d, fp = driver(labels, states={"INV-house_01": "investigating"})
+    _long_wait(d)
+    fp.settle_after = {"INV-house_01": 2}
+    reports = d.clock_mode(D0, D0 + 16 * STEP, injections=_Visitor("house_01", 7))
+    assert [r["injected"] for r in reports] == [None, "inj-1"]

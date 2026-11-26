@@ -2,6 +2,7 @@
 (the platform's Live view drives it). One run at a time; a failure is shown, never swallowed."""
 from __future__ import annotations
 
+import json
 import threading
 import time
 
@@ -214,3 +215,29 @@ def test_the_status_carries_the_clock_and_the_strip(monkeypatch):
     assert s["pace"] == "fast" and s["step_s"] == 5 and s["summary"]["power_kw"] == {"house_01": 1.2}
     assert [x["time"] for x in s["strip"]][0].startswith("2018-02-12T00:00") and s["position"].startswith("2018-02-12T02:15")
     d.gate.set()
+
+
+def test_try_it_rows_left_open_by_a_stopped_stream_are_closed_on_restart(tmp_path):
+    from energymind_services.replay.tryit import TryIt
+    (tmp_path / "injections.json").write_text(json.dumps([
+        {"injection_id": "inj-a", "house": "house_02", "fault": "meter_frozen", "status": "investigating",
+         "requested_at": "2026-11-26T10:00:00+00:00", "investigation_ids": []},
+        {"injection_id": "inj-b", "house": "house_03", "fault": "meter_frozen", "status": "done",
+         "requested_at": "2026-11-26T09:00:00+00:00", "investigation_ids": ["INV-1"]}]), encoding="utf-8")
+    t = TryIt({}, tmp_path)
+    st = {r["injection_id"]: r["status"] for r in t.list()}
+    assert st["inj-b"] == "done" and st["inj-a"].startswith("stopped")
+    assert json.loads((tmp_path / "injections.json").read_text(encoding="utf-8"))[0]["status"].startswith("stopped")
+
+
+def test_a_new_stream_clears_old_faults_from_the_readings(tmp_path, monkeypatch):
+    import pandas as pd
+    from energymind_services.data.overlay import OverlayStore
+    from energymind_services.replay.tryit import TryIt
+    monkeypatch.setenv("EMS_OVERLAY_DIR", str(tmp_path / "ov"))
+    OverlayStore(tmp_path / "ov").write("house_02", pd.DataFrame({"timestamp": ["2018-02-12 10:00"], "P_TOT": [0.0]}),
+                                        "inj-a")
+    t = TryIt({}, tmp_path)
+    t.pending = {"injection_id": "inj-c", "status": "queued"}
+    t.new_stream()
+    assert OverlayStore(tmp_path / "ov").version().startswith("0:") and t.pending is None

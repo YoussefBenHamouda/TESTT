@@ -334,6 +334,7 @@ class StreamDriver:
         current: dict | None = None
         reports: list[dict] = []
         investigated: dict[str, datetime] = {}      # house -> last flagged step of its episode already investigated
+        injected_done: set[str] = set()             # visitors' faults whose case has started: later steps are counted
         k = 0
         t = pd.Timestamp(start)
         end = pd.Timestamp(end)
@@ -370,6 +371,8 @@ class StreamDriver:
             ids = self._post(report, posted, live - ev.end, ident, artifacts)
             for n in ev.nodes:
                 investigated[n] = ev.end
+            if ev.injected:
+                injected_done.add(ev.injected)
             if on_progress:
                 on_progress({"phase": "posted", "report": report})
             current = {"event": ev, "ids": ids, "posted_at": live, "report": report}
@@ -406,6 +409,22 @@ class StreamDriver:
             for v in alarms:
                 vs, ve = _t(v["start"]), _t(v["end"])
                 n = v["node_id"]
+                tag = injected.get(n)
+                if tag:
+                    # a visitor's fault always gets its own case: never folded into the open case or into an
+                    # ongoing fault of that house, or the visitor would never see it investigated
+                    if tag in injected_done:                   # its case ran already: the same fault goes on
+                        if current and current["event"].injected == tag:
+                            current["report"]["windows"] += 1
+                        investigated[n] = max(investigated.get(n, ve), ve)
+                        continue
+                    home = next((e for e in queue if e.injected == tag), None)
+                    if home is None:
+                        home = Event([n], [], vs, ve, injected=tag)
+                        queue.insert(sum(1 for e in queue if e.injected), home)
+                    home.verdicts.append(v)
+                    home.end = max(home.end, ve)
+                    continue
                 if current and (n in current["event"].nodes or vs <= current["event"].end + margin):
                     current["report"]["windows"] += 1          # the open case: counted, not posted again
                     investigated[n] = max(investigated.get(n, ve), ve)
@@ -413,13 +432,11 @@ class StreamDriver:
                 if n in investigated and vs <= investigated[n] + gap * self.step:
                     investigated[n] = ve                       # the same fault goes on: investigated once already
                     continue
-                home = next((e for e in queue if (v["node_id"] in e.nodes and vs <= e.end + gap * self.step)
-                             or vs <= e.end + margin), None)
+                home = next((e for e in queue if not e.injected and ((n in e.nodes and vs <= e.end + gap * self.step)
+                             or vs <= e.end + margin)), None)
                 if home is None:
-                    home = Event([v["node_id"]], [], vs, ve, injected=injected.get(v["node_id"]))
-                    # a visitor's fault goes next in line, after any other injected event
-                    pos = sum(1 for e in queue if e.injected) if home.injected else len(queue)
-                    queue.insert(pos, home)
+                    home = Event([n], [], vs, ve)
+                    queue.append(home)
                 home.verdicts.append(v)
                 home.nodes = sorted({*home.nodes, v["node_id"]})
                 home.end = max(home.end, ve)
