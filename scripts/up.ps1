@@ -13,6 +13,7 @@ try {
     if (-not (Test-Path $py)) {
         Write-Host "1/6 installing the packages (first run only)"
         & powershell -ExecutionPolicy Bypass -File (Join-Path $root "scripts\bootstrap.ps1")
+        if ($LASTEXITCODE -ne 0) { throw "installing the packages failed (see above)" }
     } else { Write-Host "1/6 packages: installed" }
 
     # .env: the Groq key is asked once; local database passwords are generated once
@@ -39,7 +40,10 @@ try {
         if (-not $DatasetDir) { $DatasetDir = Read-Host "3/6 path to the energymind_v3_dataset folder" }
         Write-Host "3/6 setting up the v3 dataset"
         Push-Location services
-        try { & $py -m energymind_services.data.v3_setup --from $DatasetDir } finally { Pop-Location }
+        try {
+            & $py -m energymind_services.data.v3_setup --from $DatasetDir
+            if ($LASTEXITCODE -ne 0) { throw "setting up the v3 dataset failed (see above)" }
+        } finally { Pop-Location }
     } else { Write-Host "3/6 dataset: in services\data\v3" }
 
     # this site's calibration (git-ignored): learned once on the clean history
@@ -50,7 +54,9 @@ try {
             $env:EMS_DATASET_CONFIG = "configs/dataset_v3_clean.yaml"
             & $py -m energymind_services.lawdata.calibrate --from 2018-01-01T00:00+01:00 --to 2018-08-07T00:00+01:00 `
                 --out data/work/calibration-v3/laws.json
+            if ($LASTEXITCODE -ne 0) { throw "learning the law tolerances failed (see above)" }
             & $py -m energymind_services.feeder.calibrate
+            if ($LASTEXITCODE -ne 0) { throw "learning the check thresholds failed (see above)" }
             Remove-Item Env:EMS_DATASET_CONFIG
         } finally { Pop-Location }
     } else { Write-Host "4/6 calibration: learned" }

@@ -251,6 +251,9 @@ def main() -> None:
         r = httpx.post(f"http://127.0.0.1:{p['replay']}/v1/replay/start", json={}, timeout=10,
                        headers={"X-API-Key": s["ADMIN_KEY"]})
         print(f"live stream: {r.status_code} {r.json().get('range') if r.status_code < 300 else r.text[:200]}")
+    if no_model_env():
+        print("no Groq key in .env: the agent runs without a model; finished cases and results show, new cases end "
+              "'agent unavailable' (add GROQ_API_KEY to .env and restart to investigate)")
     print(f"\nEnergyMind layer is up.\n  platform: http://127.0.0.1:{p['agent']}/platform  (sign in with the OPERATOR_KEY"
           f" line of {STACK_ENV})\n  console : http://127.0.0.1:{p['agent']}/console"
           f"\n  key     : the TESTBENCH_KEY line of {STACK_ENV}\n  readyz  : http://127.0.0.1:{p['agent']}/readyz"

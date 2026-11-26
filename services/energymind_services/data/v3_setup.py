@@ -19,9 +19,12 @@ from ..settings import CONFIGS, ROOT, load_dataset_config
 # the teammate's tunisia_config.json (repo ed34ccd): kWp of PV, kWh of battery; every other house is grid-only
 V3_EQUIPMENT = {"house_02": (5.0, 10.24), "house_04": (3.0, 5.12), "house_09": (4.0, 10.24), "house_11": (3.0, 5.12)}
 COPIED = ("1_data_with_anomalies", "2_labels", "3_clean_data_without_anomalies", "README.md")
-FEEDER_INVENTORY = ROOT / "data" / "raw" / "pes-test" / "output" / "clean" / "house_inventory.csv"
-# v3 was built on the published dataset: its meters follow the same published meter model (WPuQ calibration)
-METER_CALIBRATION = ROOT / "data" / "raw" / "pes-test" / "output" / "meter_calibration.json"
+# copies shipped with the code (feeder metadata, no readings), so a fresh clone needs only the v3 folder: the feeder's
+# house inventory of the published dataset (data/raw/pes-test/output/clean/house_inventory.csv) and, v3 being built
+# on that dataset, its published meter model (data/raw/pes-test/output/meter_calibration.json, WPuQ calibration)
+META = Path(__file__).resolve().parent / "v3_meta"
+FEEDER_INVENTORY = META / "feeder_house_inventory.csv"
+METER_CALIBRATION = META / "meter_calibration.json"
 
 
 def v3_inventory(feeder_inventory: pd.DataFrame) -> pd.DataFrame:
