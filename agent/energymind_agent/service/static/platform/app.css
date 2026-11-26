@@ -314,3 +314,22 @@ p.tag-you { display: block; padding: var(--s2) var(--s3); margin: var(--s3) 0; }
 .guide-buttons { display: flex; gap: var(--s2); justify-content: flex-end; margin-top: var(--s3); }
 .guide-target { outline: 3px solid var(--probe); outline-offset: 4px; border-radius: var(--radius-sheet); }
 .guide-link { margin-left: var(--s4); }
+
+/* ---------------------------------------------------------------- the noosphere (challenge goal 4) */
+.noo { width: 100%; height: auto; display: block; }
+.noo .site rect { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.5; }
+.noo .site.live rect { fill: var(--cable-tint); stroke: var(--cable); stroke-width: 2.5; }
+.noo .site.design rect { stroke: var(--ink-3); stroke-dasharray: 5 4; }
+.noo text { font-family: var(--ui); font-size: 12px; fill: var(--ink-2); }
+.noo .name { font-size: 15px; font-weight: 650; fill: var(--ink); }
+.noo .state { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.noo .live .state { fill: var(--held); font-weight: 700; }
+.noo .design .state { fill: var(--ink-3); }
+.noo .link { fill: none; stroke: var(--cable); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.noo .link-label { font-size: 11px; fill: var(--cable); }
+.noo-kv dd .note { display: block; }
+.protocol { margin: 0; padding-left: var(--s5); display: flex; flex-direction: column; gap: var(--s2); }
+.proto-state { display: inline-block; min-width: 52px; font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .05em; padding: 1px var(--s2); border-radius: var(--radius-control); margin-right: var(--s2); }
+.proto-state[data-s="live"] { color: var(--held); background: var(--held-tint); }
+.proto-state[data-s="design"] { color: var(--ink-2); background: var(--rule); }

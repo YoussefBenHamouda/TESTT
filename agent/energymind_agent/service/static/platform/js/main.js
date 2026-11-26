@@ -38,7 +38,7 @@ async function signIn() {
 const loaded = new Set();
 async function route() {
   const page = (location.hash || "#live").slice(1);
-  for (const p of ["live", "results", "inside"]) $(`page-${p}`).hidden = p !== page;
+  for (const p of ["live", "results", "inside", "noosphere"]) $(`page-${p}`).hidden = p !== page;
   document.querySelectorAll(".pages a").forEach((a) => a.setAttribute("aria-current", a.dataset.page === page ? "page" : "false"));
   if (page !== "live" && !loaded.has(page)) {
     loaded.add(page);

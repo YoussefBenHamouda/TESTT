@@ -232,3 +232,13 @@ def test_no_screen_names_a_teammate():
             for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
             if re.search(r"teammate|ML owner|ML team|their detector", line, re.I)]
     assert not hits, hits
+
+
+def test_noosphere_says_what_is_shared_and_what_stays_local(app_client):
+    """Goal 4 (jury plan Task 5): what travels between sites, what never leaves one, why; peers are a design."""
+    d = app_client.get("/v1/platform/noosphere", headers=OPR).json()
+    assert {s["kind"] for s in d["shared"]} == {"case_card", "calibration", "detector_bundle"}
+    assert all(s["what"] and s["example"] for s in d["shared"])
+    assert any("raw readings" in x["what"] for x in d["local"]) and all(x["why"] for x in d["local"])
+    assert d["peers"] and all(p["status"] == "design" for p in d["peers"])
+    assert len(d["protocol"]) == 5 and "cards" in d and "retrievals" in d
