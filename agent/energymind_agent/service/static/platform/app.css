@@ -244,7 +244,7 @@ svg.spark path { fill: none; stroke: var(--cable); stroke-width: 1.5; }
 @media (max-width: 1100px) {
   .masthead { grid-template-columns: 1fr auto; }
   .pages { grid-column: 1 / -1; justify-self: start; order: 3; }
-  .stage { grid-template-columns: 1fr; }
+  .stage { grid-template-columns: minmax(0, 1fr); }      /* never wider than the window: content wraps or scrolls */
   .incident-list { flex-direction: row; overflow-x: auto; }
   .incident { min-width: 200px; }
   .two { grid-template-columns: 1fr; }
@@ -258,6 +258,7 @@ svg.spark path { fill: none; stroke: var(--cable); stroke-width: 1.5; }
   .drawing { overflow-x: auto; }
   #feeder { min-width: 600px; }            /* a phone scrolls the drawing sideways rather than shrinking it */
   .title-block { margin-left: 0; }
+  .pages { flex-wrap: wrap; row-gap: var(--s1); max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

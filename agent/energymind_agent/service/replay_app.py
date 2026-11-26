@@ -123,6 +123,30 @@ def create_replay_app(data_dir: str | Path, *, speed: float, feeder: dict, max_g
     def cases():
         return {"available": False, "why": "a recorded run: the case library is not queried", "cards": [], "retrievals": []}
 
+    @app.get("/v1/platform/noosphere")
+    def noosphere():
+        from .platform import NOOSPHERE
+        return {"site": {"feeder": feeder.get("feeder") or "FDR-1", "houses": len(feeder.get("houses") or []),
+                         "snapshot": feeder.get("snapshot")}, **NOOSPHERE, "cards": [], "retrievals": [],
+                "library": {"available": False, "why": "a recorded run: the case library is not queried"}}
+
+    # ---------------- the live stream and Try it: a recording has neither ----------------
+    @app.get("/v1/platform/replay")
+    def stream_status():
+        return {"state": "recorded", "queue": [], "current": None, "position": None}
+
+    @app.get("/v1/platform/try")
+    def try_list():
+        return []
+
+    @app.get("/v1/platform/try/faults")
+    def try_faults():
+        return []
+
+    @app.post("/v1/platform/try")
+    def no_try():
+        raise HTTPException(409, "a recorded run: no fault can be injected")
+
     @app.get("/v1/platform/explore/{asset_id}")
     def explore(asset_id: str):
         raise HTTPException(409, "a recorded run: the grid graph is not queried")

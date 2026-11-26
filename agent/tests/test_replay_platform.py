@@ -99,3 +99,12 @@ def test_idle_gaps_longer_than_max_gap_are_shortened(tmp_path):
     app = create_replay_app(tmp_path, speed=1, feeder={}, max_gap_s=20, now=ft.now, sleep=ft.sleep)
     read(TestClient(app), 3)
     assert [s for s in ft.slept if s > 0] == [3.0, 20.0]
+
+
+def test_the_replay_answers_every_new_platform_route(tmp_path):
+    """Jury plan Task 8: the video's replay shows the same pages as the live platform, read-only."""
+    client = TestClient(app_for(tmp_path, FakeTime()))
+    for path in ("/v1/platform/noosphere", "/v1/platform/try", "/v1/platform/try/faults", "/v1/platform/replay"):
+        assert client.get(path).status_code == 200, path
+    assert client.post("/v1/platform/try", json={"house": "house_02", "fault": "meter_frozen"}).status_code == 409
+    assert client.get("/v1/platform/replay").json()["state"] == "recorded"

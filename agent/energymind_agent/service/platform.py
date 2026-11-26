@@ -25,6 +25,48 @@ from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from .evidence import last_version, load_case, load_impact
 
 
+# What sites share in the noosphere, what stays local and why, how a lesson travels (challenge goal 4).
+NOOSPHERE = {
+    "shared": [
+        {"kind": "case_card", "what": "The verified cause of a reviewed case, the signature of the case "
+         "(which checks and laws separated it, the channel, how long it lasted) and its outcome.",
+         "example": "frozen or dropout on a smart three-phase meter, separated by the frozen-run check, "
+         "confirmed by an operator"},
+        {"kind": "calibration", "what": "Law tolerances and check thresholds learned "
+         "per equipment class and cable type, with how they were learned.",
+         "example": "the voltage-law tolerance learned on clean data for this feeder's cables"},
+        {"kind": "detector_bundle", "what": "A model bundle with its leakage audit and its "
+         "scores measured on held-out data.",
+         "example": "our XGBoost detector, 0 suspect features, macro F1 0.73 on blocks it never trained on"},
+    ],
+    "local": [
+        {"what": "The raw readings of every meter", "why": "they reveal what people do at home (presence, "
+         "appliances, habits); a peer never needs them to use a lesson"},
+        {"what": "House identities and addresses", "why": "a card names an equipment class and a period, "
+         "never a house"},
+        {"what": "Operator decisions and approvals", "why": "accountability stays with the site that acted"},
+        {"what": "The agent's audit trail", "why": "it holds the readings the agent reasoned on; only the "
+         "reviewed outcome leaves the site"},
+    ],
+    "protocol": [
+        {"text": "An operator reviews a closed case; only a reviewed outcome becomes a candidate card.",
+         "status": "live"},
+        {"text": "A curator checks the card for anything that identifies a house and sets its scope "
+         "(equipment class, period), then publishes it.", "status": "live"},
+        {"text": "Another site's agent retrieves cards by the similarity of their signature, as a hint that "
+         "raises a cause to check, never as evidence.", "status": "live"},
+        {"text": "A card expires with its scope; a card a peer's reviewed outcome contradicts is withdrawn.",
+         "status": "design"},
+        {"text": "A detector bundle travels only with its leakage audit and measured scores; a site serves "
+         "it only once its own gate passes.", "status": "design"},
+    ],
+    "peers": [
+        {"name": "Sfax", "kind": "a factory power line", "status": "design"},
+        {"name": "Djerba", "kind": "a solar microgrid", "status": "design"},
+        {"name": "Tunis, second district", "kind": "a smart-metered neighbourhood", "status": "design"},
+    ],}
+
+
 def detector_gate(audit_path: str | None) -> dict | None:
     """The detector bundle's leakage audit as Inside shows it: counts, when it ran, and whether the model changed since
     (its hashes no longer match the bundle's files). None when no audit file is configured."""
@@ -282,44 +324,7 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
         return {
             "site": {"feeder": f.get("feeder") or "FDR-1", "houses": len(f.get("houses") or []),
                      "snapshot": f.get("snapshot")},
-            "shared": [
-                {"kind": "case_card", "what": "The verified cause of a reviewed case, the signature of the case "
-                 "(which checks and laws separated it, the channel, how long it lasted) and its outcome.",
-                 "example": "frozen or dropout on a smart three-phase meter, separated by the frozen-run check, "
-                 "confirmed by an operator"},
-                {"kind": "calibration", "what": "Law tolerances and check thresholds learned "
-                 "per equipment class and cable type, with how they were learned.",
-                 "example": "the voltage-law tolerance learned on clean data for this feeder's cables"},
-                {"kind": "detector_bundle", "what": "A model bundle with its leakage audit and its "
-                 "scores measured on held-out data.",
-                 "example": "our XGBoost detector, 0 suspect features, macro F1 0.73 on blocks it never trained on"},
-            ],
-            "local": [
-                {"what": "The raw readings of every meter", "why": "they reveal what people do at home (presence, "
-                 "appliances, habits); a peer never needs them to use a lesson"},
-                {"what": "House identities and addresses", "why": "a card names an equipment class and a period, "
-                 "never a house"},
-                {"what": "Operator decisions and approvals", "why": "accountability stays with the site that acted"},
-                {"what": "The agent's audit trail", "why": "it holds the readings the agent reasoned on; only the "
-                 "reviewed outcome leaves the site"},
-            ],
-            "protocol": [
-                {"text": "An operator reviews a closed case; only a reviewed outcome becomes a candidate card.",
-                 "status": "live"},
-                {"text": "A curator checks the card for anything that identifies a house and sets its scope "
-                 "(equipment class, period), then publishes it.", "status": "live"},
-                {"text": "Another site's agent retrieves cards by the similarity of their signature, as a hint that "
-                 "raises a cause to check, never as evidence.", "status": "live"},
-                {"text": "A card expires with its scope; a card a peer's reviewed outcome contradicts is withdrawn.",
-                 "status": "design"},
-                {"text": "A detector bundle travels only with its leakage audit and measured scores; a site serves "
-                 "it only once its own gate passes.", "status": "design"},
-            ],
-            "peers": [
-                {"name": "Sfax", "kind": "a factory power line", "status": "design"},
-                {"name": "Djerba", "kind": "a solar microgrid", "status": "design"},
-                {"name": "Tunis, second district", "kind": "a smart-metered neighbourhood", "status": "design"},
-            ],
+            **NOOSPHERE,
             "cards": lib.get("cards", []), "retrievals": lib.get("retrievals", []),
             "library": {"available": lib.get("available"), "why": lib.get("why")},
         }
