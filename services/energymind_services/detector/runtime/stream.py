@@ -404,6 +404,18 @@ class StreamDriver:
                 on_progress({"phase": "event", "report": current["report"]})
             current = None
 
+        def scores_of(verdicts: list[dict]) -> dict[str, dict]:
+            """The model's answer for every house of this step (shown on the feeder), not only the flagged ones."""
+            out = {}
+            for v in verdicts:
+                probs = v.get("probs") or []
+                flagged = v["label"] != "normal"
+                out[v["node_id"]] = {"label": v["label"],
+                                     "p": round(float(v.get("confidence", max(probs) if probs else 0.0)), 4),
+                                     "fault": (v.get("hypotheses") or [None])[0] if flagged else None,
+                                     "top": list(v.get("top_features") or [])[:3] if flagged else []}
+            return out
+
         def place(alarms: list[dict], injected: dict[str, str]) -> None:
             """Alarms of one step: part of the open case, of a waiting event, or a new event in the line."""
             for v in alarms:
@@ -472,7 +484,8 @@ class StreamDriver:
                              "pace": "catching up" if spent > step_s else pace, "step_s": round(step_s, 1),
                              "summary": {"time": aware(t).isoformat(), "power_kw": power,
                                          "flagged": sorted({v["node_id"] for v in alarms}),
-                                         "injected": sorted(injected)},
+                                         "injected": sorted(injected), "scores": scores_of(verdicts),
+                                         "scored_at": self.ports.now().isoformat()},
                              "queue": [e.summary() for e in queue],
                              "current": current["event"].summary() if current else None})
             # the rest of the tick: while a case runs, look at it every poll, so its time is measured to the poll

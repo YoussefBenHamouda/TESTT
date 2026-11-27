@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 from ...data.sources import read_timed_csv
-from ..v3_verdict import to_verdict
+from ..v3_verdict import folded_probs, to_verdict
 
 FEATURE_PREFIX = "f::"           # the model's feature values ride along on each row (for LIME), out of the way of p_*
 SHAP_LIMITS = ["TreeSHAP of the frozen model: what moved the model's score for this class, not a physical cause",
@@ -152,8 +152,10 @@ class V3Plugin:
     def _verdict(self, r: pd.Series) -> dict:
         if r["anomalies"] == "normal":
             ts = pd.Timestamp(r["timestamp"]).tz_localize(ZoneInfo(self.tz))
+            probs = folded_probs(r)           # the model's own answer for a normal step too: shown on every house
             return {"label": "normal", "node_id": str(r["house_id"]), "start": ts.isoformat(),
-                    "end": (ts + pd.Timedelta(minutes=15)).isoformat(), "model_version": self.model_version}
+                    "end": (ts + pd.Timedelta(minutes=15)).isoformat(), "model_version": self.model_version,
+                    "probs": probs, "confidence": float(probs[0])}
         v = to_verdict(r, tz=ZoneInfo(self.tz), model_version=self.model_version,
                        run_id=self.constant_run_id or "run-1", shap=list(r["shap_items"] or []),
                        margin=self.margin, pv_houses=self.pv_houses)

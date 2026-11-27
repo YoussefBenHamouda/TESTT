@@ -559,3 +559,15 @@ def test_a_case_that_settles_at_once_is_measured_short_and_frees_the_clock():
     # the second case started right after the first settled, not a whole default pace (400 s) later
     t0, t1 = (datetime.fromisoformat(m["live_t0"]) for m in fp.mounts[:2])
     assert (t1 - t0).total_seconds() < 400
+
+
+def test_every_house_is_published_at_every_step():
+    d, fp = driver({("house_02", 1): "measurement_problem"}, states={"INV-house_02": "investigating"})
+    _long_wait(d)
+    seen = []
+    d.clock_mode(D0, D0 + 3 * STEP, on_progress=seen.append)
+    ticks = [p for p in seen if p["phase"] == "clock"]
+    assert all(set(t["summary"]["scores"]) == {"house_01", "house_02", "house_03"} for t in ticks)
+    flagged = ticks[1]["summary"]["scores"]["house_02"]
+    assert flagged["label"] == "measurement_problem" and flagged["p"] == 0.8
+    assert ticks[0]["summary"]["scores"]["house_01"]["label"] == "normal" and ticks[0]["summary"]["scored_at"]

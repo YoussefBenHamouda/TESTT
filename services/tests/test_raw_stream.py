@@ -99,3 +99,11 @@ def test_a_minted_run_id_reaches_verdict_and_artifact_alike():
     v = ident.apply({"model_run_id": "run-1", "probs": [0.1, 0.9, 0.0], "window": {}})
     a = ident.apply({"model_run_id": "run-1", "method": "shap"})
     assert v["model_run_id"] == a["model_run_id"] != "run-1"
+
+
+@needs_v3
+def test_normal_verdicts_keep_their_probability(v3):
+    plugin, source = v3
+    v = next(x for x in plugin.score(source.rows(pd.Timestamp("2018-02-12"), pd.Timestamp("2018-02-12 06:00")))
+             if x["label"] == "normal")
+    assert abs(sum(v["probs"]) - 1) < 1e-6 and v["confidence"] == v["probs"][0] > 0.5
