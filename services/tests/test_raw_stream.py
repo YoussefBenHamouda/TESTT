@@ -79,3 +79,23 @@ def test_dry_run_over_one_test_day_posts_valid_verdicts(tmp_path, monkeypatch):
     sent = json.loads((tmp_path / "verdicts.json").read_text())
     assert sent and all(VerdictV1.model_validate(b["verdict"]) for b in sent)
     assert all(b["verdict"]["label"] != "normal" for b in sent)
+
+
+@needs_v3
+def test_an_artifact_names_the_verdict_it_explains(v3):
+    # the agent attaches an explanation to the verdict whose content_hash equals the artifact's input_hash
+    # (coordinator.attach_attribution): both are the hash of the features the model scored
+    plugin, source = v3
+    rows = source.rows(pd.Timestamp("2018-02-12"), pd.Timestamp("2018-02-14"))
+    out = plugin.score(rows)
+    r, v = next((r, v) for (_, r), v in zip(rows.iterrows(), out) if v["label"] != "normal")
+    for art in plugin.explain(r.to_frame().T, ["shap"]):
+        assert art["input_hash"] == v["content_hash"] and art["model_run_id"] == v["model_run_id"]
+
+
+def test_a_minted_run_id_reaches_verdict_and_artifact_alike():
+    from energymind_services.detector.runtime.stream import RunIdentity
+    ident = RunIdentity(constant="run-1", token="t0", model_version="xgb-v3")
+    v = ident.apply({"model_run_id": "run-1", "probs": [0.1, 0.9, 0.0], "window": {}})
+    a = ident.apply({"model_run_id": "run-1", "method": "shap"})
+    assert v["model_run_id"] == a["model_run_id"] != "run-1"

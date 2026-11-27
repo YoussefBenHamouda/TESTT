@@ -154,9 +154,13 @@ class V3Plugin:
             ts = pd.Timestamp(r["timestamp"]).tz_localize(ZoneInfo(self.tz))
             return {"label": "normal", "node_id": str(r["house_id"]), "start": ts.isoformat(),
                     "end": (ts + pd.Timedelta(minutes=15)).isoformat(), "model_version": self.model_version}
-        return to_verdict(r, tz=ZoneInfo(self.tz), model_version=self.model_version,
-                          run_id=self.constant_run_id or "run-1", shap=list(r["shap_items"] or []),
-                          margin=self.margin, pv_houses=self.pv_houses)
+        v = to_verdict(r, tz=ZoneInfo(self.tz), model_version=self.model_version,
+                       run_id=self.constant_run_id or "run-1", shap=list(r["shap_items"] or []),
+                       margin=self.margin, pv_houses=self.pv_houses)
+        # the hash of the features the model scored: the agent attaches a late explanation to the verdict whose
+        # content_hash equals the artifact's input_hash (contract: "hash of the features")
+        v["content_hash"] = self._features_hash(r)
+        return v
 
     def score(self, rows: pd.DataFrame) -> list[dict]:
         return [self._verdict(r) for _, r in rows.iterrows()]
@@ -164,16 +168,19 @@ class V3Plugin:
     def _x(self, r: pd.Series) -> np.ndarray:
         return np.array([r[FEATURE_PREFIX + f] for f in self.b.features], dtype=float)
 
+    def _features_hash(self, r: pd.Series) -> str:
+        x = self._x(r)
+        return "sha256:" + hashlib.sha256(
+            json.dumps([None if not np.isfinite(e) else round(float(e), 6) for e in x]).encode()).hexdigest()
+
     def _artifact(self, r: pd.Series, v: dict, method: str, items: list[dict], fidelity, background: str,
                   limits: list[str]) -> dict:
-        x = self._x(r)
-        digest = hashlib.sha256(json.dumps([None if not np.isfinite(e) else round(float(e), 6) for e in x]).encode())
         return {"artifact_id": f"X-{v['incident_id']}-{method}", "incident_id": v["incident_id"],
                 "node_id": v["node_id"], "model_run_id": v["model_run_id"], "method": method,
                 "method_version": f"{method}-{self.model_version}",
                 "target": f"{r['primary_anomaly']} ({v['label']})", "attributions": items,
                 "background": background, "fidelity": fidelity, "stability": None, "limits": limits,
-                "input_hash": "sha256:" + digest.hexdigest(),
+                "input_hash": self._features_hash(r),
                 "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
 
     def explain(self, rows: pd.DataFrame, methods: list[str]) -> list[dict]:
