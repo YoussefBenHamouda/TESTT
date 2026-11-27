@@ -386,3 +386,17 @@ def test_the_library_shows_each_card_once_in_its_latest_state(tmp_path, monkeypa
     c = _noo_client(tmp_path, cases_url="http://cases.test")
     cards = c.get("/v1/platform/noosphere", headers=OPR).json()["cards"]
     assert [(x["case_id"], x["status"]) for x in cards] == [("C-1", "revoked"), ("C-2", "approved")]
+
+
+def test_the_platform_page_carries_the_new_panels(app_client):
+    """Design 5.8: the model on every house, the time on the wall clock, the triage split and scorecard, the case
+    story, the simulated inspection and the card's origin."""
+    get = lambda p: app_client.get(p).text                                     # noqa: E731
+    assert 'id="scoreline"' in get("/platform")
+    main = get("/platform/js/main.js")
+    assert "/v1/platform/scorecard" in main and "setVerdict" in main and "scored_at" in main
+    assert "setVerdict" in get("/platform/js/feeder.js")
+    stage = get("/platform/js/stage.js")
+    assert "Inspection (simulated)" in stage and "model_lead_tested" in stage and "Closed by the agent" in stage
+    assert "scorecard" in get("/platform/js/results.js")
+    assert "simulated inspection" in get("/platform/js/noosphere.js")

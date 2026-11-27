@@ -96,7 +96,7 @@ export function drawFeeder(svg, feeder, { onPick } = {}) {
   lab.textContent = "MV supply";
   for (const b of keep) if ((kids.get(b) || []).length > 1 || atBus.has(b)) el("circle", { cx: x(b), cy: Y(b), r: 2.6, class: "bus" }, gMarks);
 
-  const nodes = new Map(), powers = new Map();
+  const nodes = new Map(), powers = new Map(), verdicts = new Map();
   for (const [bus, hs] of atBus) {
     if (!keep.has(bus)) continue;
     hs.forEach((h, i) => {
@@ -117,6 +117,9 @@ export function drawFeeder(svg, feeder, { onPick } = {}) {
       // the house's active power at the step the feeder clock just scored (filled by setPower)
       const pw = el("text", { x: x(bus) + 73, y: cy - 4, class: "power", "text-anchor": "start" }, g);   // right of the box, above the cable
       powers.set(h.house, pw);
+      // the model's verdict on this house at the step just scored (filled by setVerdict, design 5.8)
+      const vd = el("text", { x: x(bus) + 73, y: cy + 9, class: "verdict", "text-anchor": "start" }, g);
+      verdicts.set(h.house, vd);
       g.addEventListener("click", () => onPick && onPick(h.house));
       g.addEventListener("keydown", (ev) => { if (ev.key === "Enter") onPick && onPick(h.house); });
       nodes.set(h.house, g);
@@ -130,6 +133,16 @@ export function drawFeeder(svg, feeder, { onPick } = {}) {
     setPower(house, kw) {
       const t = powers.get(house);
       if (t) t.textContent = kw == null ? "" : `${Number(kw).toFixed(1)} kW`;
+    },
+    setVerdict(house, v) {
+      const t = verdicts.get(house);
+      if (!t) return;
+      if (!v) { t.textContent = ""; return; }
+      const word = v.label === "normal" ? "normal" : v.fault ? v.fault.replaceAll("_", " ")
+        : { measurement_problem: "meter fault", physical_event: "grid event", unresolved: "unsure" }[v.label] || v.label;
+      t.textContent = `${word} ${Math.round((v.p || 0) * 100)} %`;
+      if (t.dataset.label && t.dataset.label !== v.label) { t.classList.remove("changed"); void t.getBBox(); t.classList.add("changed"); }
+      t.dataset.label = v.label;
     },
     setSubject(house) { for (const [h, g] of nodes) g.classList.toggle("subject", h === house); },
     look(list, { pulse = true } = {}) {

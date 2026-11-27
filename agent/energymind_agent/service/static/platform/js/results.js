@@ -106,10 +106,31 @@ function runningSection(c) {
     </section>`;
 }
 
+// design 5.6: the scorecard of this platform, measured live (the model, the agent, the escalations, the inspections)
+function scorecardSection(s) {
+  if (!s) return "";
+  const reasons = Object.entries(s.to_a_person?.by_reason || {}).map(([k, v]) => `${esc(k.replaceAll("_", " "))}: ${esc(v)}`).join(", ");
+  const ev = s.evaluation;
+  return `<section class="sheet"><h2>Live scorecard ${marker(3)}</h2>
+    <p class="note">Measured on this platform's own cases since it started, from the audit trail.</p>
+    <dl class="kv">
+      <dt>Cases</dt><dd>${esc(s.cases)}</dd>
+      <dt>Handled by the agent alone</dt><dd>${esc(s.closed_by_agent)}</dd>
+      <dt>Sent to a person</dt><dd>${esc(s.to_a_person?.total ?? 0)}${reasons ? ` (${reasons})` : ""}</dd>
+      <dt>The model's suspect, tested</dt><dd>${esc(s.model?.confirmed ?? 0)} confirmed, ${esc(s.model?.contradicted ?? 0)} contradicted</dd>
+      <dt>Inspections (simulated)</dt><dd>${esc(s.inspections?.confirmed ?? 0)} confirmed the agent, ${esc(s.inspections?.contradicted ?? 0)} did not, ${esc(s.inspections?.pending ?? 0)} on the way</dd>
+      <dt>Median time to a decision</dt><dd>${s.seconds_to_decision?.median == null ? "none yet" : `${esc(Math.round(s.seconds_to_decision.median))} s`}</dd>
+      <dt>The agent's own closures, checked after the fact</dt><dd>${ev ? `${esc(ev.correct)} right, ${esc(ev.wrong)} wrong, ${esc(ev.unknown)} unknown, of ${esc(ev.closed_by_agent)}`
+        : esc(s.evaluation_why || "not available")}</dd>
+    </dl></section>`;
+}
+
 export async function render(node) {
+  let score = null;
+  try { score = await get("/v1/platform/scorecard"); } catch { score = null; }
   const r = await get("/v1/platform/results");
   if (!r.available) {
-    node.innerHTML = `<h1>Results</h1>${valueStrip(r)}${detectorSection(r.detector)}<div class="sheet"><p>${esc(r.why)}</p></div>${runningSection(r.running)}`;
+    node.innerHTML = `<h1>Results</h1>${scorecardSection(score)}${valueStrip(r)}${detectorSection(r.detector)}<div class="sheet"><p>${esc(r.why)}</p></div>${runningSection(r.running)}`;
     return;
   }
   const s = r.summary || {}, rule = s.phase1 || {}, all = s.agent || {}, done = s.agent_concluded_only || all;
@@ -126,6 +147,7 @@ export async function render(node) {
   const byType = Object.entries(all.by_truth || {}).sort((a, b) => b[1].n - a[1].n);
   node.innerHTML = `
     <h1>Results, measured</h1>
+    ${scorecardSection(score)}
     <p class="standfirst">What the detector and the agent did on data with known answers. The answers were opened only
       after each run, to score it.</p>
 

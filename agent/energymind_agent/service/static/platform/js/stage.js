@@ -106,6 +106,33 @@ export function createStage(root, { onLook, onDecided }) {
     return `<p class="thinking" id="thinking">The agent is investigating.</p>`;
   };
 
+  // design 5.8: the case told in order: the model's suspect tested by a check, what was ruled out and by what, how it ended
+  const storyHtml = () => {
+    const res = detail.resource || {}, p = res.proposal;
+    if (!p) return "";
+    const tr = detail.trace || [];
+    const lead = tr.filter((e) => e.type === "model_lead_tested").at(-1);
+    const nudged = tr.find((e) => e.type === "agent_not_finished");
+    const insp = tr.filter((e) => e.type === "inspection_reported").at(-1);
+    const out = (p.hypotheses || []).filter((h) => h.status === "eliminated");
+    const executed = new Set(detail.executed || []), pending = res.pending_approval_action_hashes || [];
+    const inspection = (p.proposed_actions || []).find((a) => a.action === "request_inspection");
+    const sent = inspection && executed.has(inspection.action_hash);
+    const ending = insp
+      ? `<p class="${insp.confirmed ? "verdict-held" : "verdict-fault"}">Inspection (simulated): the inspector found
+          <b>${esc(insp.finding ? causeName(insp.finding) : "nothing wrong")}</b>${insp.finding ? (insp.confirmed ? ", which the agent had kept." : ", which the agent had ruled out or not considered.") : "."}</p>`
+      : sent ? `<p class="note">Inspection (simulated): an inspector is on the way; the finding closes the case.</p>`
+      : pending.length ? `<p class="note">Waiting for you: the agent could not settle it alone.</p>`
+      : res.state === "closed" ? `<p class="verdict-held">Closed by the agent: only reversible actions, no person needed.</p>` : "";
+    return `<section class="story"><h2>How it was settled ${marker(3)}</h2><ol class="story-steps">
+      ${lead ? `<li>The detector suspected <b>${esc(causeName(lead.suspect))}</b>; the ${esc(checkName(lead.check))} check
+        <b>${lead.result === "confirmed" ? "confirmed it" : "contradicted it"}</b>.</li>` : ""}
+      ${nudged ? `<li>The agent tried to conclude early and was sent back to run ${esc((nudged.checks || []).map(checkName).join(", "))}.</li>` : ""}
+      ${out.length ? `<li>Ruled out by evidence: ${out.map((h) => `${esc(causeName(h.kind))} <span class="note">(${esc((h.contradicting_evidence_ids || []).slice(-1).join(""))})</span>`).join(", ")}.</li>`
+        : `<li>Nothing could be ruled out with the checks available.</li>`}
+      </ol>${ending}</section>`;
+  };
+
   const gateHtml = () => {
     const res = detail.resource || {}, p = res.proposal;
     if (!p) return "";
@@ -206,7 +233,7 @@ export function createStage(root, { onLook, onDecided }) {
     root.innerHTML = `${subjectHtml()}${injectionHtml()}
       <section><h2>How the agent investigated</h2>
         <ol class="turns" id="turns">${list.map((t) => turnHtml(t)).join("")}</ol></section>
-      ${conclusionHtml()}${gateHtml()}${recordHtml()}${explanationHtml()}${trailHtml(detail.trace)}`;
+      ${conclusionHtml()}${storyHtml()}${gateHtml()}${recordHtml()}${explanationHtml()}${trailHtml(detail.trace)}`;
     wire();
   };
 

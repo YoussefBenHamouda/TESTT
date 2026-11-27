@@ -5,6 +5,10 @@ import { get, post, ApiError } from "./api.js";
 import { esc, causeName } from "./words.js";
 import { marker } from "./goals.js";
 
+// design 5.7: where a card's verified cause came from, shown wherever the card is
+const ORIGIN = { simulated_inspection: "from a simulated inspection", check_confirmed: "confirmed by a check, closed by the agent" };
+const originTag = (o) => (ORIGIN[o] ? ` <span class="tag-origin" data-origin="${esc(o)}">${esc(ORIGIN[o])}</span>` : "");
+
 const KIND_TITLE = { case_card: "Case cards", calibration: "Calibration insights", detector_bundle: "Detector updates" };
 
 function drawing(d) {
@@ -61,7 +65,7 @@ function reviewHtml(cands, why) {
         declines it. Only published cards can be retrieved.</p>
       ${why ? `<p class="note">${esc(why)}</p>` : ""}
       <ul class="list review-list">${cands.map((c) => `<li data-id="${esc(c.candidate_id)}">
-        <b>${esc(causeName(c.verified_cause))}</b> on ${esc(c.equipment_class)}, separated by
+        <b>${esc(causeName(c.verified_cause))}</b>${originTag(c.origin)} on ${esc(c.equipment_class)}, separated by
         ${esc((c.supported_checks || []).map((x) => x.replaceAll("_", " ")).join(", ") || "no named check")}; expires ${day(c.expires_at)}
         <div class="form-row"><label>Scope <input class="scope" value="${esc(c.proposed_scope || `equipment:${c.equipment_class}`)}"></label>
           <button class="primary" data-d="approve">Publish</button><button data-d="decline">Decline</button></div>
@@ -111,7 +115,7 @@ export async function render(node) {
       <section class="sheet">
         <h2>This site's case library, live</h2>
         ${d.library?.available === false ? `<p class="note">${esc(d.library.why || "")}</p>` : ""}
-        <ul class="list card-list">${cards.map((c) => `<li data-case="${esc(c.case_id)}"><b>${esc(causeName(c.verified_cause))}</b> on ${esc(c.equipment_class || "")},
+        <ul class="list card-list">${cards.map((c) => `<li data-case="${esc(c.case_id)}"><b>${esc(causeName(c.verified_cause))}</b>${originTag(c.origin)} on ${esc(c.equipment_class || "")},
           ${esc(c.status)}, scope ${esc(c.scope)}, valid until ${day(c.valid_until)}
           <span class="note">${esc(c.case_id)}${c.status === "revoked" && c.reason ? `: ${esc(c.reason)}` : ""}</span>
           ${c.status === "approved" ? `<div class="form-row"><label>Why withdraw it <input class="why" placeholder="wrong, outdated, a duplicate"></label>

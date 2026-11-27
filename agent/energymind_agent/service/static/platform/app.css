@@ -353,3 +353,17 @@ p.tag-you { display: block; padding: var(--s2) var(--s3); margin: var(--s3) 0; }
 .review-list .form-row { display: flex; gap: var(--s2); align-items: end; margin-top: var(--s2); flex-wrap: wrap; }
 .review-list label { display: flex; flex-direction: column; font-size: var(--fs-0); color: var(--ink-2); }
 .review-list input { padding: var(--s1) var(--s2); border: 1px solid var(--rule); border-radius: var(--radius-control); min-width: 220px; }
+
+/* design 2026-11-27 (5.8): the model's verdict on every house, the scoreline, the case story, a card's origin */
+.house .verdict { font-size: 9.5px; font-variant-numeric: tabular-nums; fill: var(--held); }
+.house .verdict[data-label="measurement_problem"], .house .verdict[data-label="unresolved"] { fill: var(--fault); font-weight: 600; }
+.house .verdict[data-label="physical_event"] { fill: var(--human); font-weight: 600; }
+.house .verdict.changed { animation: verdict-change 1.2s ease-out; }
+@keyframes verdict-change { from { opacity: 0.2; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .house .verdict.changed { animation: none; } }
+.scoreline { margin: 2px 0 10px; font-size: 13px; color: var(--ink-2); }
+.scoreline b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.story-steps { margin: 6px 0 8px 18px; padding: 0; }
+.story-steps li { margin: 4px 0; }
+.tag-origin { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--human); border-radius: 2px;
+  font-size: 11px; color: var(--human); }

@@ -113,16 +113,19 @@ function showStream(st) {
     : st.pace ? `investigation pace, a step every ${Math.round((st.step_s || 0) / 60 * 10) / 10} min` : "";
   const found = (sum.flagged || []).length ? `${sum.flagged.length} flagged (${sum.flagged.join(", ")})`
     : scored ? `${scored} houses scored, all normal` : "";
-  const parts = [st.position ? `Feeder time ${dataTime(st.position)}` : "Our detector is scoring the first step",
+  const at = sum.scored_at ? new Date(sum.scored_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
+  const parts = [at ? `Scored at ${at}` : "Our detector is scoring the first step",
     pace, found, st.current ? `1 case under investigation${q.length ? `, ${q.length} waiting` : ""}` : (q.length ? `${q.length} waiting` : "")];
-  line.textContent = parts.filter(Boolean).join(" · ");
+  line.textContent = [...parts.filter(Boolean), "readings from the simulated feeder"].join(" · ");
+  line.title = st.position ? `Data time of the simulated feeder (v3 dataset, 2018 weather): ${dataTime(st.position)}` : "";
   for (const [h, kw] of Object.entries(sum.power_kw || {})) S.drawn?.setPower?.(h, kw);
+  for (const [h, v] of Object.entries(sum.scores || {})) S.drawn?.setVerdict?.(h, v);
   drawStrip(st.strip || []);
   box.hidden = !q.length;
   box.innerHTML = `<h2>Detected, waiting for the agent</h2><ol class="incident-list">${q.slice(0, 4).map((x) => `<li>
     <div class="incident" data-phase="detected"><span class="dot" aria-hidden="true"></span>
       <span class="who">${esc((x.nodes || []).join(", "))}${x.injected ? ` <span class="tag-you">injected by you</span>` : ""}</span>
-      <span class="what">${esc(typeWords(x))}, ${esc(dataTime(x.data_start))}</span></div></li>`).join("")}</ol>
+      <span class="what" title="data time ${esc(dataTime(x.data_start))}">${esc(typeWords(x))}</span></div></li>`).join("")}</ol>
     ${q.length > 4 ? `<p class="note">and ${q.length - 4} more</p>` : ""}`;
   paintHouses(rail.rows());
 }
@@ -134,9 +137,25 @@ function drawStrip(steps) {
   if (!steps.length) { box.hidden = true; return; }
   box.hidden = false;
   const mark = (s) => (s.injected || []).length ? "injected" : (s.flagged || []).length ? "flagged" : "normal";
+  const clock = (s) => s.scored_at ? new Date(s.scored_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
   box.innerHTML = `<div class="strip-marks">${steps.map((s) => `<span class="mark" data-k="${mark(s)}"
-      title="${esc(dataTime(s.time))}: ${esc((s.flagged || []).length ? `flagged ${s.flagged.join(", ")}` : "all normal")}"></span>`).join("")}</div>
-    <div class="strip-axis"><span>${esc(dataTime(steps[0].time))}</span><span>${esc(dataTime(steps.at(-1).time))}</span></div>`;
+      title="${esc(clock(s))} (data time ${esc(dataTime(s.time))}): ${esc((s.flagged || []).length ? `flagged ${s.flagged.join(", ")}` : "all normal")}"></span>`).join("")}</div>
+    <div class="strip-axis"><span>${esc(clock(steps[0]))}</span><span>${esc(clock(steps.at(-1)))}</span></div>`;
+}
+
+// design 5.8: who handled what, and how the model and the agent are doing, measured in the open (the scorecard)
+async function pollScore() {
+  const line = $("scoreline");
+  try {
+    const s = await get("/v1/platform/scorecard");
+    const waiting = rail.rows().filter((r) => r.state === "awaiting_approval").length;
+    const m = s.model || {}, i = s.inspections || {};
+    line.innerHTML = [`<b>${esc(s.closed_by_agent)}</b> handled by the agent`, `<b>${esc(waiting)}</b> waiting for you`,
+      m.tested ? `the model's suspect confirmed ${esc(m.confirmed)} of ${esc(m.tested)} times` : "",
+      (i.confirmed || i.contradicted || i.pending) ? `inspections (simulated): ${esc(i.confirmed)} confirmed the agent, ${esc(i.contradicted)} did not, ${esc(i.pending)} on the way` : ""]
+      .filter(Boolean).join(" · ");
+  } catch { line.textContent = ""; }
+  setTimeout(pollScore, 10000);
 }
 
 async function pollStream() {
@@ -231,6 +250,7 @@ async function start() {
   renderCauses($("causes"), S.causes, S.families);
   await Promise.all([loadFeeder(), refreshRail()]);   // a slow graph never holds the incident list back
   paintHouses(rail.rows());
+  pollScore();
   pollStream();
   createTryIt($("tryit"), { houses: () => S.drawn?.houses || (S.feeder?.houses || []).map((h) => h.house),
     onChange: () => stage.refreshInjection?.() }).start();
