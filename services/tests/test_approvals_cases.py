@@ -176,3 +176,12 @@ def test_gate_closed_card_is_never_shown_as_usable(library):
     approve(client)
     hits = query(client, sig={"label_measurement": 1.0}).hits    # the house can only test 1 of the card's 4 features
     assert hits and hits[0].staged_gate_passed is False
+
+
+def test_the_library_keeps_the_origin_on_the_published_card(library):
+    client, _ = library
+    body = {**cand("K-sim"), "origin": "simulated_inspection"}
+    assert client.post("/v1/cases/candidates", json=body, headers={"X-API-Key": "cur-k"}).json()["status"] == "pending"
+    ref = approve(client, "K-sim")
+    assert ref["origin"] == "simulated_inspection"
+    assert any(e["origin"] == "simulated_inspection" for e in client.get("/v1/cases/events").json())

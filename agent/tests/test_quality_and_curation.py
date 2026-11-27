@@ -198,3 +198,22 @@ def test_a_card_names_the_law_that_separated_the_cause(tmp_path):
     # v3 study (law_power_v3 / check_power_v3, 2026-11-25): a violated L7 no longer rules the grid event out (seen 8x under real undervoltages): no law separated it
     assert "L7_voltage_sensitivity" not in cand.supported_checks
     assert "L4_zone_balance_p" not in cand.supported_checks            # verified, ruled nothing out on a voltage fault
+
+
+def test_a_simulated_inspection_makes_a_marked_candidate(tmp_path):
+    env = Env(tmp_path, version=3)
+    eng = env.engine()
+    res = eng.investigate(env.request)
+    cand = curate(reviewed(env, res, source="simulated_inspection", reviewer_id="simulated-inspector"), res.proposal,
+                  eng.snapshot(env.thread), card_ttl_days=30)
+    assert cand.origin == "simulated_inspection"
+
+
+def test_a_check_confirmed_case_makes_a_marked_candidate(tmp_path):
+    env = Env(tmp_path, version=3)
+    eng = env.engine()
+    res = eng.investigate(env.request)
+    cand = curate(reviewed(env, res, source="check_confirmed", reviewer_id="agent"), res.proposal,
+                  eng.snapshot(env.thread), card_ttl_days=30)
+    assert cand.origin == "check_confirmed"
+    assert curate(reviewed(env, res), res.proposal, eng.snapshot(env.thread), card_ttl_days=30).origin == "reviewed"

@@ -95,7 +95,7 @@ class CaseLibrary:
         case = {"case_id": case_id, "case_version": 1, "candidate_id": candidate_id, "status": "approved",
                 "verified_cause": cand["verified_cause"], "equipment_class": cand["equipment_class"],
                 "supported_checks": cand["supported_checks"], "signature": cand["signature"], "scope": r.scope,
-                "reviewer_id": reviewer, "valid_until": cand["expires_at"],
+                "reviewer_id": reviewer, "valid_until": cand["expires_at"], "origin": cand.get("origin", "reviewed"),
                 "source_hash": c.sha256_of({k: cand[k] for k in ("verified_cause", "equipment_class", "signature",
                                                                  "supported_checks")})}
         case["summary"] = _card_summary(case)
@@ -124,7 +124,8 @@ class CaseLibrary:
         ref = c.CaseReference(case_id=case["case_id"], case_version=case["case_version"], status=case["status"],
                               verified_cause=case["verified_cause"], equipment_class=case["equipment_class"],
                               scope=case["scope"], reviewer_id=case.get("revoked_by", case["reviewer_id"]),
-                              reason=reason, source_hash=case["source_hash"], valid_until=case["valid_until"])
+                              reason=reason, source_hash=case["source_hash"], valid_until=case["valid_until"],
+                              origin=case.get("origin", "reviewed"))
         self.kv.put("events", f"{case['case_id']}:{case['status']}", ref.model_dump(mode="json"))
         return ref
 

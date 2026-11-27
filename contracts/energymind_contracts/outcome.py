@@ -18,7 +18,9 @@ class ReviewedOutcome(ContractModel):
     verified_cause: HypothesisKind
     evidence_ids: list[Identifier] = Field(min_length=1)
     reviewer_id: Identifier
-    source: Literal["inspection", "operator", "simulated_ground_truth"]
+    # 2.6.0: a simulated inspection (the platform's inspector, labelled as such) or a check that confirmed the model's
+    # suspect (a case the agent closed alone) may also yield a card
+    source: Literal["inspection", "operator", "simulated_ground_truth", "simulated_inspection", "check_confirmed"]
     decided_at: AwareDatetime
 
 
@@ -32,6 +34,8 @@ class CaseCandidate(ContractModel):
     supported_checks: list[Identifier] = Field(default_factory=list)
     proposed_scope: str = Field(description="e.g. 'epoch:2026-Q4/equipment:meter_1ph'")
     expires_at: AwareDatetime
+    origin: Literal["reviewed", "simulated_inspection", "check_confirmed"] = Field(
+        default="reviewed", description="2.6.0: where the verified cause came from; shown on the card")
     signature: dict[str, float] = Field(default_factory=dict,
                                         description="standardised, rounded numerical signature (report Table 17); "
                                                     "keys never contain an asset id or a timestamp (2.1.0)")

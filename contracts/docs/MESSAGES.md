@@ -2435,7 +2435,7 @@ A cause verified by a human (inspection, operator) or, in evaluation only, by si
 | `verified_cause` | enum `HypothesisKind` | required |  |
 | `evidence_ids` | list[identifier] | required | min items 1 |
 | `reviewer_id` | identifier | required | min length 1; max length 128 |
-| `source` | one of `inspection` \| `operator` \| `simulated_ground_truth` | required |  |
+| `source` | one of `inspection` \| `operator` \| `simulated_ground_truth` \| `simulated_inspection` \| `check_confirmed` | required |  |
 | `decided_at` | datetime (timezone required) | required |  |
 
 Example (`examples/70_reviewed_outcome.json`):
@@ -2471,6 +2471,7 @@ Reduced card proposed for sharing. No house id, no timestamp (docs/SHARED_LEARNI
 | `supported_checks` | list[identifier] | optional |  |
 | `proposed_scope` | string | required | e.g. 'epoch:2026-Q4/equipment:meter_1ph' |
 | `expires_at` | datetime (timezone required) | required |  |
+| `origin` | one of `reviewed` \| `simulated_inspection` \| `check_confirmed` | optional | 2.6.0: where the verified cause came from; shown on the card; default `reviewed` |
 | `signature` | map[string → number] | optional | standardised, rounded numerical signature (report Table 17); keys never contain an asset id or a timestamp (2.1.0) |
 
 **Rules the schema cannot show (enforced by the contract):**
@@ -2512,6 +2513,7 @@ Payload of case.approved.v1 / case.revoked.v1. A revocation blocks retrieval bef
 | `reason` | string | optional | default `` |
 | `source_hash` | sha256 hash | required |  |
 | `valid_until` | datetime (timezone required) | required |  |
+| `origin` | string (pattern `^(reviewed|simulated_inspection|check_confirmed)$`) | optional | 2.6.0: where the card's verified cause came from; default `reviewed` |
 
 **Rules the schema cannot show (enforced by the contract):**
 
