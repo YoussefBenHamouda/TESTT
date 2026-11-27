@@ -341,6 +341,23 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
                     "retrievals": retrievals}
 
     # ---------------- the noosphere: what this site shares with others, what never leaves it, and why ----------------
+    @r.get("/v1/platform/scorecard", dependencies=read)
+    def scorecard_route():
+        """Design 5.6: measured in the open; the inspection service adds its after-the-fact evaluation (counts)."""
+        from .scorecard import scorecard
+        evaluation, why = None, None
+        if settings.inspection_url and settings.inspector_api_key is not None:
+            try:
+                resp = httpx.get(settings.inspection_url.rstrip("/") + "/v1/evaluation", timeout=3,
+                                 headers={"X-API-Key": settings.inspector_api_key.get_secret_value()})
+                resp.raise_for_status()
+                evaluation = resp.json()
+            except Exception as exc:  # noqa: BLE001 - the scorecard stands without it, and says why
+                why = f"inspection service unreachable ({type(exc).__name__})"
+        else:
+            why = "no inspection service configured (EM_INSPECTION_URL)"
+        return {**scorecard(audit.read(), evaluation), "evaluation_why": why}
+
     @r.get("/v1/platform/noosphere", dependencies=read)
     def noosphere():
         try:

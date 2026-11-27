@@ -123,6 +123,11 @@ def create_replay_app(data_dir: str | Path, *, speed: float, feeder: dict, max_g
     def cases():
         return {"available": False, "why": "a recorded run: the case library is not queried", "cards": [], "retrievals": []}
 
+    @app.get("/v1/platform/scorecard")
+    def scorecard_route():
+        from .scorecard import scorecard
+        return {**scorecard(until(), None), "evaluation_why": "a recorded run: the inspection service is not queried"}
+
     @app.get("/v1/platform/noosphere")
     def noosphere():
         from .platform import NOOSPHERE
