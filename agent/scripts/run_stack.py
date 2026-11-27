@@ -31,7 +31,7 @@ APY = Path(sys.executable)
 STACK_ENV = AGENT / ".stack.env"
 
 KEYS = ["SCOPE_SECRET", "DETECTOR_KEY", "APPROVALS_KEY", "OPS_KEY", "ADMIN_KEY", "CURATION_KEY", "REVIEWER_KEY",
-        "OPERATOR_KEY", "BENCH_KEY", "TESTBENCH_KEY"]
+        "OPERATOR_KEY", "BENCH_KEY", "TESTBENCH_KEY", "INSPECTOR_KEY"]
 
 
 def secrets_file() -> dict[str, str]:
@@ -70,7 +70,7 @@ def knowledge_env() -> dict[str, str]:
 def ports() -> dict[str, int]:
     base = int(os.environ.get("EM_STACK_BASE_PORT", "8100"))
     return {"agent": int(os.environ.get("EM_STACK_AGENT_PORT", "8000")), "feeder": base + 1, "cases": base + 2,
-            "approvals": base + 3, "bench": base + 5, "replay": base + 6, "graph": base + 7}
+            "approvals": base + 3, "bench": base + 5, "replay": base + 6, "graph": base + 7, "inspection": base + 8}
 
 
 _HOUSE_IDS = ("import csv; from pathlib import Path; from energymind_services.settings import load_dataset_config; "
@@ -127,7 +127,11 @@ def env_for(s: dict[str, str], p: dict[str, int], state: Path) -> dict[str, dict
         # the replay of the ML team's detector: their model, unchanged, posts each event to the agent as a producer
         "replay": {**svc, "EMS_STATE_DIR": str(state / "replay"), "EMS_FEEDER_URL": url["feeder"],
                    "EMS_AGENT_URL": url["agent"], "EMS_DETECTOR_KEY": s["DETECTOR_KEY"], "EMS_OPS_KEY": s["OPS_KEY"]},
+        # the simulated inspector (design 2026-11-27, 5.5): the only reader of the truth; the agent never calls it
+        "inspection": {**svc, "EMS_AGENT_URL": url["agent"], "EMS_INSPECTOR_KEY": s["INSPECTOR_KEY"],
+                       "EMS_REPLAY_URL": url["replay"]},
         "agent": {**{k: v for k, v in os.environ.items() if not k.startswith("EMS_")},
+                  "EM_INSPECTOR_API_KEY": s["INSPECTOR_KEY"], "EM_INSPECTION_URL": url["inspection"],
                   "EM_HMAC_SECRET": s["SCOPE_SECRET"], "EM_DETECTOR_API_KEY": s["DETECTOR_KEY"],
                   "EM_APPROVALS_API_KEY": s["APPROVALS_KEY"], "EM_OPS_API_KEY": s["OPS_KEY"],
                   "EM_FEEDER_URL": url["feeder"], "EM_CASES_URL": url["cases"], "EM_APPROVALS_URL": url["approvals"],
@@ -198,6 +202,10 @@ def start(state: Path | None = None, *, quiet: bool = False) -> tuple[list[subpr
         procs.append(subprocess.Popen([str(APY), "-m", "energymind_agent.service"], cwd=AGENT, env=envs["agent"],
                                       stdout=out, stderr=out))
         wait(f"http://127.0.0.1:{p['agent']}/healthz", "agent")
+        procs.append(subprocess.Popen([str(SPY), "-m", "uvicorn", "energymind_services.inspection.app:app",
+                                       "--port", str(p["inspection"]), "--log-level", "warning"],
+                                      cwd=SERVICES, env=envs["inspection"], stdout=out, stderr=out))
+        wait(f"http://127.0.0.1:{p['inspection']}/healthz", "inspection")
         if os.environ.get("EM_STACK_RULES_AGENT"):
             # a second agent with the LLM switched off: the "rules only" arm of the benchmark (own store)
             rules_env = {**envs["agent"], "EM_LLM_ENABLED": "false", "EM_LLM_REQUIRED": "false", "EM_TESTBENCH": "false",

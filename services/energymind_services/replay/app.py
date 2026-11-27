@@ -8,6 +8,7 @@ One run at a time. A replay is labelled as such everywhere: there is no live met
 """
 from __future__ import annotations
 
+import json
 import logging
 import random
 import threading
@@ -76,9 +77,13 @@ def try_it_settings() -> dict:
 
 class Runner:
     def __init__(self, driver_factory: Callable, live_range: dict | None = None, tryit: TryIt | None = None,
-                 rng: random.Random | None = None):
+                 rng: random.Random | None = None, state_dir: Path | None = None):
         self.factory, self.lock, self.live_range = driver_factory, threading.Lock(), live_range
         self.rng = rng or random.Random()
+        # each posted case's houses and data window (and injection), by incident: what the simulated inspector needs
+        # to find the truth (design 5.5). Windows only, never a label (R10).
+        self.cases_file = Path(state_dir) / "cases.json" if state_dir else None
+        self.cases: dict[str, dict] = json.loads(self.cases_file.read_text(encoding="utf-8"))             if self.cases_file and self.cases_file.exists() else {}
         clock = clock_settings()
         self.min_remaining = pd.Timedelta(hours=float(clock.get("min_remaining_hours", 48)))
         self.restart_at_end = bool(clock.get("restart_at_end", True))
@@ -128,6 +133,16 @@ class Runner:
         threading.Thread(target=self._run, args=(body,), daemon=True, name="replay").start()
         return self.status()
 
+    def _remember(self, report: dict) -> None:
+        case = {k: report.get(k) for k in ("nodes", "data_start", "data_end", "injected")}
+        with self.lock:
+            for incident in set((report.get("investigations") or {}).values()):
+                if incident:
+                    self.cases[incident] = case
+            if self.cases_file:
+                self.cases_file.parent.mkdir(parents=True, exist_ok=True)
+                self.cases_file.write_text(json.dumps(self.cases), encoding="utf-8")
+
     def random_start(self) -> str:
         """Each run starts somewhere different in the live range, leaving at least `min_remaining_hours` of it."""
         a, b = pd.Timestamp(self.live_range["from"]), pd.Timestamp(self.live_range["to"])
@@ -163,6 +178,7 @@ class Runner:
                     self.state["state"] = "running"
         if p.get("phase") == "posted":
             self.tryit.on_posted(p["report"])
+            self._remember(p["report"])
         if p.get("phase") == "event":
             self.tryit.on_report(p["report"])
 
@@ -215,7 +231,8 @@ def create_app(driver_factory: Callable | None = None, live_range: dict | None =
     state = os.environ.get("EMS_STATE_DIR")
     runner = Runner(driver_factory or default_driver,
                     live_range if live_range is not None or driver_factory else declared_live_range(),
-                    TryIt(try_it_settings(), Path(state) if state else None))
+                    TryIt(try_it_settings(), Path(state) if state else None), state_dir=Path(state) if state else None)
+    app.state.runner = runner
     admin = [Depends(key_guard("EMS_ADMIN_KEY"))]
 
     @app.get("/healthz")
@@ -248,6 +265,14 @@ def create_app(driver_factory: Callable | None = None, live_range: dict | None =
         """The faults a visitor may inject, with their plain description."""
         from ..detector.injector import FAULTS
         return [{"fault": k, "description": v} for k, v in FAULTS.items()]
+
+    @app.get("/v1/replay/cases/{incident_id}", dependencies=admin)
+    def case(incident_id: str):
+        """A posted case's houses and data window (and injection): for the simulated inspector only."""
+        got = runner.cases.get(incident_id)
+        if got is None:
+            raise HTTPException(404, f"no case {incident_id} posted by this stream")
+        return got
 
     @app.get("/v1/replay/injections", dependencies=admin)
     def injections():

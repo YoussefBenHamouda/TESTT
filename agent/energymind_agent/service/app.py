@@ -71,7 +71,8 @@ def create_app(settings: Settings, *, ports: Ports, clock=None, policy=None, llm
     # the clients, then removing the old (batch 2, D3; RUNBOOK "Keys")
     keys = [(role, k.strip()) for role, key in (
         ("detector", settings.detector_api_key), ("approvals", settings.approvals_api_key),
-        ("ops", settings.ops_api_key), ("operator", settings.operator_api_key)) if key is not None
+        ("ops", settings.ops_api_key), ("operator", settings.operator_api_key),
+        ("inspector", settings.inspector_api_key)) if key is not None
         for k in key.get_secret_value().split(",") if k.strip()]
     if not keys:
         raise RuntimeError("no api key configured: refusing to start unauthenticated "
@@ -344,6 +345,55 @@ def create_app(settings: Settings, *, ports: Ports, clock=None, policy=None, llm
     @app.post("/v1/investigations/{investigation_id}/outcome")
     def outcome(investigation_id: str, body: c.ReviewedOutcome, _: str = Depends(require("approvals"))):
         return record_outcome(investigation_id, body)
+
+    # ---------------- the simulated inspector (design 2026-11-27, 5.5): reports on approved inspections ----------------
+    def _thread_of(incident_id: str) -> str | None:
+        threads = store.threads_of(incident_id)
+        return threads[-1] if threads else None
+
+    @app.get("/v1/inspections")
+    def inspection_tickets(status: str | None = None, _: str = Depends(require("inspector", "ops"))):
+        return [{**t, "investigation_id": _thread_of(t["incident_id"])} for t in store.inspections(status)]
+
+    @app.post("/v1/inspections/{ticket_id}/report")
+    def inspection_report(ticket_id: str, body: dict, _: str = Depends(require("inspector"))):
+        import secrets
+        ticket = next((t for t in store.inspections() if t["ticket_id"] == ticket_id), None)
+        if ticket is None:
+            raise HTTPException(404, f"no inspection ticket {ticket_id}")
+        if ticket["status"] != "open" or not store.inspection_report(ticket_id):
+            raise HTTPException(409, f"inspection ticket {ticket_id} is already {ticket['status']}")
+        finding = body.get("finding") if body.get("finding") in c.HYPOTHESIS_FAMILY else None
+        thread = _thread_of(ticket["incident_id"])
+        st = (engine.snapshot(thread) if thread else None) or {}
+        kept = {h["kind"] for h in st.get("hyps") or [] if h.get("status") != "eliminated"}
+        confirmed = bool(finding and finding in kept)
+        audit.append({"type": "inspection_reported", "incident_id": ticket["incident_id"], "ticket_id": ticket_id,
+                      "node_id": ticket["node_id"], "finding": finding, "detail": str(body.get("detail") or "")[:200],
+                      "source": str(body.get("source") or ""), "simulated": True, "confirmed": confirmed})
+        card = None
+        if finding and thread and st.get("proposal"):
+            prop = c.Proposal.model_validate(st["proposal"])
+            evidence = list(prop.evidence_ids) or sorted((st.get("evidence") or {}).keys())[:1]
+            try:
+                card = record_outcome(thread, c.ReviewedOutcome(
+                    outcome_id=f"O-{secrets.token_hex(4)}", incident_id=prop.incident_id,
+                    incident_version=prop.incident_version, verified_cause=finding, evidence_ids=evidence,
+                    reviewer_id="simulated-inspector", source="simulated_inspection", decided_at=clock.now()))
+            except Exception as exc:  # noqa: BLE001 - the finding is recorded; a card that cannot be made is said so
+                card = {"status": f"no card: {type(exc).__name__}: {exc}"[:200]}
+        return {"ticket_id": ticket_id, "finding": finding, "confirmed": confirmed, "card": card}
+
+    @app.get("/v1/inspections/closed-by-agent")
+    def closed_by_agent(_: str = Depends(require("inspector", "ops"))):
+        """The cases the agent closed alone on a confirming check: for the after-the-fact evaluation (counts only)."""
+        out = []
+        for e in audit.read():
+            if e.get("type") == "outcome_reviewed" and e.get("source") == "check_confirmed":
+                inc = store.incident_get(e["incident_id"]) or {}
+                out.append({"incident_id": e["incident_id"], "verified_cause": e.get("verified_cause"),
+                            "node_id": (inc.get("node_ids") or [None])[0]})
+        return out
 
     # ---------------- quality effects (report Table 15) ----------------
     @app.get("/v1/quality")

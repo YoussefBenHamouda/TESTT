@@ -340,3 +340,20 @@ def test_restarts_are_paced_even_when_a_run_ends_at_once():
     time.sleep(0.35)
     r.stop()
     assert 2 <= d.calls <= 5
+
+
+def test_the_stream_remembers_each_posted_case_for_the_inspector(monkeypatch, tmp_path):
+    monkeypatch.setenv("EMS_ADMIN_KEY", "admin-k")
+    monkeypatch.setenv("EMS_STATE_DIR", str(tmp_path))
+    app = create_app(driver_factory=lambda: FakeDriver(), live_range=LIVE)
+    app.state.runner._progress({"phase": "posted", "report": {
+        "nodes": ["house_07"], "data_start": "2018-02-13T10:00:00+01:00", "data_end": "2018-02-13T16:00:00+01:00",
+        "injected": "inj-1", "investigations": {"INV-INC-1-1": "INC-1"}}})
+    c = TestClient(app)
+    got = c.get("/v1/replay/cases/INC-1", headers=KEY)
+    assert got.status_code == 200 and got.json() == {"nodes": ["house_07"], "data_start": "2018-02-13T10:00:00+01:00",
+                                                     "data_end": "2018-02-13T16:00:00+01:00", "injected": "inj-1"}
+    assert c.get("/v1/replay/cases/INC-9", headers=KEY).status_code == 404
+    assert c.get("/v1/replay/cases/INC-1").status_code == 401
+    again = create_app(driver_factory=lambda: FakeDriver(), live_range=LIVE)     # survives a restart
+    assert TestClient(again).get("/v1/replay/cases/INC-1", headers=KEY).status_code == 200

@@ -347,6 +347,12 @@ class Store:
                               created_at))
             return cur.rowcount == 1
 
+    def inspection_report(self, ticket_id: str) -> bool:
+        """An open ticket becomes 'reported' (the inspector's finding is in the audit). False if it was not open."""
+        with self._tx() as db:
+            cur = db.execute("UPDATE inspections SET status='reported' WHERE ticket_id=? AND status='open'", (ticket_id,))
+            return cur.rowcount == 1
+
     def inspections(self, status: str | None = None) -> list[dict]:
         cols = ["ticket_id", "incident_id", "incident_version", "action_hash", "node_id", "reason_code", "status",
                 "created_at"]

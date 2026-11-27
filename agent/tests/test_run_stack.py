@@ -90,3 +90,15 @@ def test_with_a_groq_key_the_model_stays_required(stack, tmp_path, monkeypatch):
     monkeypatch.setattr(stack, "root_env", lambda: {"GROQ_API_KEYS": "gsk_a,gsk_b"})
     monkeypatch.delenv("EM_LLM_REQUIRED", raising=False)
     assert "EM_LLM_REQUIRED" not in _env(stack, tmp_path)
+
+
+def test_the_stack_runs_the_simulated_inspector_with_its_own_key(stack, tmp_path):
+    secrets = {k: f"s-{k}" for k in stack.KEYS}
+    envs = stack.env_for(secrets, stack.ports(), tmp_path)
+    assert "INSPECTOR_KEY" in stack.KEYS and stack.ports()["inspection"] == stack.ports()["graph"] + 1
+    ins = envs["inspection"]
+    assert ins["EMS_INSPECTOR_KEY"] == "s-INSPECTOR_KEY" and ins["EMS_AGENT_URL"].endswith(":8000")
+    assert ins["EMS_REPLAY_URL"].endswith(str(stack.ports()["replay"]))
+    assert envs["agent"]["EM_INSPECTOR_API_KEY"] == "s-INSPECTOR_KEY"
+    assert envs["agent"]["EM_INSPECTION_URL"].endswith(str(stack.ports()["inspection"]))
+    assert "INSPECTOR_KEY" not in str({k: v for k, v in envs["replay"].items() if "INSPECTOR" in k})

@@ -1,7 +1,8 @@
 """BENCHMARK ONLY: the ML teammate's v3 labels (2_labels/), in the forms our studies and scoring already use.
 
-Never imported by the feeder, the detector runtime or any service the agent talks to (rule R10). Times are the
-dataset's naive local time, tagged with its timezone.
+Never imported by the feeder, the detector runtime or any service the agent talks to (rule R10). One reader besides
+the benchmark: the inspection service (design 2026-11-27), the simulated inspector, which the agent never calls (it
+only receives its reports). Times are the dataset's naive local time, tagged with its timezone.
 """
 from __future__ import annotations
 

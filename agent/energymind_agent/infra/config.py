@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     detector_api_key: SecretStr | None = None     # may ingest verdicts
     approvals_api_key: SecretStr | None = None    # the approval service: may resume investigations
     ops_api_key: SecretStr | None = None          # operators: maintenance, rejected inputs
+    inspector_api_key: SecretStr | None = None    # the simulated inspector: reports approved inspections (design 5.5)
+    inspection_url: str | None = None             # the inspection service: the scorecard's after-the-fact evaluation
     operator_api_key: SecretStr | None = None     # operator interface (/operator): reads; decisions are forwarded to
                                                   # the approval service under the same operator key
     maintenance_interval_s: float = 15.0
