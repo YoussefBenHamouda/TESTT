@@ -108,7 +108,8 @@ def test_an_empty_start_streams_the_declared_live_range(monkeypatch):
     c = TestClient(create_app(driver_factory=lambda: d, live_range=LIVE))
     assert c.post("/v1/replay/start", json={}, headers=KEY).status_code == 202
     wait_state(c, "done")
-    assert d.range == ("2018-02-12 00:00:00", "2018-02-26 00:00:00")
+    # the declared live range, from a random step of it (each run starts somewhere different) to its end
+    assert "2018-02-12 00:00:00" <= d.range[0] < "2018-02-26 00:00:00" and d.range[1] == "2018-02-26 00:00:00"
 
 
 def test_replay_status_names_the_live_range(monkeypatch):
@@ -241,3 +242,101 @@ def test_a_new_stream_clears_old_faults_from_the_readings(tmp_path, monkeypatch)
     t.pending = {"injection_id": "inj-c", "status": "queued"}
     t.new_stream()
     assert OverlayStore(tmp_path / "ov").version().startswith("0:") and t.pending is None
+
+
+class Recording:
+    """A clock driver that records where each run starts; runs `quick` times to the end, then waits to be stopped."""
+
+    def __init__(self, quick=0):
+        self.starts, self.quick, self.calls = [], quick, 0
+
+    def clock_mode(self, start, end, nodes=None, should_stop=None, on_progress=None, injections=None):
+        self.starts.append((str(start), str(end)))
+        self.calls += 1
+        on_progress({"phase": "clock", "position": str(start), "pace": "fast", "step_s": 5,
+                     "summary": {"time": str(start), "flagged": [], "injected": []}, "queue": [], "current": None})
+        if self.calls <= self.quick:
+            return []                                   # reached the end of the range
+        while not should_stop():
+            time.sleep(0.01)
+        return []
+
+
+def _runner(d, seed=1):
+    import random
+    from energymind_services.replay.app import Runner
+    return Runner(lambda: d, live_range=LIVE, rng=random.Random(seed))
+
+
+def _wait(cond, timeout=5.0):
+    t0 = time.time()
+    while not cond() and time.time() - t0 < timeout:
+        time.sleep(0.01)
+    return cond()
+
+
+def test_a_stream_starts_at_a_random_point_leaving_enough_range():
+    import pandas as pd
+    from energymind_services.replay.app import StartIn, clock_settings
+    d = Recording()
+    r = _runner(d)
+    r.start(StartIn())
+    assert _wait(lambda: d.starts)
+    start, end = (pd.Timestamp(x) for x in d.starts[0])
+    left = (end - start).total_seconds() / 3600
+    assert end == pd.Timestamp(LIVE["to"]) and left >= float(clock_settings()["min_remaining_hours"])
+    assert pd.Timestamp(LIVE["from"]) <= start
+    r.stop()
+
+
+def test_two_starts_differ():
+    from energymind_services.replay.app import StartIn
+    a, b = Recording(), Recording()
+    ra, rb = _runner(a, seed=1), _runner(b, seed=2)
+    ra.start(StartIn()); rb.start(StartIn())
+    assert _wait(lambda: a.starts and b.starts) and a.starts[0][0] != b.starts[0][0]
+    ra.stop(); rb.stop()
+
+
+def test_the_stream_restarts_at_the_end_of_the_range():
+    from energymind_services.replay.app import StartIn
+    d = Recording(quick=2)
+    r = _runner(d)
+    r.start(StartIn())
+    assert _wait(lambda: d.calls >= 3)
+    assert r.status()["state"] == "running" and r.status()["runs"] == 3
+    r.stop()
+
+
+def test_a_restart_keeps_try_it_rows_and_overlays():
+    from energymind_services.replay.app import StartIn
+    d = Recording(quick=1)
+    r = _runner(d)
+    calls = []
+    r.tryit.new_stream = lambda: calls.append("new")
+    r.start(StartIn())
+    assert _wait(lambda: d.calls >= 2) and calls == ["new"]          # cleared once, by the user's start only
+    r.stop()
+
+
+def test_a_stopped_stream_does_not_restart():
+    from energymind_services.replay.app import StartIn
+    d = Recording()
+    r = _runner(d)
+    r.start(StartIn())
+    assert _wait(lambda: d.calls == 1)
+    r.stop()
+    assert _wait(lambda: r.status()["state"] == "stopped")
+    time.sleep(0.05)
+    assert d.calls == 1
+
+
+def test_restarts_are_paced_even_when_a_run_ends_at_once():
+    from energymind_services.replay.app import StartIn
+    d = Recording(quick=10_000)                       # every run returns immediately
+    r = _runner(d)
+    r.restart_pause_s = 0.1
+    r.start(StartIn())
+    time.sleep(0.35)
+    r.stop()
+    assert 2 <= d.calls <= 5

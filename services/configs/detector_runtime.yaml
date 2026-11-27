@@ -26,6 +26,9 @@ clock:                          # the live stream's feeder clock (stream.clock_m
   pace_default_s: 400           # before any investigation is measured
   pace_window: 5
   strip_steps: 24               # the platform's strip of recent steps
+  min_remaining_hours: 48       # a run starts at a random step of the live range, leaving at least this much of it
+  restart_at_end: true          # at the end of the range the stream starts again at a new random step (never ends)
+  restart_pause_s: 2            # the pause between two runs (a run that ends at once can never spin)
 try_it:                         # the platform's "Try it": a visitor's measurement fault on one house
   window_hours: 6               # the fault lasts from the stream's position for this long (data time)
   window_hours_by_fault:        # measured 2026-11-26 on v3 with the real model: tampering over 6 h was not flagged,

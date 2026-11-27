@@ -9,12 +9,14 @@ One run at a time. A replay is labelled as such everywhere: there is no live met
 from __future__ import annotations
 
 import logging
+import random
 import threading
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Callable
 
 from fastapi import Depends, FastAPI, HTTPException
+import pandas as pd
 from pydantic import BaseModel, Field
 
 from ..common import key_guard
@@ -73,8 +75,14 @@ def try_it_settings() -> dict:
 
 
 class Runner:
-    def __init__(self, driver_factory: Callable, live_range: dict | None = None, tryit: TryIt | None = None):
+    def __init__(self, driver_factory: Callable, live_range: dict | None = None, tryit: TryIt | None = None,
+                 rng: random.Random | None = None):
         self.factory, self.lock, self.live_range = driver_factory, threading.Lock(), live_range
+        self.rng = rng or random.Random()
+        clock = clock_settings()
+        self.min_remaining = pd.Timedelta(hours=float(clock.get("min_remaining_hours", 48)))
+        self.restart_at_end = bool(clock.get("restart_at_end", True))
+        self.restart_pause_s = float(clock.get("restart_pause_s", 2))
         self.tryit = tryit or TryIt({}, None)
         self.data_end: str | None = None
         self.houses: list[str] | None = None
@@ -89,7 +97,7 @@ class Runner:
                     "queue": list(self.state.get("queue") or []), "current": self.state.get("current"),
                     "position": self.state.get("position"), "pace": self.state.get("pace"),
                     "step_s": self.state.get("step_s"), "summary": self.state.get("summary"),
-                    "strip": list(self.state.get("strip") or [])}
+                    "strip": list(self.state.get("strip") or []), "runs": self.state.get("runs", 0)}
 
     def inject(self, body: InjectIn) -> dict:
         st = self.status()
@@ -105,8 +113,11 @@ class Runner:
         if body.start is None or body.end is None:
             if not self.live_range:
                 raise HTTPException(422, "give from and to: the dataset declares no replay.live_range")
-            body = StartIn(**{"from": body.start or self.live_range["from"], "to": body.end or self.live_range["to"],
+            body = StartIn(**{"from": body.start or self.random_start(), "to": body.end or self.live_range["to"],
                               "nodes": body.nodes, "limit": body.limit})
+            self._from_live_range = True
+        else:
+            self._from_live_range = False
         with self.lock:
             if self.state["state"] in ("starting", "running", "stopping"):
                 raise HTTPException(409, "a replay is already running: stop it first")
@@ -116,6 +127,12 @@ class Runner:
                           "range": {"from": body.start, "to": body.end, "nodes": body.nodes, "limit": body.limit}}
         threading.Thread(target=self._run, args=(body,), daemon=True, name="replay").start()
         return self.status()
+
+    def random_start(self) -> str:
+        """Each run starts somewhere different in the live range, leaving at least `min_remaining_hours` of it."""
+        a, b = pd.Timestamp(self.live_range["from"]), pd.Timestamp(self.live_range["to"])
+        steps = int(max(0, (b - self.min_remaining - a) / pd.Timedelta(minutes=15)))
+        return (a + self.rng.randint(0, steps) * pd.Timedelta(minutes=15)).isoformat()
 
     def stop(self) -> dict:
         with self.lock:
@@ -162,8 +179,20 @@ class Runner:
                 self.data_end = getattr(driver, "data_end", None)
             if hasattr(driver, "clock_mode"):           # the platform's live stream: the feeder clock, Try it
                 self.tryit.new_stream()
-                driver.clock_mode(start, end, body.nodes, should_stop=self._stop.is_set, on_progress=self._progress,
-                                  injections=self.tryit)
+                while True:
+                    with self.lock:
+                        self.state["runs"] = self.state.get("runs", 0) + 1
+                    driver.clock_mode(start, end, body.nodes, should_stop=self._stop.is_set,
+                                      on_progress=self._progress, injections=self.tryit)
+                    if self._stop.is_set() or not (self.restart_at_end and getattr(self, "_from_live_range", False)):
+                        break
+                    if self._stop.wait(self.restart_pause_s):    # a breath between runs; a stop ends it at once
+                        break
+                    # the feeder never ends: the next run starts at a new random point; cases, Try it rows and
+                    # their overlays carry on (only a user's start clears them)
+                    start = pd.Timestamp(self.random_start())
+                    with self.lock:
+                        self.state["range"] = {**(self.state.get("range") or {}), "from": start.isoformat()}
             elif hasattr(driver, "queue_mode"):
                 driver.queue_mode(start, end, body.nodes, should_stop=self._stop.is_set, on_progress=self._progress,
                                   take_injection=self.tryit.take)
