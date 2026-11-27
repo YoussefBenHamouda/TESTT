@@ -41,7 +41,7 @@ class PolicyRequest(ContractModel):
     consequence_grade: str | None = Field(
         default=None, pattern="^(none|overload)$",
         description="2.2.0: thermal consequence of a real event on the supply path (law L12); None = not assessed")
-    lead_basis: Literal["scored", "physics_unscored", "model_only"] = Field(
+    lead_basis: Literal["scored", "physics_unscored", "model_only", "model_confirmed"] = Field(
         default="scored",
         description="2.5.0: scored = a detector verdict and a violated law (or no law screen needed); "
                     "physics_unscored = opened by a physics lead, no verdict, no confidence; "

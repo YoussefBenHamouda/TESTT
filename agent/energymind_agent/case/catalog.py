@@ -61,6 +61,14 @@ class Recommendation:
 
 
 @dataclass(frozen=True)
+class ModelLead:
+    """The check that tests the model's suspected fault, and its confirming / contradicting outcomes (design 5.3)."""
+    check: str
+    confirms: str
+    contradicts: str
+
+
+@dataclass(frozen=True)
 class Reasoning:
     name: str
     version: str
@@ -79,6 +87,7 @@ class Reasoning:
     equipment: dict[str, frozenset[str]] = field(default_factory=dict)   # node channel -> causes of that equipment
     symptoms: dict[str, frozenset[str]] = field(default_factory=dict)    # "<finding>:<channel|*>" -> causes supported
     footprint: dict[str, frozenset[str]] = field(default_factory=dict)   # footprint outcome -> causes supported
+    model_leads: dict[str, ModelLead] = field(default_factory=dict)       # model suspect -> the check that tests it
 
 
 def _kinds(items, groups: dict[str, frozenset[str]], where: str) -> frozenset[str]:
@@ -97,6 +106,17 @@ def _kinds(items, groups: dict[str, frozenset[str]], where: str) -> frozenset[st
     if unknown:
         raise ValueError(f"{where}: unknown cause kind(s) {sorted(unknown)} (not in the contract vocabulary)")
     return frozenset(out)
+
+
+def _leads(section: dict, checks: dict[str, CheckSpec], groups) -> dict[str, ModelLead]:
+    out = {}
+    for kind, e in section.items():
+        _kinds([kind], groups, f"model_leads.{kind}")
+        spec = checks.get(e["check"])
+        if spec is None or e["confirms"] not in spec.effects or e["contradicts"] not in spec.effects:
+            raise ValueError(f"model_leads.{kind}: {e['check']} has no outcomes {e['confirms']!r} / {e['contradicts']!r}")
+        out[kind] = ModelLead(e["check"], e["confirms"], e["contradicts"])
+    return out
 
 
 def load_reasoning(path: str | Path | None = None) -> Reasoning:
@@ -154,7 +174,8 @@ def load_reasoning(path: str | Path | None = None) -> Reasoning:
                      investigate_when_unnamed=tuple(d.get("investigate_when_unnamed") or sets),
                      equipment={ch: _kinds(v, groups, f"equipment.{ch}") for ch, v in (d.get("equipment") or {}).items()},
                      symptoms={k: _kinds(v, groups, f"symptoms.{k}") for k, v in (d.get("symptoms") or {}).items()},
-                     footprint={k: _kinds(v, groups, f"footprint.{k}") for k, v in (d.get("footprint") or {}).items()})
+                     footprint={k: _kinds(v, groups, f"footprint.{k}") for k, v in (d.get("footprint") or {}).items()},
+                     model_leads=_leads(d.get("model_leads") or {}, checks, groups))
 
 
 REASONING = load_reasoning()

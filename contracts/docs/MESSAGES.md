@@ -1,4 +1,4 @@
-# EnergyMind message reference (contract v2.5.0)
+# EnergyMind message reference (contract v2.6.0)
 
 **Generated from the code. Do not edit.** Regenerate with `python scripts/build_message_reference.py`; a test fails if this file is stale or a message is missing.
 
@@ -1847,7 +1847,7 @@ POST /v1/policy/evaluate (Phase 2) or policy.route() adapter (Phase 1). One per 
 | `repeat_count` | integer | optional | recent low-confidence detections on this channel; min 0; default `0` |
 | `evidence_age_s` | integer | required | min 0 |
 | `consequence_grade` | string (pattern `^(none|overload)$`) \| null | optional | 2.2.0: thermal consequence of a real event on the supply path (law L12); None = not assessed |
-| `lead_basis` | one of `scored` \| `physics_unscored` \| `model_only` | optional | 2.5.0: scored = a detector verdict and a violated law (or no law screen needed); physics_unscored = opened by a physics lead, no verdict, no confidence; model_only = a detector verdict with no violated law; default `scored` |
+| `lead_basis` | one of `scored` \| `physics_unscored` \| `model_only` \| `model_confirmed` | optional | 2.5.0: scored = a detector verdict and a violated law (or no law screen needed); physics_unscored = opened by a physics lead, no verdict, no confidence; model_only = a detector verdict with no violated law; default `scored` |
 | `expires_at` | datetime (timezone required) | required |  |
 | `requested_by` | identifier | optional | service identity; real identity comes from mTLS/token; min length 1; max length 128; default `agent` |
 

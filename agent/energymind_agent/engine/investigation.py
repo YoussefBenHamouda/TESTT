@@ -18,6 +18,7 @@ import energymind_contracts as c
 
 from ..infra.audit import AuditUnavailable
 from ..case.catalog import CHECKS, LAWS
+from ..case.lead import apply_lead_result
 from ..infra.checkpointing import make_checkpointer
 from ..infra.clock import Clock
 from ..infra.gateway import Budget, CallContext, Ports, ToolGateway
@@ -75,8 +76,14 @@ class InvestigationSteps:
         if not v.scored:
             return "physics_unscored"
         if own_physics_lead(req.incident, v.node_id) is None and screen.get("status") == "ok" and screen.get("violated") == 0:
-            return "model_only"
+            return "model_only"     # (model_confirmed, once the suspect's check confirmed it: see _basis_kept)
         return "scored"
+
+    @staticmethod
+    def _basis_kept(state: dict, basis: str) -> str:
+        """A check already confirmed the model's suspect: a later law screen that finds the case model_only does not
+        take that back (design 5.4)."""
+        return "model_confirmed" if basis == "model_only" and state.get("model_confirmed") else basis
 
     def _n_law_screen(self, state: dict) -> None:
         """One call to the law engine on the node's context (contract 2.2.0): every law verified, violated or not
@@ -84,7 +91,7 @@ class InvestigationSteps:
         physics watch already holds for this very window is reused without a call."""
         req = self._req(state)
         v = primary_of(req.incident)
-        state["lead_basis"] = self._lead_basis(req, v, {})            # until the screen has run
+        state["lead_basis"] = self._basis_kept(state, self._lead_basis(req, v, {}))   # until the screen has run
         applicable = [k for k, x in state["inventory"]["laws"].items() if not x["missing"]]
         allowed = c.ToolName.EVALUATE_LAWS.value in [str(t) for t in req.constraints.allowed_tools]
         rep = self._lead_report(req, v) if applicable else None
@@ -136,7 +143,7 @@ class InvestigationSteps:
             outcome=f"{counts['violated']} violated, {counts['verified']} verified, "
                     f"{counts['not_applicable']} not applicable").model_dump(mode="json"))
         state["law_screen"] = {"status": "ok", **counts}
-        state["lead_basis"] = self._lead_basis(req, v, state["law_screen"])
+        state["lead_basis"] = self._basis_kept(state, self._lead_basis(req, v, state["law_screen"]))
         thermal = next((x.status for x in rep.results if x.law_id == "L12_thermal_loading"), None)
         state["consequence_grade"] = {"violated": "overload", "verified": "none"}.get(thermal)
         self._trace({"type": "law_screen", "incident_id": req.incident.incident_id, "evidence_id": rep.evidence_id,
@@ -317,6 +324,9 @@ class InvestigationSteps:
                 state["prior_outcomes"].append(res.outcome)
                 self._set_hyps(state, hyps, source=check_id, outcome=res.outcome, evidence_id=res.evidence_id)
                 self._note_contradiction(state, v, hyps, res.evidence_id)
+                tested = apply_lead_result(state, check_id, res.outcome)     # the model's suspect, tested (5.3)
+                if tested:
+                    self._trace({**tested, "incident_id": inc.incident_id, "evidence_id": res.evidence_id})
         else:
             state["failed_checks"].append(check_id)
         state["step"] = "plan"

@@ -67,10 +67,25 @@ class CaseFile(BaseModel):
             parts.append(f"checks this node supports: {', '.join(state['supported_checks'])}")
         return "; ".join(parts) or "unknown"
 
+    @staticmethod
+    def _lead(state: dict) -> str:
+        """Design 5.3: what the detector suspects and the check that tests it. A lead to test, never evidence."""
+        from ..case.lead import lead_for
+        kind = state["model_suspect"]
+        conf = state.get("model_confidence")
+        line = f"the detector suspects {kind.replace('_', ' ')}" + (f" ({conf * 100:.1f} %)" if conf is not None else "")
+        lead = lead_for(kind)
+        if lead:
+            return (line + f". The check that tests it is {lead.check} ({lead.confirms} confirms it, {lead.contradicts} "
+                    "contradicts it). It is a lead, not evidence: test it before you conclude.")
+        return line + ". No check tests it directly: separate it from its rivals with the evidence you gather."
+
     def render(self, state: dict, max_tokens: int, *, turns_left: int | None = None) -> str:
         budget = max_tokens * _CHARS_PER_TOKEN
         head = [f"# Incident {self.incident_id}", json.dumps(self.brief, ensure_ascii=False, default=str),
                 "## Causes (status set only by evidence the system applied)", self._causes(state)]
+        if state.get("model_suspect"):
+            head += ["## The model's suspect", self._lead(state)]
         if state.get("missing"):
             head += ["## Data the system could not use", ", ".join(map(str, state["missing"][:15]))]
         if self.operator_questions:

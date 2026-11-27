@@ -32,7 +32,7 @@ def a_verdict(incident_id="INC-F1-0001", node="H07"):
 
 
 def test_version():
-    assert c.CONTRACT_VERSION == "2.5.0"
+    assert tuple(map(int, c.CONTRACT_VERSION.split("."))) >= (2, 5, 0)      # 2.5.0 or a later additive version
 
 
 def test_incident_with_physics_lead_only_is_valid():

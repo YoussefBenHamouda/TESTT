@@ -140,6 +140,16 @@ default_hypotheses:
 calibration_kinds: [sensor_bias, sensor_drift, sensor_scale]
 
 # When these causes are all still open, a remote check cannot separate them: recommend this on-site measurement.
+# design 2026-11-27 (5.3): the model's suspected fault is a LEAD the agent tests first, never evidence. Each entry names
+# the check that tests that suspect, the outcome that confirms it and the one that contradicts it (outcomes of that
+# check's measured effects above). A confirming check lifts a model_only case to model_confirmed (policy: not capped);
+# a contradicting one is a disagreement that goes to a person. Suspects with no testing check are not listed.
+model_leads:
+  frozen_or_dropout: {check: frozen_run, confirms: frozen_confirmed, contradicts: not_frozen}
+  delay_or_replay: {check: replay_match, confirms: replay_confirmed, contradicts: no_replay}
+  sensor_noise: {check: noise_level, confirms: noise_high, contradicts: noise_normal}
+  phase_imbalance: {check: phase_balance, confirms: phase_unbalanced, contradicts: phase_balanced}
+
 recommended_checks:
   - when_open: [sensor_bias, service_connection_fault]
     check: on_site_terminal_voltage

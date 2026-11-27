@@ -17,6 +17,7 @@ from langgraph.types import Command, interrupt
 import energymind_contracts as c
 
 from ..infra.audit import AuditUnavailable
+from energymind_contracts import kind_of
 from ..case.catalog import CHECKS, LAWS, base_channel
 from ..infra.checkpointing import make_checkpointer
 from ..infra.clock import Clock
@@ -102,6 +103,9 @@ class IntakeSteps:
         hyps = from_strings(ensure_rival_families(list(v.verdict.hypotheses) if v.verdict else [], v.channels,
                                                   per_phase=per_phase))
         self._set_hyps(state, hyps)
+        # design 5.3: the detector's suspected fault is a lead for the agent (shown in its case file), never evidence
+        state["model_suspect"] = kind_of(v.verdict.hypotheses[0]) if v.verdict and v.verdict.hypotheses else None
+        state["model_confidence"] = v.verdict.confidence if v.verdict else None
         # (the verdict's own physics checks are applied in `assess`, once the context says whether their channels
         # are measured or computed) the source is what opened the case; no confidence is logged when none was given
         self._trace({"type": "hypotheses_initial", "incident_id": req.incident.incident_id,
