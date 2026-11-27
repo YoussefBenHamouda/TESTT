@@ -58,7 +58,8 @@ def _recommend(live: list[c.Hypothesis], missing) -> str | None:
 
 def select_actions(*, label: str, confidence: float | None, hyps: list[c.Hypothesis], sources: int, repeat_count: int,
                    novel_regime: bool | None, stop_reason: str | None, allowed: list[str], channels: list[str],
-                   policy: dict, missing=(), language: str = "fr") -> ActionPlan:
+                   policy: dict, missing=(), language: str = "fr", lead_basis: str = "scored",
+                   model_disagrees: bool = False) -> ActionPlan:
     th, ut = policy["thresholds"], policy["under_trust"]
     rationale = load_locale(language)["rationale"]
     live = open_hypotheses(hyps)
@@ -71,7 +72,9 @@ def select_actions(*, label: str, confidence: float | None, hyps: list[c.Hypothe
     live_kinds = {h.kind for h in live}
     scored = confidence is not None       # None = not scored (a physics-only case): no threshold is ever reached
 
-    if fams == {"benign"}:
+    if model_disagrees:            # design 5.4: the check that tests the model's suspect contradicted it: a person decides
+        acts, status, reason = [flag, inspect], "unresolved", "model_disagrees"
+    elif fams == {"benign"}:
         if len(live) == 1 and live[0].status == "supported":
             acts, no_action = [], True
         else:
@@ -84,6 +87,10 @@ def select_actions(*, label: str, confidence: float | None, hyps: list[c.Hypothe
         acts, reason = [flag, inspect], "low_confidence"
     elif fams in ({"grid"}, {"asset"}) or "falsified_reporting" in live_kinds:     # a real event: a person decides
         acts, reason = [flag, inspect], "human_only_action"
+    elif lead_basis == "model_confirmed":
+        # design 5.4: one measurement family left and a check confirmed the model's suspect: the reversible flag, no
+        # person (the policy's over-trust and novel-regime guards would send any data repair to one)
+        acts = [flag]
     else:  # measurement family only
         if scored and confidence >= th["auto_quarantine_min"]:
             if sources >= policy["over_trust"]["min_evidence_sources"]:
@@ -169,7 +176,7 @@ def build_proposal(inq: Inquiry, policy: dict, now: datetime, *, trace_id: str, 
             label=v.label, confidence=v.confidence, hyps=inq.hyps, sources=inq.sources,
             repeat_count=inq.repeat_count, novel_regime=v.verdict.novel_regime if v.verdict else None, stop_reason=inq.stop_reason,
             allowed=[str(a) for a in req.constraints.allowed_actions], channels=v.channels, policy=policy,
-            missing=inq.missing, language=language)
+            missing=inq.missing, language=language, lead_basis=inq.lead_basis, model_disagrees=inq.model_disagrees)
         refs = [e for h in inq.hyps for e in (*h.supporting_evidence_ids, *h.contradicting_evidence_ids)]
         proposal = c.Proposal(
             proposal_id=proposal_id, incident_id=inc.incident_id, incident_version=inc.incident_version,

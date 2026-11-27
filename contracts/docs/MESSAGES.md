@@ -3449,7 +3449,7 @@ Example (`examples/44_tool_call_record.json`):
 - `Authority`: `auto`, `human`, `none`
 - `ChannelKind`: `instantaneous`, `mean`, `min`, `max`, `register`
 - `ErrorCode`: `MALFORMED_INPUT`, `UNAUTHORIZED_SCOPE`, `NOT_FOUND`, `STALE_INCIDENT`, `IDEMPOTENCY_CONFLICT`, `PRECONDITION_FAILED`, `INCOMPATIBLE_INPUT`, `BUDGET_EXCEEDED`, `DEPENDENCY_UNAVAILABLE`, `UNSUPPORTED_CHECK`
-- `EscalationReason`: `none`, `ambiguous_hypotheses`, `low_confidence`, `human_only_action`, `single_source_evidence`, `budget_exhausted`, `deadline`, `tool_failure`, `llm_failure`, `novel_regime`, `repeated_low_confidence`
+- `EscalationReason`: `none`, `ambiguous_hypotheses`, `low_confidence`, `human_only_action`, `single_source_evidence`, `budget_exhausted`, `deadline`, `tool_failure`, `llm_failure`, `novel_regime`, `repeated_low_confidence`, `model_disagrees`
 - `EventType`: `measurement.window.ready.v1`, `local.evidence.ready.v1`, `feeder.evidence.ready.v1`, `incident.updated.v1`, `explanation.ready.v1`, `investigation.updated.v1`, `decision.recorded.v1`, `execution.completed.v1`, `outcome.reviewed.v1`, `case.approved.v1`, `case.revoked.v1`
 - `HypothesisKind`: `grid_voltage_event`, `outage`, `demand_change`, `service_connection_fault`, `phase_imbalance`, `sensor_bias`, `sensor_drift`, `sensor_scale`, `sensor_noise`, `frozen_or_dropout`, `delay_or_replay`, `falsified_reporting`, `benign_new_load`, `benign_pv_ramp`, `transformer_overload`, `pv_underperformance`, `battery_charge_failure`, `battery_discharge_failure`, `model_mismatch`
 - `HypothesisStatus`: `open`, `supported`, `eliminated`

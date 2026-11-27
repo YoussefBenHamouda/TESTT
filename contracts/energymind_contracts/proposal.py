@@ -92,6 +92,7 @@ class EscalationReason(str, Enum):
     LLM_FAILURE = "llm_failure"
     NOVEL_REGIME = "novel_regime"
     REPEATED_LOW_CONFIDENCE = "repeated_low_confidence"
+    MODEL_DISAGREES = "model_disagrees"          # 2.6.0: the check that tests the model's suspect contradicted it
 
 
 class ProposalStatus(str, Enum):

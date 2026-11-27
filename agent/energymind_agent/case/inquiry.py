@@ -99,7 +99,8 @@ class Inquiry:
     law_results: list = field(default_factory=list)       # LawResult from the law screen (contract 2.2.0)
     law_evidence_id: str | None = None
     simulations: list = field(default_factory=list)       # SimulationResult: hints, never sources        # budget_exhausted | deadline | tool_failure | None
-    lead_basis: str = "scored"            # scored | physics_unscored | model_only (set by the law screen)
+    lead_basis: str = "scored"            # scored | physics_unscored | model_only | model_confirmed
+    model_disagrees: bool = False         # the check that tests the model's suspect contradicted it (design 5.3)
 
     @property
     def opened_by(self) -> str:

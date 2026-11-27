@@ -117,11 +117,18 @@ def create_app(settings: Settings, *, ports: Ports, clock=None, policy=None, llm
 
     def investigate_safely(req: c.InvestigationRequest) -> None:
         try:
-            engine.investigate(req)
+            res = engine.investigate(req)
         except EngineError as exc:
             log.warning("investigation not started: %s", exc)
+            return
         except Exception:  # noqa: BLE001 - the watchdog/recovery will pick the thread up; never lose the process
             log.exception("investigation failed unexpectedly")
+            return
+        try:                                    # design 5.7: a case closed on a confirming check becomes a card
+            from .cards import card_from_a_confirming_check
+            card_from_a_confirming_check(engine, record_outcome, res, clock.now())
+        except Exception:  # noqa: BLE001 - a card that cannot be made never touches the case
+            log.exception("candidate card from a confirming check failed")
 
     # ---------------- the physics watch (off unless watch.enabled): its own thread, its own small worker pool ----
     watch, watch_pool, watch_seen = None, None, {"last_window_end": None}
