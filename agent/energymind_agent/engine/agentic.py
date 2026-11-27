@@ -15,6 +15,7 @@ from datetime import timedelta
 import energymind_contracts as c
 
 from ..case.inquiry import primary_of, window_ref
+from ..case.remaining import unfinished_checks
 from ..case.planner import could_rule_out
 from ..case.catalog import REASONING
 from ..harness.case_file import CaseFile
@@ -151,6 +152,28 @@ class AgenticSteps:
             return forced
         return None
 
+    def _not_finished(self, state: dict, req: c.InvestigationRequest, case: CaseFile, left_s: float) -> bool:
+        """Design 5.3: the agent submitted while a check it has could still rule out an open cause: return the
+        submission once, naming those checks. Never on its last turn, never without budget."""
+        v = primary_of(req.incident)
+        spec = self.agent.spec
+        todo = unfinished_checks(
+            self._hyps(state), state["supported_checks"], used=set(state["used_checks"]), channels=v.channels,
+            checks_left=req.constraints.max_checks - state["checks_used"], nudges_used=case.unfinished_nudges,
+            nudges_allowed=self.cfg.investigation.unfinished_nudges,
+            last_turn=case.steps >= spec.max_turns - 1 or left_s < spec.finish_reserve_s,
+            prior_outcomes=state["prior_outcomes"])
+        if not todo:
+            return False
+        case.unfinished_nudges += 1
+        still = [f"{h.kind}:{h.channel}" if h.channel else h.kind for h in self._hyps(state) if h.status != "eliminated"]
+        case.nudge = (f"Not finished yet: {', '.join(todo)} could still rule out one of the open causes "
+                      f"({', '.join(still)}). Run the one that separates them best, then submit again. If you judge "
+                      "none of them relevant here, submit again and say why in your summary.")
+        self._trace({"type": "agent_not_finished", "incident_id": req.incident.incident_id, "checks": todo,
+                     "open": still})
+        return True
+
     def agent_budget(self) -> dict:
         """The agent's model and its live LLM budget (the platform's header)."""
         if self.agent is None:
@@ -185,6 +208,10 @@ class AgenticSteps:
         state["case_file"] = case.model_dump(mode="json")
         state["llm_calls"] = case.steps
         if not r.done:
+            state["step"] = "investigate"
+            return
+        if r.proposal_draft is not None and self._not_finished(state, req, case, left):
+            state["case_file"] = case.model_dump(mode="json")
             state["step"] = "investigate"
             return
         if r.proposal_draft is not None:

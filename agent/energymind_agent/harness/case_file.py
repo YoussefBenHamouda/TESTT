@@ -29,6 +29,7 @@ class TurnRecord(BaseModel):
 class CaseFile(BaseModel):
     incident_id: str
     brief: dict
+    unfinished_nudges: int = 0          # submissions returned as "not finished yet" (design 5.3)
     turns: list[TurnRecord] = []
     notes: list[str] = []
     operator_questions: list[str] = []

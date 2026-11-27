@@ -25,6 +25,8 @@ export function sentence(e) {
     case "agent_turn": return `Agent turn ${esc(e.n)}: ${e.tool ? toolSentence(e.tool, e.args || {}) : "thought it over"}${e.ok === false ? `, refused: ${esc(e.error)}` : ""}.`;
     case "agent_finished": return e.submitted ? `The agent concluded after ${esc(e.turns)} turns and ${esc(e.tokens)} tokens.` : `The agent could not conclude: ${esc(e.unavailable)}.`;
     case "agent_unavailable": return `The model could not answer: ${esc(e.reason)}.`;
+    case "agent_not_finished": return `Not finished yet: ${(e.checks || []).map((x) => esc(checkName(x))).join(", ")} could still rule out ${list(e.open)}. The agent was sent back to check.`;
+    case "model_lead_tested": return `The detector suspected ${esc(causeName(e.suspect))}; the ${esc(checkName(e.check))} check ${e.result === "confirmed" ? "confirmed it" : "contradicted it: a person decides"}.`;
     case "agent_recommendation": return `The agent recommended ${esc(actionName(e.proposed))}: ${esc(e.outcome)}, ${esc(e.reason)}.`;
     case "claim_check": return e.passed ? "The agent's explanation passed the claim check." : `The claim check rejected the agent's explanation${e.repair ? ", which got one turn to correct it" : ""}.`;
     case "operator_question": return `An operator asked the agent: “${esc(e.question)}”.`;

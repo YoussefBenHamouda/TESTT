@@ -11,6 +11,7 @@ investigation:
   deadline_s: 600            # report 1.2 asks three minutes (180 s): met on a paid Groq tier; the free tier
                              # (8k tokens/min, ~2 agent turns/min) needs ~10 min for a full investigation
   reserve_s: 30              # below this time left, no new check starts
+  unfinished_nudges: 1       # design 2026-11-27: a submission while a check could still rule out a cause is returned once
   watchdog_margin_s: 30      # a thread past deadline + margin gets its fallback proposal
   max_checks: 3              # report 8.1: at most three approved checks (contract ceiling)
   max_attempts: 5            # failed tool calls per investigation
