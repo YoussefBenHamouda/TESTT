@@ -1,0 +1,62 @@
+# The complete workflow and the escalation logic
+
+Report section (TSYP14 Phase 2: "complete workflow, escalation logic"). Design: `docs/superpowers/specs/2026-11-27-trust-layer-that-finishes-design.md`.
+
+## The principle
+
+*The model proposes, the evidence confirms, people decide what matters.* The detector's answer is neither ignored
+(under-trust) nor believed alone (over-trust): it is the first thing the agent tests.
+
+## The workflow, one alarm from start to finish
+
+1. **Readings.** The feeder service serves the v3 dataset (13 houses, 15-minute raw meter and transformer readings,
+   simulated faults injected and labelled by the ML teammate) on a clock: fast while nothing is investigated, at the
+   agent's measured pace while a case runs. Each run starts at a random step of a test block the detector never
+   trained on. Times on screen are the wall clock; the data time is on hover.
+2. **Detection.** At every step our XGBoost detector (111 leakage-audited features, 15 classes, frozen weights) scores
+   every house. Its verdict for every house is shown on the feeder. A flagged house becomes an incident, with the
+   model's probability, its suspected fault and the SHAP reasons; a late SHAP/LIME record attaches to it.
+3. **Investigation.** An LLM agent (Groq `openai/gpt-oss-120b`) investigates at "now". Its case file names the model's
+   suspect and the check that tests it (frozen or dropout → `frozen_run`, delay or replay → `replay_match`, noise →
+   `noise_level`, phase imbalance → `phase_balance`). It chooses its tools turn by turn: the grid graph (Neo4j), the
+   readings, the feeder's physical laws, the checks, reviewed past cases (Qdrant). Causes move only through rules
+   measured on the dataset's labelled events; the label and the agent's text never move one. If it submits while a
+   check it has could still rule out an open cause, it is sent back once.
+4. **Proposal.** The agent's explanation must pass the claim checker (every number and identifier from the evidence).
+   The proposal carries the causes kept and ruled out, with their evidence, and the actions.
+5. **Policy.** A versioned, deny-by-default policy decides each action (section below).
+6. **Person.** What the policy sends to review waits for an operator: approve, reject (with a reason), override, or ask
+   the agent a question.
+7. **Inspection (simulated).** An approved inspection is answered after a delay by the inspection service, which plays
+   the inspector with the truth (the visitor's injection for Try it, else the dataset's label). The finding closes the
+   case and says whether it confirms what the agent kept. The truth is read only by that service; the agent never calls
+   it; its conclusion is in the audit before the ticket opens.
+8. **Learning.** A case confirmed by a check, or by an inspection, becomes a candidate card (no house, no time) marked
+   with its origin; a reviewer publishes, declines or revokes it; published cards are retrieved by later
+   investigations as hints, never as evidence.
+9. **Audit.** Every step above is a line in a hash-chained audit log; the scorecard is computed from it.
+
+## The escalation logic
+
+| Situation | What happens | Who decides |
+|---|---|---|
+| One family of meter/data causes left, **confirmed by the check that tests the model's suspect** | The reversible flag (raw value kept) runs; the case closes; a candidate card is made | The agent, within the policy |
+| The check **contradicts** the model's suspect | Flag + inspection request, reason `model_disagrees` | A person |
+| A physical cause remains (outage, overload, grid voltage event, equipment) | Flag + inspection request | A person |
+| Falsified reporting suspected | Flag + inspection request | A person |
+| Recalibrating a meter (changes the asset) | Proposed with a quarantine; recalibration needs approval | A person |
+| Several families still open after the checks available | Flag + inspection request, reason `ambiguous_hypotheses` | A person |
+| Over-trust guard: very confident on a single source | Any data repair beyond the flag goes to review | A person |
+| Novel or unknown regime | Any data repair beyond the flag goes to review | A person |
+| Under-trust guard: repeated low-confidence detections of a house | An inspection is added | A person |
+| No model, quota spent, deadline | The safe minimum: flag + inspection request, the reason shown | A person |
+
+The thresholds (confidence gates, evidence sources, repeat count, expiry of each action) live in
+`agent/configs/policy.yaml`; the policy version is pinned per case, so a case paused before a policy change is
+superseded on resume.
+
+## Measured on a live run
+
+*(filled from the platform's scorecard after the recorded run: cases, closed by the agent and how many were right
+after the fact, sent to a person and why, the model's suspect confirmed or contradicted, inspections confirming the
+agent, median time to a decision.)*

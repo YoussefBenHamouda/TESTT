@@ -32,7 +32,7 @@ detector never trained on), and **Try it** lets you break a meter yourself and w
 |---|---|---|
 | 1. Anomaly and bias detection | XGBoost on 111 leakage-audited features from raw meter and transformer readings, 14 anomaly types, scored live every 15 minutes; the agent tells a real grid event from a measurement problem with the feeder's physics (18 laws, 9 checks) | Live: the feeder and the detected queue; Results: the detector on held-out blocks |
 | 2. Confidence and explainability | The model's probability and SHAP reasons on every verdict; the agent's explanation checked claim by claim against the evidence; a hash-chained audit trail | Live: the verdict, the agent's turns, the audit trail |
-| 3. Human-AI escalation | A deny-by-default policy: reversible flags run alone, inspections and repairs wait for a person, who approves, rejects or asks the agent | Live: the policy gate and "You decide" |
+| 3. Human-AI escalation | The model proposes, the evidence confirms, people decide what matters: a meter fault confirmed by a check closes alone with a reversible flag; a physical cause, a disagreement between the model and the evidence, or causes still open go to a person, whose approved inspection comes back (simulated) and closes the case. A deny-by-default policy decides every action | Live: the scoreline, "How it was settled", "You decide"; Results: the live scorecard |
 | 4. Shared learning | Reviewed cases become cards other sites retrieve as hints, never proof; raw readings never leave the house | Noosphere page |
 
 Numbered markers on the platform open each goal's card; **Guide** walks through the page in five steps.
@@ -68,16 +68,31 @@ train/validation/test by 14-day blocks) is git-ignored; `scripts/up.ps1` copies 
 
 ## How the agent works
 
+Every house is scored by the detector at every step of the feeder clock; its verdict shows on the house, live.
+
 1. A verdict (or a broken physical law) opens an incident; the engine validates it and reads the node's context.
+   The detector's suspected fault (e.g. a frozen meter) is given to the agent as a **lead**, with the check that tests
+   it (`frozen_run`, `replay_match`, `noise_level`, `phase_balance`). A lead is never evidence: the label rules
+   nothing out.
 2. **Investigate**: each step is one model turn. The model reads the case file (incident, causes with the evidence
    applied so far, tool results, budget) and calls a tool: `get_node_context`, `explore_grid`, `get_measurements`,
    `evaluate_laws`, `run_check`, `simulate_hypothesis`, `search_cases`, `get_explanation`, `note`, or
    `submit_proposal`. Tool results move causes only through study-backed rules (each measured on the dataset's
    labelled events); text never does.
+   If the agent submits while a check it has could still rule out an open cause, it is sent back once to run it.
 3. **Propose**: the explanation must pass the claim checker (every number and id from the evidence); one repair turn,
    else the template. A recommended action is kept only if the evidence allows it, and may only be more cautious.
-4. **Policy** decides per action; **a person** decides the rest, or asks the agent a question.
-5. No model key, or the quota spent: the case ends "agent could not conclude", readings flagged and an inspection
+4. **Policy** decides per action; **a person** decides the rest, or asks the agent a question. A meter fault the
+   lead's check **confirmed** closes with the reversible flag alone and becomes a candidate card; a check that
+   **contradicts** the model sends the case to a person.
+5. **Inspection (simulated)**: an approved inspection is answered after a short delay by the inspection service, which
+   plays the inspector: it finds what is really wrong with that house in that case's window (the visitor's injection
+   for Try it, else the dataset's fault label). The finding closes the case, says whether it confirms the agent, and
+   becomes a card marked "from a simulated inspection". **It can never reach the investigation**: the labels are read
+   only by that service, the agent never calls it, the agent's conclusion is in the audit before the ticket opens, and
+   a test (`agent/tests/test_truth_never_reaches_the_agent.py`) guards it. Because the live range replays the same two
+   weeks, a published simulated-inspection card comes from the dataset's answer key; cards are hints, never evidence.
+6. No model key, or the quota spent: the case ends "agent could not conclude", readings flagged and an inspection
    requested, the reason shown.
 
 ## Tests
