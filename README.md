@@ -100,10 +100,11 @@ Every house is scored by the detector at every step of the feeder clock; its ver
 Every case carries a probability per cause (shown on the case page as estimates): it starts from the detector's own
 per-cause probabilities and is updated by every check and law answer with how often that answer was measured under
 each cause in our studies on the dataset's labelled events (`agent/configs/check_power.yaml`, `law_power.yaml`). The
-agent is told which check would tell it the most. A meter or data fault that reaches the measured threshold closes
-alone with the reversible flag; everything else goes to a person. The threshold (0.99) was measured on events the
-detector never trained on: 21 of 191 held-out event rows would close alone and none names the wrong cause (a true
-wrong-closure rate below about 14 % at 95 % confidence); `results/agent/belief_calibration.json`.
+agent is told which check would tell it the most. A frozen or dropped-out meter, or replayed data, closes alone with
+the reversible flag when the weighed evidence reaches the measured threshold and the check/law answers raised it above
+the detector's own start; everything else goes to a person. The threshold (0.99) and those two causes were measured on
+events the detector never trained on: 21 of 191 held-out event rows would close alone and none names the wrong cause
+(a true wrong-closure rate below about 14 % at 95 % confidence); `results/agent/belief_calibration.json`.
 
 ### Inspiration (for the pitch)
 
