@@ -138,7 +138,7 @@ export function drawFeeder(svg, feeder, { onPick } = {}) {
       const t = verdicts.get(house);
       if (!t) return;
       if (!v) { t.textContent = ""; return; }
-      const word = v.label === "normal" ? "normal" : v.fault ? v.fault.replaceAll("_", " ")
+      const word = v.label === "normal" ? "normal" : v.fault ? v.fault.split(":")[0].replaceAll("_", " ")
         : { measurement_problem: "meter fault", physical_event: "grid event", unresolved: "unsure" }[v.label] || v.label;
       t.textContent = `${word} ${Math.round((v.p || 0) * 100)} %`;
       if (t.dataset.label && t.dataset.label !== v.label) { t.classList.remove("changed"); void t.getBBox(); t.classList.add("changed"); }

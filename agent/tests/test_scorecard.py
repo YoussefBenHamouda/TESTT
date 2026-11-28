@@ -59,3 +59,11 @@ def test_the_replay_answers_the_scorecard(tmp_path):
     from test_replay_platform import FakeTime, app_for
     got = TestClient(app_for(tmp_path, FakeTime())).get("/v1/platform/scorecard")
     assert got.status_code == 200 and "cases" in got.json()
+
+
+def test_a_case_where_every_action_was_refused_was_handled_by_no_one():
+    # found on the live walk: cases resumed hours after a restart had every action denied (evidence too old)
+    rows = [*_case("I-1", [("flag_sample", "deny"), ("request_inspection", "deny")]),
+            *_case("I-2", [("flag_sample", "allow")])]
+    s = scorecard(rows, None)
+    assert s["closed_by_agent"] == 1 and s["not_acted"] == 1 and s["to_a_person"]["total"] == 0

@@ -116,6 +116,7 @@ function scorecardSection(s) {
     <dl class="kv">
       <dt>Cases</dt><dd>${esc(s.cases)}</dd>
       <dt>Handled by the agent alone</dt><dd>${esc(s.closed_by_agent)}</dd>
+      <dt>Not acted on</dt><dd>${esc(s.not_acted ?? 0)} <span class="note">(every action refused, e.g. evidence too old when a case resumed after a restart)</span></dd>
       <dt>Sent to a person</dt><dd>${esc(s.to_a_person?.total ?? 0)}${reasons ? ` (${reasons})` : ""}</dd>
       <dt>The model's suspect, tested</dt><dd>${esc(s.model?.confirmed ?? 0)} confirmed, ${esc(s.model?.contradicted ?? 0)} contradicted</dd>
       <dt>Inspections (simulated)</dt><dd>${esc(s.inspections?.confirmed ?? 0)} confirmed the agent, ${esc(s.inspections?.contradicted ?? 0)} did not, ${esc(s.inspections?.pending ?? 0)} on the way</dd>

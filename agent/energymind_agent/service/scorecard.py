@@ -28,15 +28,17 @@ def scorecard(rows: list[dict], evaluation: dict | None) -> dict:
             model["tested"] += 1
             model["confirmed" if e.get("result") == "confirmed" else "contradicted"] += 1
     to_person: dict[str, int] = {}
-    closed = 0
+    closed = not_acted = 0
     for c in cases.values():
         if "review" in c["decisions"]:
             reason = c["reason"] if c["reason"] != "none" else "policy"
             to_person[reason] = to_person.get(reason, 0) + 1
+        elif "allow" in c["decisions"]:
+            closed += 1                      # something ran, nothing waits for a person
         else:
-            closed += 1
+            not_acted += 1                   # every action refused (e.g. evidence too old after a restart)
     times = list(seconds.values())
-    return {"cases": len(cases), "closed_by_agent": closed,
+    return {"cases": len(cases), "closed_by_agent": closed, "not_acted": not_acted,
             "to_a_person": {"total": sum(to_person.values()), "by_reason": to_person},
             "inspections": {"confirmed": sum(inspected.values()),
                             "contradicted": sum(1 for v in inspected.values() if not v),
