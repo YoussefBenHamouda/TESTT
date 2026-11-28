@@ -57,6 +57,26 @@ superseded on resume.
 
 ## Measured on a live run
 
-*(filled from the platform's scorecard after the recorded run: cases, closed by the agent and how many were right
-after the fact, sent to a person and why, the model's suspect confirmed or contradicted, inspections confirming the
-agent, median time to a decision.)*
+Live platform, 28 November 2026, 06:15-06:25 UTC, after the fixes of that morning (free Groq tier, test block 3 of
+the v3 dataset, random start):
+
+| Measure | Value |
+|---|---|
+| Cases settled | 5 |
+| Median time from alarm to the agent's decision | 30 s |
+| Closed by the agent alone | 0 |
+| Sent to a person | 5: 3 several families still open (`ambiguous_hypotheses`), 2 diagnostics budget spent with a check refused |
+| Checks the agent ran | 12: 1 with an outcome, 9 "cannot tell on this data", 2 refused (budget) |
+| Hypothesis updates that ruled a cause out | 1 of 16 |
+
+Earlier the same morning, case `INC-FDR-1.run-e689a14653-8-0127`: the detector suspected a frozen meter, the agent ran
+`frozen_run`, and it **confirmed** it; the case still went to a person, because a confirmed frozen register does not
+rule out a genuinely flat, normal house (measured on the v3 study), so a benign family stayed open beside the meter
+fault.
+
+**What this says.** The agent investigates for real and fast, and it never acts beyond the evidence: on this data the
+checks' measured limits ("cannot tell": natural variability hides a sensor fault of the design size, the house's own
+deviation is below what the neighbour check can see) mean most cases end with a person, flagged and explained. Three
+defects found on this walk were fixed before these numbers: checks asked over a single 15-minute step (157 of 165
+"could not be evaluated"), the detector's own evidence reported as a tool failure on every case, and a scorecard that
+counted refused cases as handled.
