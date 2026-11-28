@@ -26,7 +26,7 @@ flag_only_bases: [physics_unscored, model_only]
 # close_min (estimates from the measured check/law tables; calibrated on held-out labelled events, source below,
 # limit: at most 1 wrong closure in 10). 1.0 = nothing closes on weighing. falsified_alert: falsified reporting at or
 # above this probability always goes to a person. min_supported_answers: real answers (not "cannot tell") needed.
-belief: {close_min: 1.0, falsified_alert: 0.05, min_supported_answers: 1, source: none}
+belief: {close_min: 0.99, falsified_alert: 0.05, min_supported_answers: 1, source: "results/agent/belief_calibration.json sha256:2807c04d1415ca59"}
 actions:
   flag_sample:        {authority: auto,  mutates_asset: false, min_conf: 0.0,  expiry_min: 60}
   advisory_estimate:  {authority: auto,  mutates_asset: false, min_conf: 0.70, expiry_min: 60}

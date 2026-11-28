@@ -112,9 +112,10 @@ def _entropy(b: dict[str, float]) -> float:
 
 
 def best_checks(belief: dict[str, float], candidates: list[str], channel: str | None, *,
-                alpha: float) -> list[tuple[str, float]]:
+                alpha: float, tables: dict | None = None) -> list[tuple[str, float]]:
     """Candidates ranked by expected reduction of uncertainty (value of information), highest first."""
-    tables, now, out = load_tables(), _entropy(belief), []
+    tables = tables if tables is not None else load_tables()
+    now, out = _entropy(belief), []
     for chk in candidates:
         table = tables.get(chk)
         if not table:
