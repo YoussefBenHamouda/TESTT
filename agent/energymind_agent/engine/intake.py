@@ -78,7 +78,9 @@ class IntakeSteps:
                 evidence_ids=wanted, scope_token=req.scope_token), ctx=ctx)
             if ev.status == "ok":
                 records = list(ev.value)
-            else:
+            elif not (ev.status == "error" and "404" in ev.error and not set(wanted) & set(inc.feeder_evidence_ids)):
+                # (live walk 2026-11-28) a 404 for the detector's own evidence (declared below) is not a failure;
+                # evidence the feeder should hold, or the service down, is
                 state["degraded"] = True
         have = {r.evidence_id for r in records}
         # the detector's own evidence is always declared, with only its own meter as lineage; a physics-only case
