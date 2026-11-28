@@ -80,10 +80,12 @@ class InvestigationSteps:
         return "scored"
 
     def _check_start(self, v: Primary):
-        """A check spans at least `check_window_steps` data steps ending where the alarm ends: the checks need several
-        samples and were calibrated on windows of 3 to 12 steps (live walk 2026-11-28)."""
-        step = v.end - v.start
-        return min(v.start, v.end - self.cfg.investigation.check_window_steps * step) if step.total_seconds() > 0             else v.start
+        """A check spans the alarm's own window, or `check_window_steps` data steps when that is shorter, ending where
+        the alarm ends: the checks need several samples and were calibrated on 3 to 12 steps (live walk and final
+        review 2026-11-28). The step is the readings' (config), never the window's own length."""
+        from datetime import timedelta
+        cfg = self.cfg.investigation
+        return min(v.start, v.end - timedelta(minutes=cfg.check_window_steps * cfg.data_step_minutes))
 
     @staticmethod
     def _basis_kept(state: dict, basis: str) -> str:

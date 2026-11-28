@@ -14,6 +14,8 @@ investigation:
   unfinished_nudges: 1       # design 2026-11-27: a submission while a check could still rule out a cause is returned once
   check_window_steps: 6      # 2026-11-28 live walk: a check over the alarm's one 15-min step "could not be evaluated"
                              # (157 of 165); the checks need >= 3 samples (noise 6) and were calibrated on 3-12 steps
+  data_step_minutes: 15      # one data step of the served readings (v3); a check spans its flagged span, or
+                             # check_window_steps of these when shorter, never more (final review 2026-11-28)
   watchdog_margin_s: 30      # a thread past deadline + margin gets its fallback proposal
   max_checks: 3              # report 8.1: at most three approved checks (contract ceiling)
   max_attempts: 5            # failed tool calls per investigation
