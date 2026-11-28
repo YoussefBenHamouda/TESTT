@@ -115,6 +115,7 @@ class IntakeSteps:
         state["supported_answers"] = 0
         state["belief"] = prior(hyps, (v.verdict.window or {}).get("cause_probs") if v.verdict else None,
                                 floor=self.cfg.investigation.belief_prior_floor)
+        state["belief_prior"] = dict(state["belief"])
         self._trace_belief(state, inc.incident_id, "detector", "start")
         # (the verdict's own physics checks are applied in `assess`, once the context says whether their channels
         # are measured or computed) the source is what opened the case; no confidence is logged when none was given

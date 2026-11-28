@@ -23,10 +23,13 @@ consequence_unknown_review: true
 # may only flag automatically; every other action goes to a person.
 flag_only_bases: [physics_unscored, model_only]
 # design 2026-11-28 (weighing the evidence): a case closes with the flag alone when one meter/data fault reaches
-# close_min (estimates from the measured check/law tables; calibrated on held-out labelled events, source below,
-# limit: at most 1 wrong closure in 10). 1.0 = nothing closes on weighing. falsified_alert: falsified reporting at or
-# above this probability always goes to a person. min_supported_answers: real answers (not "cannot tell") needed.
-belief: {close_min: 0.99, falsified_alert: 0.05, min_supported_answers: 1, source: "results/agent/belief_calibration.json sha256:2807c04d1415ca59"}
+# close_min AND is one of validated_causes AND the check/law answers raised it above the detector's own start.
+# Measured on held-out labelled events (results/agent/belief_calibration.json): 21 eligible event rows, all frozen or
+# dropout (15) and replay (6), 0 named the wrong cause; with 0 of 21 the true wrong-closure rate is below ~14 % at 95 %
+# confidence, the user's limit being 1 in 10 on a reversible flag. No other cause closes alone.
+# falsified_alert: falsified reporting at or above this probability always goes to a person.
+belief: {close_min: 0.99, validated_causes: [delay_or_replay, frozen_or_dropout], falsified_alert: 0.05,
+         min_supported_answers: 1, source: "results/agent/belief_calibration.json sha256:ca5576b505ed4417"}
 actions:
   flag_sample:        {authority: auto,  mutates_asset: false, min_conf: 0.0,  expiry_min: 60}
   advisory_estimate:  {authority: auto,  mutates_asset: false, min_conf: 0.70, expiry_min: 60}

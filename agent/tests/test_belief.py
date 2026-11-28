@@ -92,3 +92,17 @@ def test_the_tables_hold_checks_and_laws():
     t = load_tables()
     assert "frozen_run" in t and any(k.startswith("L") for k in t)
     assert isinstance(c.HYPOTHESIS_FAMILY, dict)
+
+
+def test_a_clean_law_answer_weighs_no_fault():
+    # final review: law tables store clean windows as "none", which no_fault never looked up
+    b = {"frozen_or_dropout": 0.5, NO_FAULT: 0.5}
+    after = update(b, "L1_meter_consistency", "verified", "p", alpha=ALPHA)
+    assert after[NO_FAULT] != 0.5
+
+
+def test_a_check_that_covers_none_of_the_causes_is_not_ranked_first():
+    # final review: L16 (cells only for battery_discharge_failure, outage) ranked first on a frozen/overload/no-fault case
+    b = {"frozen_or_dropout": 0.4, "transformer_overload": 0.3, NO_FAULT: 0.3}
+    ranked = dict(best_checks(b, ["L16_backup_supply", "frozen_run"], "p", alpha=ALPHA))
+    assert ranked.get("L16_backup_supply", 0) < ranked["frozen_run"]

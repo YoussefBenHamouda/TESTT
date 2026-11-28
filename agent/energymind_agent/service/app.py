@@ -389,7 +389,7 @@ def create_app(settings: Settings, *, ports: Ports, clock=None, policy=None, llm
         """The cases the agent closed alone on a confirming check: for the after-the-fact evaluation (counts only)."""
         out = []
         for e in audit.read():
-            if e.get("type") == "outcome_reviewed" and e.get("source") == "check_confirmed":
+            if e.get("type") == "outcome_reviewed" and e.get("source") in ("check_confirmed", "weighed"):
                 inc = store.incident_get(e["incident_id"]) or {}
                 out.append({"incident_id": e["incident_id"], "verified_cause": e.get("verified_cause"),
                             "node_id": (inc.get("node_ids") or [None])[0]})

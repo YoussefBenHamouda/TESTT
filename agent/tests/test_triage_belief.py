@@ -8,6 +8,7 @@ from energymind_agent.case.proposal_builder import select_actions
 from test_builder import ALL_ALLOWED, POL, hy, names
 
 POLICY = {**POL, "belief": {**(POL.get("belief") or {}), "close_min": 0.9, "falsified_alert": 0.05,
+                            "validated_causes": ["frozen_or_dropout", "delay_or_replay"],
                             "min_supported_answers": 1}}
 HYPS = hy("frozen_or_dropout:p=supported", "demand_change=open", "outage=open")
 
@@ -63,3 +64,20 @@ def test_a_weighed_closure_makes_a_weighed_card():
     out = card_from_a_confirming_check(_Engine(st), lambda i, o: sent.append(o) or {"ok": 1}, _Res(),
                                        datetime(2026, 11, 28, tzinfo=timezone.utc))
     assert out == {"ok": 1} and sent[0].source == "weighed" and sent[0].verified_cause == "frozen_or_dropout"
+
+
+def test_only_causes_validated_by_the_calibration_close():
+    # final review: the calibration closed only frozen_or_dropout and delay_or_replay; noise never reached a replay
+    pol = {**POLICY, "belief": {**POLICY["belief"], "validated_causes": ["frozen_or_dropout"]}}
+    assert sel({"sensor_noise": 0.99, NO_FAULT: 0.01}, hyps=hy("sensor_noise:p", "outage"), policy=pol).weighed is None
+    assert sel(STRONG, policy=pol).weighed is not None
+
+
+def test_the_evidence_must_have_raised_the_leading_cause():
+    # never close on the model alone: the answers must have raised the lead above the detector's own start
+    pol = {**POLICY, "belief": {**POLICY["belief"], "validated_causes": ["frozen_or_dropout"]}}
+    flat = select_actions(label="measurement_problem", confidence=0.9, hyps=HYPS, sources=1, repeat_count=0,
+                          novel_regime=None, stop_reason=None, allowed=ALL_ALLOWED, channels=["p"], policy=pol,
+                          lead_basis="model_only", belief=STRONG, supported_answers=1,
+                          belief_prior={"frozen_or_dropout": 0.97, NO_FAULT: 0.03})
+    assert flat.weighed is None

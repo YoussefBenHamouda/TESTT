@@ -104,6 +104,7 @@ class Inquiry:
     model_confirmed: bool = False         # the check that tests the model's suspect confirmed it (any basis)
     belief: dict | None = None            # the weighed evidence: probability per cause (design 2026-11-28)
     supported_answers: int = 0            # checks/laws that gave a real answer
+    belief_prior: dict | None = None      # the detector's own start (the evidence must raise the leader above it)
 
     @property
     def opened_by(self) -> str:

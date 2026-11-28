@@ -6,8 +6,9 @@ study does. On the events of the detector's val and test blocks only (it never t
 is replayed: the detector re-scores the event window for its per-cause probabilities, the agent's cause list is built
 as the engine builds it, the two checks ranked best by value of information are applied, with likelihood tables
 re-counted leaving the event's own block out (an event never weighs itself). For each threshold: how many events
-would close alone and how many of those name the wrong cause. close_min is the smallest threshold within the limit with
-at least min_closures closures; else 1.0, and the reason.
+would close alone and how many of those name the wrong cause. close_min is the highest of the thresholds that close the
+most events within the limit (at least min_closures); else 1.0, and the reason. Only the causes that closed rightly are
+validated: the live triage closes on no other cause (final review 2026-11-28).
 
     python -m energymind_services.benchmark.belief_calibration --limit 0.10 --out ../results/agent/belief_calibration.json
 """
@@ -35,13 +36,14 @@ def calibrate(events: list[dict], *, limit: float, thresholds: list[float], min_
         # highest of them, the safest live (where the evidence differs from this replay)
         most = max(by[str(t)]["closed"] for t in ok)
         pick = max(t for t in ok if by[str(t)]["closed"] == most)
-        return {"close_min": pick, "reason": f"highest threshold among those closing the most held-out events with "
+        validated = sorted({e["lead"] for e in events if e["eligible"] and e["p"] >= pick and e["lead"] == e["truth"]})
+        return {"close_min": pick, "validated_causes": validated, "reason": f"highest threshold among those closing the most held-out events with "
                                              f"wrong closures <= {limit:.0%} (at least {min_closures} closures)",
                 "by_threshold": by}
     enough = [t for t in thresholds if by[str(t)]["closed"] >= min_closures]
     reason = (f"no threshold keeps wrong closures within the limit of {limit:.0%}" if enough
               else f"too few closures on held-out events (fewer than {min_closures} at every threshold)")
-    return {"close_min": 1.0, "reason": reason, "by_threshold": by}
+    return {"close_min": 1.0, "validated_causes": [], "reason": reason, "by_threshold": by}
 
 
 def _records(cfg, data, topo, calib, evs, step, window_steps):
@@ -133,6 +135,7 @@ def main() -> None:
         chan = base_channel((v["channels"] or ["p"])[0])
         tables = _tables_without(records, r["block"], {**base, **{k: base[k] for k in EXPECTED if k in base}})
         b = prior(hyps, (v.get("window") or {}).get("cause_probs"), floor=agent_cfg.belief_prior_floor)
+        start = dict(b)
         answers = 0
         for chk, _ in best_checks(b, list(EXPECTED), chan, alpha=agent_cfg.belief_alpha, tables=tables)[:2]:
             o = r["outcomes"][chk]
@@ -143,8 +146,10 @@ def main() -> None:
                     and HYPOTHESIS_FAMILY.get(lead) == "measurement" and lead != "falsified_reporting"
                     and tabled(lead) and lead not in REASONING.calibration_kinds
                     and answers >= int(policy["min_supported_answers"])
-                    and b.get("falsified_reporting", 0.0) < float(policy["falsified_alert"]))
-        replayed.append({"lead": lead, "p": round(float(b[lead]), 4), "truth": r["kind"], "eligible": eligible,
+                    and b.get("falsified_reporting", 0.0) < float(policy["falsified_alert"])
+                    and b[lead] > start.get(lead, 0.0))            # the answers raised it (never on the model alone)
+        replayed.append({"lead": lead, "p": round(float(b[lead]), 4), "prior_p": round(float(start.get(lead, 0.0)), 4),
+                         "truth": r["kind"], "eligible": eligible,
                          "block": r["block"], "split": r["split"], "type": r["type"]})
     out = calibrate(replayed, limit=a.limit, thresholds=THRESHOLDS, min_closures=a.min_closures)
     out.update({"limit": a.limit, "min_closures": a.min_closures, "held_out_events": len(replayed),

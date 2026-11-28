@@ -50,7 +50,7 @@ def tabled(kind: str) -> bool:
 
 def _cell(state: str, channel: str | None, cells: set[str]) -> str | None:
     if state == NO_FAULT:
-        for cand in (f"none:{channel}", "none:p", "none:v"):
+        for cand in (f"none:{channel}", "none", "none:p", "none:v"):      # law tables store clean windows as "none"
             if cand in cells:
                 return cand
         return None
@@ -120,12 +120,16 @@ def best_checks(belief: dict[str, float], candidates: list[str], channel: str | 
         table = tables.get(chk)
         if not table:
             continue
+        cells = _cells(table)
+        covered = {s: cell for s in belief if (cell := _cell(s, channel, cells))}
+        if not list(covered)[1:]:       # a table that measured at most one of these causes cannot separate them
+            continue
         expected = 0.0
         for outcome in table:
             post = update(belief, chk, outcome, channel, alpha=alpha, tables=tables)
-            cells = _cells(table)
-            p_o = sum(p * _likelihood(table, outcome, cell, alpha)
-                      for s, p in belief.items() if (cell := _cell(s, channel, cells)))
+            liks = {s: _likelihood(table, outcome, cell, alpha) for s, cell in covered.items()}
+            mean = sum(liks.values()) / len(liks)        # an uncovered cause: the same mean `update` gives it
+            p_o = sum(p * liks.get(s, mean) for s, p in belief.items())
             expected += p_o * _entropy(post)
         out.append((chk, round(now - expected, 4)))
     return sorted(out, key=lambda x: -x[1])

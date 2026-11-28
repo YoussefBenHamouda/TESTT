@@ -49,3 +49,11 @@ def test_nothing_found_closes_the_ticket_without_a_card(opened):
     assert client.post("/v1/inspections/INSP-1/report", headers=INS,
                        json={"finding": None, "detail": "nothing found", "simulated": True}).status_code == 200
     assert not [e for e in app.state.audit.read() if e["type"] == "outcome_reviewed"]
+
+
+def test_weighed_closures_reach_the_after_the_fact_evaluation(opened):
+    client, app, inc = opened
+    app.state.audit.append({"type": "outcome_reviewed", "incident_id": inc, "source": "weighed",
+                            "verified_cause": "frozen_or_dropout"})
+    got = client.get("/v1/inspections/closed-by-agent", headers=INS).json()
+    assert [x["verified_cause"] for x in got] == ["frozen_or_dropout"]
