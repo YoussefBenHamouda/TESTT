@@ -135,7 +135,34 @@ the target, `close_min` is 1.0 (nothing closes on weighing) and the report says 
   the agent kept".
 - README: a section "Inspiration" listing the sources of this design (for the pitch).
 
-## 6. What is left to the builder
+## 6. Decisions from the review (2026-11-28)
+
+Decided by the person who asked:
+- **The wrong-closure limit is 1 in 10** (10 %): closing alone only ever runs the reversible flag (raw values kept,
+  undone with a click), so a wrong closure costs little; the limit is stated wherever a weighed closure is shown.
+- **Time box: about 1.5 days.** If the calibration finds no threshold meeting the limit, `close_min` is 1.0 (nothing
+  closes on weighing, said openly) and **approach A is added as the fallback**: a check-confirmed meter fault closes with
+  the flag when only clean-data ("normal house") causes stay open beside it.
+
+Calls made in writing (from the builder check):
+1. **Order of the rules.** The weighing branch comes first in `select_actions` (it is what compares families). It never
+   closes when: the detector's label is `unresolved`; the label points to the other family; the model and the evidence
+   disagree; the leading cause is a calibration kind (drift, bias, scale: the remedy is recalibration, a person).
+   Falsified reporting, always open on power cases, blocks a closure only when its own probability reaches
+   `belief.falsified_alert` (config), not merely by being open.
+2. **What the calibration replays.** Only events the detector never trained on (its val and test blocks, by the split
+   calendar); "block" means the split-calendar block (leave-one-block-out likelihoods). Per event: the detector re-run on
+   its 28-day history for `cause_probs`; the agent's real cause list (`ensure_rival_families` plus the rules that rule
+   causes out); the evidence the agent really gets within its budget (the law screen and the two checks ranked best by
+   value of information), not every check.
+3. **Causes with no measured cell** get the average likelihood over the measured causes for that outcome (neutral), and
+   can never be the cause a case closes on.
+4. **"Cannot tell" is weighed** with its measured likelihood, but closing alone needs at least one check or law that
+   gave a supported outcome (`check.supported` true, or a law verified/violated).
+5. **"No fault" is one state:** the model's normal probability and the clean-data causes are compared as one combined
+   state; a meter fault must reach `close_min` over all states, "no fault" included.
+
+## 7. What is left to the builder
 
 - The prior floor, the smoothing alpha, the wrong-closure target (all in config).
 - The exact cell-to-cause mapping for channel-specific cells, within the rule above.
