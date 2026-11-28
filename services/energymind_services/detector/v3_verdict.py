@@ -38,6 +38,18 @@ TYPES: dict[str, tuple[str, list[str], list[str]]] = {
 STEP = timedelta(minutes=15)
 
 
+def cause_probs(row: pd.Series) -> dict[str, float]:
+    """The model's class probabilities folded into the agent's causes (each class to the first cause TYPES maps it
+    to, channel dropped), plus "normal": the agent's starting point when it weighs the evidence (design 2026-11-28)."""
+    out: dict[str, float] = {}
+    for t, (_, hyps, _) in TYPES.items():
+        kind = hyps[0].split(":")[0]
+        out[kind] = out.get(kind, 0.0) + float(row[f"p_{t}"])
+    out["normal"] = max(0.0, 1.0 - sum(out.values()))
+    s = sum(out.values())
+    return {k: round(v / s, 6) for k, v in out.items()} if s > 0 else out
+
+
 def folded_probs(row: pd.Series) -> list[float]:
     meas = sum(float(row[f"p_{t}"]) for t, (fam, _, _) in TYPES.items() if fam == MEASUREMENT)
     phys = sum(float(row[f"p_{t}"]) for t, (fam, _, _) in TYPES.items() if fam == PHYSICAL)
@@ -92,7 +104,8 @@ def to_verdict(row: pd.Series, *, tz: ZoneInfo, model_version: str, run_id: str,
         "window": {"detector": {"types": active, "category": str(row.get("category") or ""),
                                 "suggests": str(row.get("agent_action") or ""),
                                 "human": str(row.get("needs_human") or ""),
-                                "teammate_confidence": float(row.get("confidence") or 0.0)}},
+                                "teammate_confidence": float(row.get("confidence") or 0.0)},
+                   "cause_probs": cause_probs(row)},
         "window_id": f"W-{house}-{start:%Y%m%dT%H%M}", "content_hash": "sha256:" + digest,
         "model_run_id": run_id, "model_version": model_version, "topology_snapshot_id": "",
         "evidence_ids": [], "contradiction_ids": [], "novel_regime": None,

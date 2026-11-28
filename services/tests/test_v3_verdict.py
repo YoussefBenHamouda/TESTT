@@ -71,3 +71,11 @@ def test_every_v3_type_is_mapped_and_hypotheses_are_contract_kinds():
     for t in LABELS:
         v = to_verdict(row(anomalies=t, **{f"p_{t}": 0.8}), **KW)
         VerdictV1.model_validate(v)
+
+
+def test_cause_probs_fold_the_models_classes_into_the_agents_causes():
+    v = to_verdict(row(anomalies="meter_frozen", p_meter_frozen=0.5, p_meter_dropout=0.2, p_meter_noise=0.1), **KW)
+    cp = v["window"]["cause_probs"]
+    assert abs(cp["frozen_or_dropout"] - 0.7) < 1e-9 and abs(cp["sensor_noise"] - 0.1) < 1e-9
+    assert abs(cp["normal"] - 0.2) < 1e-9 and abs(sum(cp.values()) - 1) < 1e-6
+    assert all(":" not in k for k in cp)

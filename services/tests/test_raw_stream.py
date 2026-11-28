@@ -107,3 +107,14 @@ def test_normal_verdicts_keep_their_probability(v3):
     v = next(x for x in plugin.score(source.rows(pd.Timestamp("2018-02-12"), pd.Timestamp("2018-02-12 06:00")))
              if x["label"] == "normal")
     assert abs(sum(v["probs"]) - 1) < 1e-6 and v["confidence"] == v["probs"][0] > 0.5
+
+
+@needs_v3
+def test_a_flagged_verdict_carries_the_models_cause_probabilities(v3):
+    plugin, source = v3
+    v = next(x for x in plugin.score(source.rows(pd.Timestamp("2018-02-12"), pd.Timestamp("2018-02-14")))
+             if x["label"] != "normal")
+    cp = v["window"]["cause_probs"]
+    assert abs(sum(cp.values()) - 1) < 1e-6 and "normal" in cp
+    lead = v["hypotheses"][0].split(":")[0]
+    assert max((k for k in cp if k != "normal"), key=cp.get) == lead
