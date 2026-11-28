@@ -50,5 +50,5 @@ def curate(outcome: c.ReviewedOutcome, proposal: c.Proposal, state: dict, *, car
         equipment_class=eq, verified_cause=outcome.verified_cause, supported_checks=separated,
         proposed_scope=f"epoch:{outcome.decided_at.year}-Q{quarter}/equipment:{eq}",
         expires_at=outcome.decided_at + timedelta(days=card_ttl_days),
-        origin=outcome.source if outcome.source in ("simulated_inspection", "check_confirmed") else "reviewed",
+        origin=outcome.source if outcome.source in ("simulated_inspection", "check_confirmed", "weighed") else "reviewed",
         signature=build_signature(v, results))

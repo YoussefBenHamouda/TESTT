@@ -141,7 +141,7 @@ class CaseReference(ContractModel):
     reason: str = ""
     source_hash: Sha256
     valid_until: AwareDatetime
-    origin: str = Field(default="reviewed", pattern="^(reviewed|simulated_inspection|check_confirmed)$",
+    origin: str = Field(default="reviewed", pattern="^(reviewed|simulated_inspection|check_confirmed|weighed)$",
                         description="2.6.0: where the card's verified cause came from")
 
     @model_validator(mode="after")

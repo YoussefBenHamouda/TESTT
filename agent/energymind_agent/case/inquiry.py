@@ -102,6 +102,8 @@ class Inquiry:
     lead_basis: str = "scored"            # scored | physics_unscored | model_only | model_confirmed
     model_disagrees: bool = False         # the check that tests the model's suspect contradicted it (design 5.3)
     model_confirmed: bool = False         # the check that tests the model's suspect confirmed it (any basis)
+    belief: dict | None = None            # the weighed evidence: probability per cause (design 2026-11-28)
+    supported_answers: int = 0            # checks/laws that gave a real answer
 
     @property
     def opened_by(self) -> str:

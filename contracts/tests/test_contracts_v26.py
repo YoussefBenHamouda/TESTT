@@ -27,3 +27,12 @@ def test_a_card_carries_its_origin_reviewed_by_default():
                           equipment_class="smart-3ph", scope="s", reviewer_id="rev-1", source_hash="sha256:" + "a" * 64,
                           valid_until=T, origin="check_confirmed")
     assert ref.origin == "check_confirmed"
+
+
+def test_a_weighed_card_and_outcome_are_allowed():
+    o = c.ReviewedOutcome(outcome_id="O-1", incident_id="I-1", incident_version=1, verified_cause="frozen_or_dropout",
+                          evidence_ids=["E-1"], reviewer_id="agent", source="weighed", decided_at=T)
+    assert o.source == "weighed"
+    base = dict(candidate_id="K-1", outcome_id="O-1", equipment_class="smart-3ph", verified_cause="frozen_or_dropout",
+                proposed_scope="epoch:2026-Q4/equipment:smart-3ph", expires_at=T + timedelta(days=30))
+    assert c.CaseCandidate(**base, origin="weighed").origin == "weighed"

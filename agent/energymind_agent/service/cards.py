@@ -14,6 +14,13 @@ def card_from_a_confirming_check(engine, record_outcome, res, now: datetime) -> 
     if res.state != "closed" or res.pending_approval_action_hashes:
         return None
     st = engine.snapshot(res.investigation_id) or {}
+    weighed = (st.get("proposal") or {}).get("weighed")
+    if weighed:                          # design 2026-11-28: closed on the weighed evidence (origin "weighed")
+        evidence = list(st["proposal"].get("evidence_ids") or []) or sorted((st.get("evidence") or {}).keys())[:1]
+        return record_outcome(res.investigation_id, c.ReviewedOutcome(
+            outcome_id=f"O-{secrets.token_hex(4)}", incident_id=res.incident_id, incident_version=res.incident_version,
+            verified_cause=weighed["cause"], evidence_ids=evidence, reviewer_id="agent", source="weighed",
+            decided_at=now))
     suspect = st.get("model_suspect")
     if not st.get("model_confirmed") or not suspect or not st.get("proposal"):
         return None

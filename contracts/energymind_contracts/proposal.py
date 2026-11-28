@@ -122,6 +122,8 @@ class Proposal(ContractModel):
     proposed_actions: list[ProposedAction] = Field(default_factory=list)
     recommended_check: str | None = None
     escalation_reason: EscalationReason
+    weighed: dict | None = Field(default=None, description="2.6.0: {cause, p, close_min} when the case closed on the "
+                                                           "weighed evidence (estimates from measured checks)")
     explanation: Explanation
     status: ProposalStatus
     agent_version: str
@@ -167,7 +169,8 @@ class Proposal(ContractModel):
         if "asset" in open_families and actions & DATA_REPAIR_ACTIONS:
             raise ValueError("a data-repair action cannot be proposed while an asset hypothesis is open")
         # rival families must be explained; ambiguity inside one family needs no escalation
-        if len(open_families) > 1 and self.escalation_reason == EscalationReason.NONE.value:
+        # 2.6.0: a weighed closure (one meter/data fault above the calibrated threshold) settles the rivalry
+        if len(open_families) > 1 and self.escalation_reason == EscalationReason.NONE.value and not self.weighed:
             raise ValueError("several open hypothesis families require an escalation_reason")
         if self.status == ProposalStatus.UNRESOLVED.value and self.escalation_reason == EscalationReason.NONE.value:
             raise ValueError("an unresolved proposal must say why")

@@ -20,7 +20,8 @@ class ReviewedOutcome(ContractModel):
     reviewer_id: Identifier
     # 2.6.0: a simulated inspection (the platform's inspector, labelled as such) or a check that confirmed the model's
     # suspect (a case the agent closed alone) may also yield a card
-    source: Literal["inspection", "operator", "simulated_ground_truth", "simulated_inspection", "check_confirmed"]
+    source: Literal["inspection", "operator", "simulated_ground_truth", "simulated_inspection", "check_confirmed",
+                    "weighed"]
     decided_at: AwareDatetime
 
 
@@ -34,7 +35,7 @@ class CaseCandidate(ContractModel):
     supported_checks: list[Identifier] = Field(default_factory=list)
     proposed_scope: str = Field(description="e.g. 'epoch:2026-Q4/equipment:meter_1ph'")
     expires_at: AwareDatetime
-    origin: Literal["reviewed", "simulated_inspection", "check_confirmed"] = Field(
+    origin: Literal["reviewed", "simulated_inspection", "check_confirmed", "weighed"] = Field(
         default="reviewed", description="2.6.0: where the verified cause came from; shown on the card")
     signature: dict[str, float] = Field(default_factory=dict,
                                         description="standardised, rounded numerical signature (report Table 17); "

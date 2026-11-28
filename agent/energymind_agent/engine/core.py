@@ -334,6 +334,7 @@ class Engine(IntakeSteps, AgenticSteps, InvestigationSteps, ProposalSteps, Execu
             repeat_count=state["repeat_count"], retrieved_case_ids=list(state["retrieved"]),
             stop_reason=state["stop_reason"], lead_basis=state.get("lead_basis", "scored"),
             model_disagrees=bool(state.get("model_disagrees")), model_confirmed=bool(state.get("model_confirmed")),
+            belief=state.get("belief"), supported_answers=int(state.get("supported_answers", 0)),
             simulations=[c.SimulationResult.model_validate(x) for x in state.get("simulations", [])],
             law_results=[c.LawResult.model_validate(x) for x in (state.get("law_report") or {}).get("results", [])],
             law_evidence_id=(state.get("law_report") or {}).get("evidence_id"))

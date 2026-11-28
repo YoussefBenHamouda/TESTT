@@ -44,6 +44,7 @@ class ActionPlan:
     status: str
     escalation_reason: str
     recommended_check: str | None = None
+    weighed: dict | None = None        # design 2026-11-28: {cause, p, close_min} when closed on the weighed evidence
 
 
 def _recommendation(live: list[c.Hypothesis]):
@@ -56,10 +57,31 @@ def _recommend(live: list[c.Hypothesis], missing) -> str | None:
     return rec.check if rec else next(iter(missing), None)
 
 
+def _weighed(label: str, belief: dict | None, answers: int, disagrees: bool, policy: dict) -> dict | None:
+    """The case may close on the weighed evidence (design 2026-11-28, 5.4 and 6.1): the leader is a tabled meter/data
+    fault, not a calibration kind nor falsified reporting, at or above close_min; the label says measurement; no
+    disagreement; at least min_supported_answers real answers; falsified reporting below its alert level."""
+    from .belief import NO_FAULT, tabled
+    b = policy.get("belief") or {}
+    if not belief or disagrees or label != "measurement_problem":
+        return None
+    close_min = float(b.get("close_min", 1.0))
+    lead = max(belief, key=belief.get)
+    p = float(belief[lead])
+    if lead == NO_FAULT or p < close_min or close_min >= 1.0 or answers < int(b.get("min_supported_answers", 1)):
+        return None
+    if c.HYPOTHESIS_FAMILY.get(lead) != "measurement" or lead == "falsified_reporting" or not tabled(lead)             or lead in REASONING.calibration_kinds:
+        return None
+    if float(belief.get("falsified_reporting", 0.0)) >= float(b.get("falsified_alert", 0.0)):
+        return None
+    return {"cause": lead, "p": round(p, 4), "close_min": close_min}
+
+
 def select_actions(*, label: str, confidence: float | None, hyps: list[c.Hypothesis], sources: int, repeat_count: int,
                    novel_regime: bool | None, stop_reason: str | None, allowed: list[str], channels: list[str],
                    policy: dict, missing=(), language: str = "fr", lead_basis: str = "scored",
-                   model_disagrees: bool = False, model_confirmed: bool = False) -> ActionPlan:
+                   model_disagrees: bool = False, model_confirmed: bool = False, belief: dict | None = None,
+                   supported_answers: int = 0) -> ActionPlan:
     th, ut = policy["thresholds"], policy["under_trust"]
     rationale = load_locale(language)["rationale"]
     live = open_hypotheses(hyps)
@@ -72,6 +94,9 @@ def select_actions(*, label: str, confidence: float | None, hyps: list[c.Hypothe
     live_kinds = {h.kind for h in live}
     scored = confidence is not None       # None = not scored (a physics-only case): no threshold is ever reached
 
+    weighed = _weighed(label, belief, supported_answers, model_disagrees, policy)
+    if weighed:                    # design 2026-11-28: one meter/data fault above the calibrated threshold
+        return ActionPlan([flag] if "flag_sample" in allowed else [], "proposed", "none", None, weighed)
     if model_disagrees:            # design 5.4: the check that tests the model's suspect contradicted it: a person decides
         acts, status, reason = [flag, inspect], "unresolved", "model_disagrees"
     elif fams == {"benign"}:
@@ -177,7 +202,7 @@ def build_proposal(inq: Inquiry, policy: dict, now: datetime, *, trace_id: str, 
             repeat_count=inq.repeat_count, novel_regime=v.verdict.novel_regime if v.verdict else None, stop_reason=inq.stop_reason,
             allowed=[str(a) for a in req.constraints.allowed_actions], channels=v.channels, policy=policy,
             missing=inq.missing, language=language, lead_basis=inq.lead_basis, model_disagrees=inq.model_disagrees,
-            model_confirmed=inq.model_confirmed)
+            model_confirmed=inq.model_confirmed, belief=inq.belief, supported_answers=inq.supported_answers)
         refs = [e for h in inq.hyps for e in (*h.supporting_evidence_ids, *h.contradicting_evidence_ids)]
         proposal = c.Proposal(
             proposal_id=proposal_id, incident_id=inc.incident_id, incident_version=inc.incident_version,
@@ -191,7 +216,7 @@ def build_proposal(inq: Inquiry, policy: dict, now: datetime, *, trace_id: str, 
             missing=_unique([*inq.missing, *inq.data_gaps]),
             proposed_actions=_make_actions(inq, plan.actions, policy, now, plan.escalation_reason,
                                            [str(a) for a in req.constraints.allowed_actions], language),
-            recommended_check=plan.recommended_check, escalation_reason=plan.escalation_reason,
+            recommended_check=plan.recommended_check, escalation_reason=plan.escalation_reason, weighed=plan.weighed,
             explanation=explanation or render(inq, language, rel_tol=cfg.claims.rel_tol), status=plan.status,
             agent_version=cfg.identity.agent_version, workflow_version=cfg.identity.workflow_version,
             trace_id=trace_id, created_at=now)
