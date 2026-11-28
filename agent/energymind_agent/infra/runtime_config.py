@@ -32,6 +32,8 @@ class Investigation(_Section):
     unfinished_nudges: int = Field(default=1, ge=0)   # submissions returned as "not finished yet" (design 5.3)
     check_window_steps: int = Field(default=6, ge=1)  # a check spans at least this many data steps (see agent.yaml)
     data_step_minutes: int = Field(default=15, gt=0)  # the readings' step (v3: 15 min): what one data step is
+    belief_alpha: float = Field(default=1.0, gt=0)     # Laplace smoothing of the measured outcome counts
+    belief_prior_floor: float = Field(default=0.01, gt=0)  # start weight of a cause the detector does not name
     reserve_s: int = Field(ge=0)
     watchdog_margin_s: int = Field(ge=0)
     max_checks: int = Field(ge=0)

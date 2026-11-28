@@ -165,6 +165,11 @@ class AgenticSteps:
             prior_outcomes=state["prior_outcomes"])
         if not todo:
             return False
+        if state.get("belief"):          # the check expected to tell the most first (design 2026-11-28)
+            from ..case.belief import best_checks
+            ranked = [k for k, _ in best_checks(state["belief"], todo, state.get("case_channel"),
+                                                alpha=self.cfg.investigation.belief_alpha)]
+            todo = ranked + [k for k in todo if k not in ranked]
         case.unfinished_nudges += 1
         still = [f"{h.kind}:{h.channel}" if h.channel else h.kind for h in self._hyps(state) if h.status != "eliminated"]
         case.nudge = (f"Not finished yet: {', '.join(todo)} could still rule out one of the open causes "

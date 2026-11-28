@@ -19,6 +19,7 @@ import energymind_contracts as c
 from ..infra.audit import AuditUnavailable
 from ..case.catalog import CHECKS, LAWS
 from ..case.lead import apply_lead_result
+from ..case.belief import restrict, update
 from ..infra.checkpointing import make_checkpointer
 from ..infra.clock import Clock
 from ..infra.gateway import Budget, CallContext, Ports, ToolGateway
@@ -87,6 +88,23 @@ class InvestigationSteps:
         cfg = self.cfg.investigation
         return min(v.start, v.end - timedelta(minutes=cfg.check_window_steps * cfg.data_step_minutes))
 
+    def _weigh(self, state: dict, incident_id: str | None, source: str, outcome: str, supported: bool, *,
+               trace: bool = True, hyps=None) -> None:
+        """Hard rules first (restrict to the causes still alive), then the measured likelihood of this answer."""
+        if not state.get("belief"):
+            return
+        cfg = self.cfg.investigation
+        b = restrict(state["belief"], hyps if hyps is not None else self._hyps(state))
+        state["belief"] = update(b, source, outcome, state.get("case_channel"), alpha=cfg.belief_alpha)
+        state["supported_answers"] = state.get("supported_answers", 0) + int(bool(supported))
+        if trace and incident_id:
+            self._trace_belief(state, incident_id, source, outcome)
+
+    def _trace_belief(self, state: dict, incident_id: str, source: str, outcome: str) -> None:
+        top = sorted(state["belief"].items(), key=lambda kv: -kv[1])[:4]
+        self._trace({"type": "belief_updated", "incident_id": incident_id, "source": source, "outcome": outcome,
+                     "top": [[k, round(p, 3)] for k, p in top]})
+
     @staticmethod
     def _basis_kept(state: dict, basis: str) -> str:
         """A check already confirmed the model's suspect: a later law screen that finds the case model_only does not
@@ -140,12 +158,20 @@ class InvestigationSteps:
                 request_check_id=x.law_id, evidence_id=rep.evidence_id, check=x.check, outcome=x.status,
                 source_lineage=lineage, duration_ms=0), suspect, v.channels, state["prior_outcomes"],
                 inferred_meters=state.get("inferred_meters", []), supports_only=x.fallback is not None)
+        for x in rep.results:            # design 2026-11-28: each law answer weighs too (a fallback result does not)
+            if x.status != "not_applicable" and x.fallback is None:
+                self._weigh(state, None, x.law_id, x.status, x.status in ("verified", "violated"), trace=False,
+                            hyps=hyps)
         if rep.symptoms:                 # contract 2.4.0: supports only (the suspect's own meter)
             hyps = apply_symptoms(hyps, rep.symptoms, rep.evidence_id)
         counts = {s: sum(1 for x in rep.results if x.status == s) for s in ("violated", "verified", "not_applicable")}
         self._set_hyps(state, hyps, source="law_screen", evidence_id=rep.evidence_id,
                        outcome=", ".join(f"{x.law_id} {x.status}" for x in rep.results if x.status != "not_applicable")
                        or "no law evaluable")
+        if state.get("belief"):
+            state["belief"] = restrict(state["belief"], self._hyps(state))
+            self._trace_belief(state, req.incident.incident_id, "law_screen", f"{counts['violated']} violated, "
+                               f"{counts['verified']} verified")
         state["checks_run"].append(c.CheckSummary(
             check_id="law_screen", evidence_id=rep.evidence_id,
             outcome=f"{counts['violated']} violated, {counts['verified']} verified, "
@@ -327,6 +353,7 @@ class InvestigationSteps:
             state["checks_run"].append(c.CheckSummary(
                 check_id=check_id, evidence_id=res.evidence_id,
                 outcome=res.outcome if r.status == "ok" else "unsupported").model_dump(mode="json"))
+            pending_weigh = (check_id, res.outcome if r.status == "ok" else "unsupported", res.check.supported)
             if r.status == "ok":
                 hyps = update_hypotheses(self._hyps(state), res, f"meter:{v.node_id}", v.channels,
                                          state["prior_outcomes"], inferred_meters=state.get("inferred_meters", []))
@@ -336,6 +363,7 @@ class InvestigationSteps:
                 tested = apply_lead_result(state, check_id, res.outcome)     # the model's suspect, tested (5.3)
                 if tested:
                     self._trace({**tested, "incident_id": inc.incident_id, "evidence_id": res.evidence_id})
+            self._weigh(state, inc.incident_id, *pending_weigh)        # after the hard rules (design 2026-11-28)
         else:
             state["failed_checks"].append(check_id)
         state["step"] = "plan"

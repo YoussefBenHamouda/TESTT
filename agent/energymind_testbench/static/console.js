@@ -117,6 +117,7 @@ function describe(e) {
     case "agent_finished": return e.submitted ? `The agent concluded after ${e.turns} turns (${e.tokens} tokens)` : `Agent unavailable: ${esc(e.unavailable || "")}`;
     case "agent_unavailable": return `The LLM could not answer: ${esc(e.reason || "")}`;
     case "agent_not_finished": return `Not finished yet: <code>${esc((e.checks || []).join(", "))}</code> could still rule out ${esc((e.open || []).join(", "))}`;
+    case "belief_updated": return `Weighed after <code>${esc(e.source)}</code>: ${esc((e.top || []).map(([k, p]) => `${k} ${Math.round(p * 100)}%`).join(", "))}`;
     case "model_lead_tested": return `The detector's suspect <code>${esc(e.suspect)}</code> was tested by <code>${esc(e.check)}</code>: ${esc(e.result)}`;
     case "agent_recommendation": return `The agent recommends <code>${esc(e.proposed)}</code>: ${esc(e.outcome)} (${esc(e.reason || "")})`;
     case "claim_check": return e.passed ? "Explanation passed the claim checker" : `Claim checker rejected the agent's explanation${e.repair ? " (one repair turn)" : ""}`;

@@ -18,6 +18,8 @@ import energymind_contracts as c
 
 from ..infra.audit import AuditUnavailable
 from energymind_contracts import kind_of
+from ..case.catalog import base_channel
+from ..case.belief import prior
 from ..case.catalog import CHECKS, LAWS, base_channel
 from ..infra.checkpointing import make_checkpointer
 from ..infra.clock import Clock
@@ -108,6 +110,12 @@ class IntakeSteps:
         # design 5.3: the detector's suspected fault is a lead for the agent (shown in its case file), never evidence
         state["model_suspect"] = kind_of(v.verdict.hypotheses[0]) if v.verdict and v.verdict.hypotheses else None
         state["model_confidence"] = v.verdict.confidence if v.verdict else None
+        # design 2026-11-28: the weighing starts from the detector's own per-cause probabilities (uniform without them)
+        state["case_channel"] = base_channel((v.channels or ["p"])[0])
+        state["supported_answers"] = 0
+        state["belief"] = prior(hyps, (v.verdict.window or {}).get("cause_probs") if v.verdict else None,
+                                floor=self.cfg.investigation.belief_prior_floor)
+        self._trace_belief(state, inc.incident_id, "detector", "start")
         # (the verdict's own physics checks are applied in `assess`, once the context says whether their channels
         # are measured or computed) the source is what opened the case; no confidence is logged when none was given
         self._trace({"type": "hypotheses_initial", "incident_id": req.incident.incident_id,

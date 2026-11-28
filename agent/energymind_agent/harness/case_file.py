@@ -69,6 +69,20 @@ class CaseFile(BaseModel):
         return "; ".join(parts) or "unknown"
 
     @staticmethod
+    def _weighs(state: dict) -> str:
+        """Design 2026-11-28: the probability per cause, and the check expected to tell the most (the agent decides)."""
+        from ..case.belief import best_checks
+        from ..infra.runtime_config import default_config
+        alpha = default_config().investigation.belief_alpha
+        top = sorted(state["belief"].items(), key=lambda kv: -kv[1])[:4]
+        line = ", ".join(f"{k.replace('_', ' ')} {p * 100:.0f} %" for k, p in top)
+        left = [x for x in state.get("supported_checks") or [] if x not in set(state.get("used_checks") or [])]
+        best = best_checks(state["belief"], left, state.get("case_channel"), alpha=alpha) if left else []
+        if best and best[0][1] > 0:
+            line += f". The check expected to tell you most: {best[0][0]}."
+        return line
+
+    @staticmethod
     def _lead(state: dict) -> str:
         """Design 5.3: what the detector suspects and the check that tests it. A lead to test, never evidence."""
         from ..case.lead import lead_for
@@ -87,6 +101,8 @@ class CaseFile(BaseModel):
                 "## Causes (status set only by evidence the system applied)", self._causes(state)]
         if state.get("model_suspect"):
             head += ["## The model's suspect", self._lead(state)]
+        if state.get("belief"):
+            head += ["## The evidence weighs (estimates from measured checks)", self._weighs(state)]
         if state.get("missing"):
             head += ["## Data the system could not use", ", ".join(map(str, state["missing"][:15]))]
         if self.operator_questions:
