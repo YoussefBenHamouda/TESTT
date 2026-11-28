@@ -79,6 +79,12 @@ class InvestigationSteps:
             return "model_only"     # (model_confirmed, once the suspect's check confirmed it: see _basis_kept)
         return "scored"
 
+    def _check_start(self, v: Primary):
+        """A check spans at least `check_window_steps` data steps ending where the alarm ends: the checks need several
+        samples and were calibrated on windows of 3 to 12 steps (live walk 2026-11-28)."""
+        step = v.end - v.start
+        return min(v.start, v.end - self.cfg.investigation.check_window_steps * step) if step.total_seconds() > 0             else v.start
+
     @staticmethod
     def _basis_kept(state: dict, basis: str) -> str:
         """A check already confirmed the model's suspect: a later law screen that finds the case model_only does not
@@ -299,7 +305,8 @@ class InvestigationSteps:
         ctx = self._ctx(state, req)
         r = self.gateway.call(c.ToolName.RUN_SUPPORTED_CHECK, c.CheckRequest(
             check_id=check_id, window_id=window_ref(v), target_asset_id=v.node_id, scope_token=req.scope_token,
-            parameters={"start": v.start.isoformat(), "end": v.end.isoformat(), "channel": (v.channels or ["v"])[0]},
+            parameters={"start": self._check_start(v).isoformat(), "end": v.end.isoformat(),
+                        "channel": (v.channels or ["v"])[0]},
             idempotency_key=f"{state['thread']}:check:{check_id}"), ctx=ctx)
         self._sync(state, ctx)
         state["used_checks"].append(check_id)

@@ -30,6 +30,7 @@ class Identity(_Section):
 class Investigation(_Section):
     deadline_s: int = Field(gt=0)
     unfinished_nudges: int = Field(default=1, ge=0)   # submissions returned as "not finished yet" (design 5.3)
+    check_window_steps: int = Field(default=6, ge=1)  # a check spans at least this many data steps (see agent.yaml)
     reserve_s: int = Field(ge=0)
     watchdog_margin_s: int = Field(ge=0)
     max_checks: int = Field(ge=0)

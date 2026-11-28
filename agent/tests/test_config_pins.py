@@ -14,4 +14,5 @@ def test_reasoning_version_is_the_pre_reorganisation_pin():
 
 def test_runtime_config_version_is_the_sypen_llm_pin():
     # 2026-11-27: llm.min_rest_s (a 429 rests a key at least 2 s), investigation.unfinished_nudges (design 5.3)
-    assert RuntimeConfig.load().version == "sha256:52008461b0913261cf87990fabcaab5dbac7aa28c8d6b42ee03ddd95d468d0cb"
+    # 2026-11-28: investigation.check_window_steps (checks span >= 6 data steps)
+    assert RuntimeConfig.load().version == "sha256:d4763f36d6deaaca08e8c507b6fff7fe74e9395793366774358b182d7bab504b"

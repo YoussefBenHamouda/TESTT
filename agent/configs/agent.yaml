@@ -12,6 +12,8 @@ investigation:
                              # (8k tokens/min, ~2 agent turns/min) needs ~10 min for a full investigation
   reserve_s: 30              # below this time left, no new check starts
   unfinished_nudges: 1       # design 2026-11-27: a submission while a check could still rule out a cause is returned once
+  check_window_steps: 6      # 2026-11-28 live walk: a check over the alarm's one 15-min step "could not be evaluated"
+                             # (157 of 165); the checks need >= 3 samples (noise 6) and were calibrated on 3-12 steps
   watchdog_margin_s: 30      # a thread past deadline + margin gets its fallback proposal
   max_checks: 3              # report 8.1: at most three approved checks (contract ceiling)
   max_attempts: 5            # failed tool calls per investigation
