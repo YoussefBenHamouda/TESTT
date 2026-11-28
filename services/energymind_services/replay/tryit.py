@@ -93,6 +93,20 @@ class TryIt:
             if changed:
                 self._save()
 
+    def end_of_run(self, why: str) -> None:
+        """A run ended (range end or stop): its queue and open case are gone. A row whose case reached the agent is
+        done (the case carries on there); any other open row is closed with `why`; overlays leave the readings, or a
+        later run over the same window would score them again as real data (final review 2026-11-28)."""
+        with self.lock:
+            self.pending = None
+            for r in self.rows:
+                if r["status"] in OPEN:
+                    r["status"] = "done" if r.get("investigation_ids") else why
+            self._save()
+        store = overlay_store()
+        if store is not None:
+            store.clear()
+
     def new_stream(self) -> None:
         """A stream starts from the live range: earlier visitors' faults leave the readings (or they would be
         scored again as if they were real), and unfinished rows are closed."""

@@ -308,14 +308,35 @@ def test_the_stream_restarts_at_the_end_of_the_range():
     r.stop()
 
 
-def test_a_restart_keeps_try_it_rows_and_overlays():
+def test_a_range_end_restart_closes_try_it_rows_and_clears_their_overlays(tmp_path, monkeypatch):
+    # final review: a restart loses the run's queue and open case, so an unfinished row would block Try it for good,
+    # and an overlay left in the store would be scored again as real readings by a later run
+    import pandas as pd
+    from energymind_services.data.overlay import OverlayStore
     from energymind_services.replay.app import StartIn
+    monkeypatch.setenv("EMS_OVERLAY_DIR", str(tmp_path / "ov"))
     d = Recording(quick=1)
     r = _runner(d)
-    calls = []
-    r.tryit.new_stream = lambda: calls.append("new")
+    rows = [{"injection_id": "inj-a", "house": "house_02", "fault": "meter_frozen", "status": "investigating",
+             "requested_at": "2026-11-28T05:00:00+00:00", "investigation_ids": ["INV-1"]},
+            {"injection_id": "inj-b", "house": "house_03", "fault": "meter_frozen", "status": "waiting for the clock",
+             "requested_at": "2026-11-28T05:01:00+00:00", "investigation_ids": []}]
+    started = []
+    real_new_stream = r.tryit.new_stream
+
+    def first_start():
+        real_new_stream()
+        r.tryit.rows[:] = [dict(x) for x in rows]        # what the first run left behind
+        OverlayStore(tmp_path / "ov").write("house_02", pd.DataFrame({"timestamp": ["2018-02-20 10:00"], "P_TOT": [0.0]}),
+                                            "inj-a")
+        started.append(1)
+
+    r.tryit.new_stream = first_start
     r.start(StartIn())
-    assert _wait(lambda: d.calls >= 2) and calls == ["new"]          # cleared once, by the user's start only
+    assert _wait(lambda: d.calls >= 2)
+    st = {x["injection_id"]: x["status"] for x in r.tryit.list()}
+    assert st["inj-a"] == "done" and st["inj-b"].startswith("stopped") and started == [1]
+    assert OverlayStore(tmp_path / "ov").version().startswith("0:")
     r.stop()
 
 

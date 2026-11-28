@@ -202,6 +202,8 @@ class Runner:
                                       on_progress=self._progress, injections=self.tryit)
                     if self._stop.is_set() or not (self.restart_at_end and getattr(self, "_from_live_range", False)):
                         break
+                    self.tryit.end_of_run("stopped: the stream reached the end of its range before its case was "
+                                          "investigated")
                     if self._stop.wait(self.restart_pause_s):    # a breath between runs; a stop ends it at once
                         break
                     # the feeder never ends: the next run starts at a new random point; cases, Try it rows and
@@ -220,7 +222,7 @@ class Runner:
         except Exception as exc:  # noqa: BLE001 - shown on the status, never swallowed
             log.exception("replay failed")
             final, err = "failed", f"{type(exc).__name__}: {exc}"[:400]
-        self.tryit.close_open("stopped: the stream ended before its case was investigated")
+        self.tryit.end_of_run("stopped: the stream ended before its case was investigated")
         with self.lock:
             self.state.update(state=final, error=err, finished_at=datetime.now(timezone.utc).isoformat())
 
