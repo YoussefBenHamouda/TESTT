@@ -8,10 +8,11 @@ from energymind_agent.case.proposal_builder import select_actions
 from test_builder import ALL_ALLOWED, POL, hy, names
 
 
-def sel(hyps, *, conf=0.99, sources=1, novel=None, basis="model_confirmed", disagrees=False, label="measurement_problem"):
+def sel(hyps, *, conf=0.99, sources=1, novel=None, basis="model_confirmed", disagrees=False, label="measurement_problem",
+        confirmed=False):
     return select_actions(label=label, confidence=conf, hyps=hyps, sources=sources, repeat_count=0, novel_regime=novel,
                           stop_reason=None, allowed=ALL_ALLOWED, channels=["p"], policy=POL, lead_basis=basis,
-                          model_disagrees=disagrees)
+                          model_disagrees=disagrees, model_confirmed=confirmed)
 
 
 def test_a_confirmed_frozen_meter_closes_without_a_person():
@@ -66,7 +67,8 @@ class _Res:
 
 
 def _confirmed_state():
-    return {"lead_basis": "model_confirmed", "model_suspect": "frozen_or_dropout",
+    return {"lead_basis": "model_confirmed", "model_confirmed": True, "model_suspect": "frozen_or_dropout",
+            "hyps": [{"kind": "frozen_or_dropout", "status": "supported"}],
             "proposal": {"evidence_ids": ["E-1"]}, "evidence": {"E-1": {}}}
 
 
@@ -88,4 +90,32 @@ def test_no_card_when_a_person_is_still_needed_or_nothing_was_confirmed():
     rec = lambda i, o: (_ for _ in ()).throw(AssertionError("no card expected"))   # noqa: E731
     assert card_from_a_confirming_check(_Engine(_confirmed_state()), rec, _Res(pending=["sha256:x"]), now) is None
     assert card_from_a_confirming_check(_Engine(_confirmed_state()), rec, _Res(state="awaiting_approval"), now) is None
-    assert card_from_a_confirming_check(_Engine({**_confirmed_state(), "lead_basis": "model_only"}), rec, _Res(), now) is None
+    unconfirmed = {**_confirmed_state(), "lead_basis": "model_only", "model_confirmed": False}
+    assert card_from_a_confirming_check(_Engine(unconfirmed), rec, _Res(), now) is None
+
+
+def test_a_scored_case_confirmed_by_its_check_closes_with_a_flag():
+    # final review: a violated law AND a confirming check is stronger evidence than a confirming check alone
+    plan = sel(hy("frozen_or_dropout:p=supported", "outage=eliminated"), basis="scored", confirmed=True)
+    assert names(plan) == ["flag_sample"] and plan.escalation_reason == "none"
+
+
+def _state(**kw):
+    return {**_confirmed_state(), **kw}
+
+
+def test_the_card_needs_the_suspect_to_be_the_one_measurement_cause_left():
+    from datetime import datetime, timezone
+    from energymind_agent.service.cards import card_from_a_confirming_check
+    now = datetime(2026, 11, 27, tzinfo=timezone.utc)
+    sent = []
+    rec = lambda i, o: sent.append(o) or {"ok": 1}                                    # noqa: E731
+    open_rival = _state(hyps=[{"kind": "frozen_or_dropout", "status": "supported"},
+                              {"kind": "sensor_drift", "status": "open"}])
+    assert card_from_a_confirming_check(_Engine(open_rival), rec, _Res(), now) is None
+    gone = _state(hyps=[{"kind": "frozen_or_dropout", "status": "eliminated"}])
+    assert card_from_a_confirming_check(_Engine(gone), rec, _Res(), now) is None
+    scored = _state(lead_basis="scored", model_confirmed=True,
+                    hyps=[{"kind": "frozen_or_dropout", "status": "supported"}, {"kind": "outage", "status": "eliminated"},
+                          {"kind": "demand_change", "status": "open"}])
+    assert card_from_a_confirming_check(_Engine(scored), rec, _Res(), now) == {"ok": 1} and sent

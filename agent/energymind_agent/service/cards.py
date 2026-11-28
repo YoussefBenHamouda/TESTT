@@ -14,7 +14,13 @@ def card_from_a_confirming_check(engine, record_outcome, res, now: datetime) -> 
     if res.state != "closed" or res.pending_approval_action_hashes:
         return None
     st = engine.snapshot(res.investigation_id) or {}
-    if st.get("lead_basis") != "model_confirmed" or not st.get("model_suspect") or not st.get("proposal"):
+    suspect = st.get("model_suspect")
+    if not st.get("model_confirmed") or not suspect or not st.get("proposal"):
+        return None
+    # "verified" only if the suspect still stands and is the one meter/data cause left (final review 2026-11-28)
+    alive = {h["kind"] for h in st.get("hyps") or [] if h.get("status") != "eliminated"}
+    rivals = {k for k in alive if k != suspect and c.HYPOTHESIS_FAMILY.get(k) == c.HYPOTHESIS_FAMILY.get(suspect)}
+    if suspect not in alive or rivals:
         return None
     evidence = list(st["proposal"].get("evidence_ids") or []) or sorted((st.get("evidence") or {}).keys())[:1]
     out = c.ReviewedOutcome(outcome_id=f"O-{secrets.token_hex(4)}", incident_id=res.incident_id,

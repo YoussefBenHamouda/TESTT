@@ -101,6 +101,7 @@ class Inquiry:
     simulations: list = field(default_factory=list)       # SimulationResult: hints, never sources        # budget_exhausted | deadline | tool_failure | None
     lead_basis: str = "scored"            # scored | physics_unscored | model_only | model_confirmed
     model_disagrees: bool = False         # the check that tests the model's suspect contradicted it (design 5.3)
+    model_confirmed: bool = False         # the check that tests the model's suspect confirmed it (any basis)
 
     @property
     def opened_by(self) -> str:
