@@ -27,3 +27,9 @@ def test_no_key_and_required_still_refuses(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEYS", raising=False)
     with pytest.raises(RuntimeError):
         build_llm(Settings(_env_file=None), FakeClock(NOW))
+
+
+def test_the_platform_speaks_english_by_default(monkeypatch):
+    # the jury reads English: case INC-...-0090 concluded in French because the default was "fr"
+    monkeypatch.delenv("EM_LANGUAGE", raising=False)
+    assert Settings(_env_file=None).language == "en"

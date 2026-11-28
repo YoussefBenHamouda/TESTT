@@ -67,3 +67,9 @@ def test_a_case_where_every_action_was_refused_was_handled_by_no_one():
             *_case("I-2", [("flag_sample", "allow")])]
     s = scorecard(rows, None)
     assert s["closed_by_agent"] == 1 and s["not_acted"] == 1 and s["to_a_person"]["total"] == 0
+
+
+def test_closures_on_the_weighing_are_counted():
+    rows = [*_case("I-1", [("flag_sample", "allow")]),
+            {"type": "outcome_reviewed", "incident_id": "I-1", "source": "weighed"}]
+    assert scorecard(rows, None)["closed_by_weighing"] == 1

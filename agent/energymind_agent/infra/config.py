@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     checkpoint_pool_max: int = 8              # PostgreSQL checkpoints: pooled connections, checked before use
     policy_path: str | None = None
     agent_config_path: str | None = None      # configs/agent.yaml by default (EM_AGENT_CONFIG_PATH)
-    language: str = "fr"
+    language: str = "en"                  # the jury reads English; "fr" and "ar" stay available (EM_LANGUAGE)
     execution_mode: str = "active"            # active | shadow (policy evaluated and logged, nothing executed)
     # teammate services (or their services): one URL each; the agent never runs on test doubles
     feeder_url: str | None = None             # checks, evidence, context, simulation, estimates

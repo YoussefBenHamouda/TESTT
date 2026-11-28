@@ -395,12 +395,15 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
         # what running the agent costs, measured from its audit (services benchmark.running_cost)
         rc = Path(os.environ.get("EM_RUNNING_COST") or RESULTS_DIR / "running_cost.json")
         running = json.loads(rc.read_text(encoding="utf-8")) if rc.exists() else None
+        # the weighing threshold, measured on held-out labelled events (services benchmark.belief_calibration)
+        bc = Path(os.environ.get("EM_BELIEF_CALIBRATION") or RESULTS_DIR / "belief_calibration.json")
+        belief_cal = {k: v for k, v in json.loads(bc.read_text(encoding="utf-8")).items() if k != "events"}             if bc.exists() else None
         if not path.exists():
             return {"available": False, "why": f"no evaluation at {path.name}: run agent/scripts/ml_impact_e2e.py",
-                    "detector": detector, "running": running}
+                    "detector": detector, "running": running, "belief_calibration": belief_cal}
         d = json.loads(path.read_text(encoding="utf-8"))
         return {"available": True, "summary": d.get("summary", {}), "rows": d.get("rows", {}), "detector": detector,
-                "running": running,
+                "running": running, "belief_calibration": belief_cal,
                 **{k: d.get(k) for k in ("from", "to", "dataset", "note")}}
 
     # ---------------- integrations ----------------

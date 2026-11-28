@@ -400,3 +400,20 @@ def test_the_platform_page_carries_the_new_panels(app_client):
     assert "Inspection (simulated)" in stage and "model_lead_tested" in stage and "Closed by the agent" in stage
     assert "scorecard" in get("/platform/js/results.js")
     assert "simulated inspection" in get("/platform/js/noosphere.js")
+
+
+def test_results_carry_the_weighing_calibration(app_client, tmp_path, monkeypatch):
+    cal = tmp_path / "belief_calibration.json"
+    cal.write_text(json.dumps({"close_min": 0.95, "limit": 0.1, "reason": "r", "held_out_events": 40,
+                               "by_threshold": {"0.95": {"closed": 8, "wrong": 0, "wrong_share": 0.0}},
+                               "events": [{"lead": "x", "truth": "y"}]}))
+    monkeypatch.setenv("EM_BELIEF_CALIBRATION", str(cal))
+    got = app_client.get("/v1/platform/results", headers=OPR).json()["belief_calibration"]
+    assert got["close_min"] == 0.95 and got["held_out_events"] == 40 and "events" not in got
+
+
+def test_the_case_page_shows_the_weighed_evidence(app_client):
+    stage = app_client.get("/platform/js/stage.js").text
+    assert "weighed" in stage and "belief_updated" in stage and "was among the causes the agent kept" \
+        in app_client.get("/platform/js/main.js").text
+    assert "belief_calibration" in app_client.get("/platform/js/results.js").text

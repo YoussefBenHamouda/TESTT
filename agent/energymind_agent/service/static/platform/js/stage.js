@@ -123,14 +123,22 @@ export function createStage(root, { onLook, onDecided }) {
           <b>${esc(insp.finding ? causeName(insp.finding) : "nothing wrong")}</b>${insp.finding ? (insp.confirmed ? ", which the agent had kept." : ", which the agent had ruled out or not considered.") : "."}</p>`
       : sent ? `<p class="note">Inspection (simulated): an inspector is on the way; the finding closes the case.</p>`
       : pending.length ? `<p class="note">Waiting for you: the agent could not settle it alone.</p>`
-      : res.state === "closed" ? `<p class="verdict-held">Closed by the agent: only reversible actions, no person needed.</p>` : "";
+      : p.weighed ? `<p class="verdict-held">Closed by the agent: ${esc(causeName(p.weighed.cause))} at ${Math.round(p.weighed.p * 100)} %
+          (threshold ${Math.round(p.weighed.close_min * 100)} %, estimates from measured checks); only the reversible flag ran.</p>`
+      : res.state === "closed" && (detail.executed || []).length ? `<p class="verdict-held">Closed by the agent: only reversible actions, no person needed.</p>`
+      : res.state === "closed" ? `<p class="note">Closed with no action run (every action was refused).</p>` : "";
+    // design 2026-11-28: the evidence weighed, the latest estimate per cause (belief_updated)
+    const wb = tr.filter((e) => e.type === "belief_updated").at(-1);
+    const bars = wb ? `<ul class="weigh">${(wb.top || []).map(([k, v]) => `<li><span class="weigh-name">${esc(k === "no_fault" ? "no fault" : causeName(k))}</span>
+        <span class="weigh-bar"><span style="width:${Math.round(v * 100)}%"></span></span><span class="num">${Math.round(v * 100)} %</span></li>`).join("")}</ul>
+        <p class="note">The evidence weighed: estimates from the measured outcomes of each check and law${p.weighed ? `; the agent closes alone at ${Math.round(p.weighed.close_min * 100)} %` : ""}.</p>` : "";
     return `<section class="story"><h2>How it was settled ${marker(3)}</h2><ol class="story-steps">
       ${lead ? `<li>The detector suspected <b>${esc(causeName(lead.suspect))}</b>; the ${esc(checkName(lead.check))} check
         <b>${lead.result === "confirmed" ? "confirmed it" : "contradicted it"}</b>.</li>` : ""}
       ${nudged ? `<li>The agent tried to conclude early and was sent back to run ${esc((nudged.checks || []).map(checkName).join(", "))}.</li>` : ""}
       ${out.length ? `<li>Ruled out by evidence: ${out.map((h) => `${esc(causeName(h.kind))} <span class="note">(${esc((h.contradicting_evidence_ids || []).slice(-1).join(""))})</span>`).join(", ")}.</li>`
         : `<li>Nothing could be ruled out with the checks available.</li>`}
-      </ol>${ending}</section>`;
+      </ol>${bars}${ending}</section>`;
   };
 
   const gateHtml = () => {

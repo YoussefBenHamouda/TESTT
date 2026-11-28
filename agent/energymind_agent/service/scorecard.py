@@ -12,6 +12,7 @@ def scorecard(rows: list[dict], evaluation: dict | None) -> dict:
     inspected: dict[str, bool] = {}
     tickets: set[str] = set()
     model = {"tested": 0, "confirmed": 0, "contradicted": 0}
+    weighed = 0
     for e in rows:
         t, inc = e.get("type"), e.get("incident_id")
         if t == "proposal":
@@ -24,6 +25,8 @@ def scorecard(rows: list[dict], evaluation: dict | None) -> dict:
             tickets.add(inc)
         elif t == "inspection_reported":
             inspected[inc] = bool(e.get("confirmed"))
+        elif t == "outcome_reviewed" and e.get("source") == "weighed":
+            weighed += 1
         elif t == "model_lead_tested":
             model["tested"] += 1
             model["confirmed" if e.get("result") == "confirmed" else "contradicted"] += 1
@@ -38,7 +41,7 @@ def scorecard(rows: list[dict], evaluation: dict | None) -> dict:
         else:
             not_acted += 1                   # every action refused (e.g. evidence too old after a restart)
     times = list(seconds.values())
-    return {"cases": len(cases), "closed_by_agent": closed, "not_acted": not_acted,
+    return {"cases": len(cases), "closed_by_agent": closed, "not_acted": not_acted, "closed_by_weighing": weighed,
             "to_a_person": {"total": sum(to_person.values()), "by_reason": to_person},
             "inspections": {"confirmed": sum(inspected.values()),
                             "contradicted": sum(1 for v in inspected.values() if not v),

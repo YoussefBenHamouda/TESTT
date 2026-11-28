@@ -152,7 +152,7 @@ async function pollScore() {
     const m = s.model || {}, i = s.inspections || {};
     line.innerHTML = [`<b>${esc(s.closed_by_agent)}</b> handled by the agent`, `<b>${esc(waiting)}</b> waiting for you`,
       m.tested ? `the model's suspect confirmed ${esc(m.confirmed)} of ${esc(m.tested)} times` : "",
-      (i.confirmed || i.contradicted || i.pending) ? `inspections (simulated): ${esc(i.confirmed)} confirmed the agent, ${esc(i.contradicted)} did not, ${esc(i.pending)} on the way` : ""]
+      (i.confirmed || i.contradicted || i.pending) ? `inspections (simulated): ${esc(i.confirmed)} was among the causes the agent kept, ${esc(i.contradicted)} did not, ${esc(i.pending)} on the way` : ""]
       .filter(Boolean).join(" · ");
   } catch { line.textContent = ""; }
   setTimeout(pollScore, 10000);

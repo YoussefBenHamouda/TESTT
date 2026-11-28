@@ -367,3 +367,10 @@ p.tag-you { display: block; padding: var(--s2) var(--s3); margin: var(--s3) 0; }
 .story-steps li { margin: 4px 0; }
 .tag-origin { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--human); border-radius: 2px;
   font-size: 11px; color: var(--human); }
+
+/* design 2026-11-28: the weighed evidence, one bar per cause */
+.weigh { list-style: none; margin: 8px 0 4px; padding: 0; }
+.weigh li { display: grid; grid-template-columns: minmax(0, 12em) 1fr 3.5em; gap: 8px; align-items: center; margin: 3px 0; }
+.weigh-bar { height: 8px; background: var(--rule, #ddd); border-radius: 2px; overflow: hidden; }
+.weigh-bar span { display: block; height: 100%; background: var(--probe); }
+.weigh .num { text-align: right; font-variant-numeric: tabular-nums; }

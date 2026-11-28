@@ -95,6 +95,34 @@ Every house is scored by the detector at every step of the feeder clock; its ver
 6. No model key, or the quota spent: the case ends "agent could not conclude", readings flagged and an inspection
    requested, the reason shown.
 
+## Weighing the evidence, and where the idea comes from
+
+Every case carries a probability per cause (shown on the case page as estimates): it starts from the detector's own
+per-cause probabilities and is updated by every check and law answer with how often that answer was measured under
+each cause in our studies on the dataset's labelled events (`agent/configs/check_power.yaml`, `law_power.yaml`). The
+agent is told which check would tell it the most. A meter or data fault that reaches the measured threshold closes
+alone with the reversible flag; everything else goes to a person. The threshold (0.99) was measured on events the
+detector never trained on: 21 of 191 held-out event rows would close alone and none names the wrong cause (a true
+wrong-closure rate below about 14 % at 95 % confidence); `results/agent/belief_calibration.json`.
+
+### Inspiration (for the pitch)
+
+- Sequential diagnosis by value of information: Kalagnanam and Henrion, *A Comparison of Decision Analysis and Expert
+  Rules for Sequential Diagnosis*, https://arxiv.org/pdf/1304.2362
+- Information-value fault diagnosis of a train door system, https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7412218/
+- Multistage decision optimisation for aircraft preflight dispatch (test sequencing and stopping),
+  https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7209814
+- Dayanik, Goulding and Poor, *Bayesian sequential change diagnosis*, https://arxiv.org/pdf/0710.4847
+- Wahl and Sheppard, extracting decision trees from diagnostic Bayesian networks (stopping criteria),
+  https://www.cs.montana.edu/sheppard/pubs/phm-2010.pdf
+- Diagnosing root causes of anomalous AMI (smart-meter) information, routing by likelihood to automation or review,
+  https://patents.google.com/patent/US11067618
+- Analysis of smart meter data based on frequency content (confidence-gated human review),
+  https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/10690512
+- Actionable alerting and diagnostics for water metering (human-in-the-loop learning),
+  https://patents.google.com/patent/US11803778
+- A review of smart meter data analytics, https://arxiv.org/pdf/1802.04117
+
 ## Tests
 
 ```powershell

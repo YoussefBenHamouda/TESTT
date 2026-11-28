@@ -115,15 +115,27 @@ function scorecardSection(s) {
     <p class="note">Measured on this platform's own cases since it started, from the audit trail.</p>
     <dl class="kv">
       <dt>Cases</dt><dd>${esc(s.cases)}</dd>
-      <dt>Handled by the agent alone</dt><dd>${esc(s.closed_by_agent)}</dd>
+      <dt>Handled by the agent alone</dt><dd>${esc(s.closed_by_agent)}${s.closed_by_weighing ? ` (${esc(s.closed_by_weighing)} on the weighed evidence)` : ""}</dd>
       <dt>Not acted on</dt><dd>${esc(s.not_acted ?? 0)} <span class="note">(every action refused, e.g. evidence too old when a case resumed after a restart)</span></dd>
       <dt>Sent to a person</dt><dd>${esc(s.to_a_person?.total ?? 0)}${reasons ? ` (${reasons})` : ""}</dd>
       <dt>The model's suspect, tested</dt><dd>${esc(s.model?.confirmed ?? 0)} confirmed, ${esc(s.model?.contradicted ?? 0)} contradicted</dd>
-      <dt>Inspections (simulated)</dt><dd>${esc(s.inspections?.confirmed ?? 0)} confirmed the agent, ${esc(s.inspections?.contradicted ?? 0)} did not, ${esc(s.inspections?.pending ?? 0)} on the way</dd>
+      <dt>Inspections (simulated)</dt><dd>${esc(s.inspections?.confirmed ?? 0)} found a cause the agent kept, ${esc(s.inspections?.contradicted ?? 0)} did not, ${esc(s.inspections?.pending ?? 0)} on the way</dd>
       <dt>Median time to a decision</dt><dd>${s.seconds_to_decision?.median == null ? "none yet" : `${esc(Math.round(s.seconds_to_decision.median))} s`}</dd>
       <dt>The agent's own closures, checked after the fact</dt><dd>${ev ? `${esc(ev.correct)} right, ${esc(ev.wrong)} wrong, ${esc(ev.unknown)} unknown, of ${esc(ev.closed_by_agent)}`
         : esc(s.evaluation_why || "not available")}</dd>
     </dl></section>`;
+}
+
+// design 2026-11-28: the weighing threshold, measured on events the detector never trained on
+function belief_calibrationSection(b) {
+  if (!b) return "";
+  const t = b.by_threshold?.[String(b.close_min)];
+  return `<section class="sheet"><h2>When the agent may close a case alone</h2>
+    <p>${b.close_min >= 1 ? `Not yet: ${esc(b.reason)}. Every case goes to a person, with its weighed evidence.`
+      : `At ${Math.round(b.close_min * 100)} % for one meter or data fault: on ${esc(b.held_out_events)} held-out events,
+         ${esc(t?.closed ?? 0)} would close alone and ${esc(t?.wrong ?? 0)} of them name the wrong cause (limit ${Math.round(b.limit * 100)} %).`}</p>
+    <p class="note">Measured on the dataset's labelled events of blocks the detector never trained on; only the reversible flag
+      ever runs on such a closure.</p></section>`;
 }
 
 export async function render(node) {
@@ -148,7 +160,7 @@ export async function render(node) {
   const byType = Object.entries(all.by_truth || {}).sort((a, b) => b[1].n - a[1].n);
   node.innerHTML = `
     <h1>Results, measured</h1>
-    ${scorecardSection(score)}
+    ${scorecardSection(score)}${belief_calibrationSection(r.belief_calibration)}
     <p class="standfirst">What the detector and the agent did on data with known answers. The answers were opened only
       after each run, to score it.</p>
 
