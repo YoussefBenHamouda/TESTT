@@ -90,6 +90,12 @@ class CsvPerNodeSource:
 
     def raw(self, node: str) -> pd.DataFrame:
         raw = read_timed_csv(self.dir / f"{node}.csv", self.cfg, self.opened)
+        refs = self.cfg["layout"].get("references_dir")
+        if refs and (self.root / refs / f"{node}.csv").exists():
+            # v4's reference readings of the house (a second, check meter; a roof sensor on PV houses): other
+            # instruments at the same place, read on the meter's own timestamps (a missing step stays NaN)
+            ref = read_timed_csv(self.root / refs / f"{node}.csv", self.cfg, self.opened)
+            raw = raw.join(ref[[c for c in ref.columns if c not in raw.columns]], how="left")
         store = overlay_store(self.cfg)       # a visitor's injected fault, when one touches this house (data/overlay.py)
         return store.apply(node, raw) if store else raw
 

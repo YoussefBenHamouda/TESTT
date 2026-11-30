@@ -15,6 +15,12 @@ layout:
 replay:
   anchor: "2018-02-12T00:00:00+01:00"
   live_range: {from: "2018-02-12T00:00", to: "2018-02-26T00:00"}    # v4 test block 3: data the model never trained on
+channels:
+  map:                      # added to v3's map: the house's reference readings (layout.references_dir)
+    # the check meter's energy per 15-min step (kWh) as its mean power (W), beside the main meter's p
+    meter2:       {column: check_meter_energy_kwh, channel: meter2, phase: total, unit: W, scale: 4000}
+    irradiance:   {column: irradiance_w_m2, channel: irradiance, phase: total, unit: "1", kind: instantaneous}
+    module_temp:  {column: module_temp_c, channel: module_temp, phase: total, unit: "1", kind: instantaneous}
 calibration:
   dir: data/work/calibration-v4
   trim_mad_k: null

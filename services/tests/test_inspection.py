@@ -75,3 +75,25 @@ def test_evaluation_returns_aggregates_only():
     out = make(labels=labels, closed=closed).evaluation()
     assert out == {"closed_by_agent": 2, "correct": 1, "wrong": 1, "unknown": 0}
     assert "INC-1" not in str(out) and "house_07" not in str(out)
+
+
+def test_a_hard_negative_is_reported_as_no_fault_with_what_it_was():
+    hn = [{"house_id": "house_07", "kind": "hn_cloud_passage", "start": "2018-02-13T11:00+01:00",
+           "end": "2018-02-13T12:00+01:00"}]
+    sent = []
+    old = {"ticket_id": "INSP-1", "incident_id": "INC-1", "node_id": "house_07",
+           "created_at": (NOW - timedelta(seconds=200)).isoformat()}
+    ins = make(labels=[], tickets=[old], sent=sent)
+    ins.hard_negatives = _labels(hn)
+    assert ins.truth("INC-1", "house_07")["no_fault"] is True
+    assert ins.tick() == 1
+    assert sent == [("INSP-1", {"finding": None, "source": "dataset", "simulated": True,
+                                "detail": "no fault: cloud passage (normal behaviour)"})]
+
+
+def test_closing_a_hard_negative_as_a_fault_is_a_wrong_closure():
+    hn = [{"house_id": "house_07", "kind": "hn_meter_exchange", "start": "2018-02-13T11:00+01:00",
+           "end": "2018-02-13T12:00+01:00"}]
+    ins = make(labels=[], closed=[{"incident_id": "INC-1", "node_id": "house_07", "verified_cause": "frozen_or_dropout"}])
+    ins.hard_negatives = _labels(hn)
+    assert ins.evaluation() == {"closed_by_agent": 1, "correct": 0, "wrong": 1, "unknown": 0}

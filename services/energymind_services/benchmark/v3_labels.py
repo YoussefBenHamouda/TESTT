@@ -45,6 +45,25 @@ def v3_events(cfg: dict, after: pd.Timestamp | None) -> list[dict]:
     return out
 
 
+def hard_negative_windows(cfg: dict, after: pd.Timestamp | None) -> list[dict]:
+    """v4's hard negatives (2_labels/hard_negatives.csv; none on v3): normal events made to look like faults, one row
+    per (event, house), as v3_events gives them, with `kind` (hn_cloud_passage, ...) and `mimics`."""
+    p = _dir(cfg) / "hard_negatives.csv"
+    if not p.exists():
+        return []
+    tz = cfg["grid"]["timezone"]
+    out = []
+    for r in pd.read_csv(p).itertuples():
+        start = pd.Timestamp(r.start).tz_localize(tz)
+        if after is not None and start < after:
+            continue
+        end = pd.Timestamp(r.end).tz_localize(tz) - STEP
+        for h in str(r.houses).split(";"):
+            out.append({"event_id": int(r.event_id), "kind": r.label, "mimics": str(r.mimics), "house_id": h,
+                        "start": start, "end": end, "split": r.split, "block": int(r.block)})
+    return out
+
+
 def read_v3_labels(cfg: dict, splits=SPLITS) -> pd.DataFrame:
     """Every labelled (step, house, type): timestamp (naive), house_id, is_anomaly = 1, anomaly_type, event_id. A step
     with two types gives two rows; v3 numbers them event_id_1 / event_id_2 in its type-column order."""
@@ -60,4 +79,4 @@ def read_v3_labels(cfg: dict, splits=SPLITS) -> pd.DataFrame:
     return pd.DataFrame(parts, columns=["timestamp", "house_id", "anomaly_type", "event_id"]).assign(is_anomaly=1)
 
 
-__all__ = ["V3_SUBTYPE", "read_v3_labels", "v3_events"]
+__all__ = ["V3_SUBTYPE", "hard_negative_windows", "read_v3_labels", "v3_events"]

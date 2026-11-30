@@ -7,6 +7,7 @@ that never decide on real data. Rerun after every check-power study; the file's 
 from __future__ import annotations
 
 import json
+import os
 from collections import defaultdict
 from pathlib import Path
 
@@ -15,9 +16,10 @@ import yaml
 from energymind_agent.infra.paths import SERVICES_RESULTS_DIR
 
 AGENT = Path(__file__).resolve().parents[1]
-# eliminations are audited against v3's labelled events only (v3 spec 5.4); the planner's definite rates rank checks
-# (no authority) and fall back to our generator study for a check no v3 cell is meant for
-SRC = SERVICES_RESULTS_DIR / "check_power_v3.json"
+# eliminations are audited against the platform source's labelled events only (v4 since 2026-11-30, v3 spec 5.4;
+# EM_POWER_STUDY=v3 imports v3's); the planner's definite rates rank checks (no authority) and fall back to our
+# generator study for a check no cell of the source is meant for
+SRC = SERVICES_RESULTS_DIR / f"check_power_{os.environ.get('EM_POWER_STUDY', 'v4')}.json"
 RATES_FALLBACK = SERVICES_RESULTS_DIR / "check_power.json"
 OUT = AGENT / "configs" / "check_power.yaml"
 

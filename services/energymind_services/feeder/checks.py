@@ -279,6 +279,27 @@ def stat_noise(ctx: Ctx) -> dict | None:
     return {"stat": max(ratios), "own": min(base_rel), "meters": [], "observed": max(ratios)}
 
 
+def stat_check_meter(ctx: Ctx) -> dict | None:
+    """The house's second, independent meter (v4's check meter, channel meter2) against its main meter, step by step:
+    the median absolute difference over the window, relative to the second meter's level (floored, so a house at rest
+    does not divide by almost nothing). A main meter that is silent while the second one reads is a full disagreement.
+    A real grid event moves both meters; a fault of the main meter (frozen, dropout, drift, bias, tampering, replay)
+    moves only the main one. Not evaluated where the house has no second meter."""
+    w = ctx.w()
+    if "meter2" not in w.columns or len(w) < ctx.params["min_samples"]:
+        return None
+    m2, p = w["meter2"], w["p"]
+    if m2.notna().mean() < 0.5:
+        return None
+    own = _rel_change(p, ctx.b()["p"])
+    if p.notna().mean() < 0.5:
+        return {"stat": 1.0, "own": 1.0, "meters": [], "observed": 1.0}
+    both = p.notna() & m2.notna()
+    scale = max(float(m2[both].abs().mean()), float(ctx.params["check_meter_floor_w"]))
+    stat = float((p[both] - m2[both]).abs().median()) / scale
+    return {"stat": stat, "own": own, "meters": [], "observed": stat}
+
+
 STATS = {
     "neighbour_voltage_consistency": stat_neighbour_voltage,
     "upstream_voltage_consistency": stat_upstream_voltage,
@@ -289,6 +310,7 @@ STATS = {
     "frozen_run": stat_frozen,
     "replay_match": stat_replay,
     "noise_level": stat_noise,
+    "check_meter_agreement": stat_check_meter,
 }
 
 
@@ -306,6 +328,8 @@ def decide(check: str, st: dict | None, calib: dict, ctx: Ctx) -> CheckOutcome:
     lineage = [me] + [f"meter:{m}" for m in st.get("meters", [])]
     if check in ("upstream_voltage_consistency", "feeder_power_balance"):
         lineage.append(f"meter:{ctx.data.upstream_meter_id}")
+    if check == "check_meter_agreement":
+        lineage.append(f"check_meter:{ctx.node}")          # another instrument than the suspect meter
     t = _thr(calib, check, ctx.node) if check in calib["thresholds"] else 0.0
 
     def out(o, supported=True, note=""):
@@ -361,6 +385,9 @@ def decide(check: str, st: dict | None, calib: dict, ctx: Ctx) -> CheckOutcome:
         return o
     if check == "replay_match":
         return out("replay_confirmed") if st["stat"] < t else out("no_replay")
+    if check == "check_meter_agreement":
+        # agreement says the reading is what another instrument saw, only for a deviation the check could have seen
+        return out("meters_disagree") if st["stat"] > t else gated_normal("meters_agree", st["own"])
     if check == "noise_level":
         if st["stat"] > t:
             return out("noise_high")

@@ -108,3 +108,45 @@ def test_each_source_names_its_own_detector(monkeypatch):
             assert runtime_config()["plugin"]["dir"].endswith(bundle), cfg
         finally:
             load_dataset_config.cache_clear()
+
+
+def test_hard_negatives_read_as_windows_on_their_houses(tmp_path):
+    from energymind_services.benchmark.v3_labels import hard_negative_windows
+    data, clean = _fake(tmp_path)
+    cfg = _cfg(tmp_path)
+    v4_setup.setup(data, clean, cfg)
+    hn = hard_negative_windows(cfg, None)
+    assert [(h["kind"], h["house_id"], h["mimics"]) for h in hn] == [("hn_cloud_passage", "house_02",
+                                                                      "pv_partial_shading")]
+    assert hn[0]["end"] == pd.Timestamp("2018-01-01 01:45:00", tz=cfg["grid"]["timezone"])
+    assert hard_negative_windows(cfg, pd.Timestamp("2018-01-02", tz=cfg["grid"]["timezone"])) == []
+
+
+def test_a_pv_house_keeps_its_measured_series_as_its_clean_view(tmp_path):
+    data, clean = _fake(tmp_path)
+    cfg = _cfg(tmp_path)
+    dest = v4_setup.setup(data, clean, cfg)
+    c02 = pd.read_csv(dest / "3_clean_data_without_anomalies" / "houses" / "house_02.csv")
+    assert "P_PV_W" not in c02.columns and list(c02.columns) == ["timestamp", "U_1", "P_TOT"]   # the measured file
+    c01 = pd.read_csv(dest / "3_clean_data_without_anomalies" / "houses" / "house_01.csv")
+    assert "P_PV_W" in c01.columns                                                            # the clean folder's
+
+
+def test_unclean_spans_cover_pv_faults_and_grid_events_only():
+    from energymind_services.data.unclean import UncleanSpans
+    from energymind_services.data.v4_setup import unclean_windows
+    ev = pd.DataFrame([
+        {"event_id": 1, "houses": "house_02", "category": "sensor_problem", "start": "2018-03-01 10:00", "end": "2018-03-01 12:00"},
+        {"event_id": 2, "houses": "house_05", "category": "sensor_problem", "start": "2018-04-01 10:00", "end": "2018-04-01 12:00"},
+        {"event_id": 3, "houses": "house_05;house_06", "category": "real_grid_event", "start": "2018-05-01 10:00",
+         "end": "2018-05-01 11:00"}])
+    u = unclean_windows(ev, {"house_02"})
+    assert list(u["event_id"]) == [1, 3]
+    tz = "Europe/Berlin"
+    sp = UncleanSpans(pd.DatetimeIndex(u["start"]).tz_localize(tz).tz_convert("UTC").tz_localize(None).to_numpy("datetime64[ns]"),
+                      pd.DatetimeIndex(u["end"]).tz_localize(tz).tz_convert("UTC").tz_localize(None).to_numpy("datetime64[ns]"))
+    t = lambda s: pd.Timestamp(s, tz=tz)                                        # noqa: E731
+    assert sp.overlaps(t("2018-03-01 11:00"), t("2018-03-01 11:45"))
+    assert sp.overlaps(t("2018-02-28 12:00"), t("2018-02-28 13:00"))            # inside the day before (baseline)
+    assert not sp.overlaps(t("2018-04-01 10:00"), t("2018-04-01 12:00"))        # a grid-only house's sensor fault
+    assert not sp.overlaps(t("2018-03-01 13:30"), t("2018-03-01 14:00"))

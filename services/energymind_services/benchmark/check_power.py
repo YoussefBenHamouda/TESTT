@@ -41,6 +41,11 @@ EXPECTED = {
     "replay_match": {"replay": "replay_confirmed", "delay": "replay_confirmed", "bias:p": "no_replay",
                      "demand_step": "no_replay"},
     "noise_level": {"noise": "noise_high", "bias:p": "noise_normal", "demand_step": "noise_normal"},
+    # v4's second meter: a fault of the main meter moves it alone, a real event moves both
+    "check_meter_agreement": {"frozen": "meters_disagree", "dropout": "meters_disagree", "falsified": "meters_disagree",
+                              "replay": "meters_disagree", "drift:p": "meters_disagree", "bias:p": "meters_disagree",
+                              "outage": "meters_agree", "voltage_sag": "meters_agree", "bias:v": "meters_agree",
+                              "demand_step": "meters_agree"},
 }
 
 
@@ -135,7 +140,7 @@ def run_labelled(clean_windows: int, seed: int, window_steps: int = 8, limit: in
 
     from ..detector.v3_verdict import TYPES
     from .injected_study import CELLS
-    from .v3_labels import V3_SUBTYPE, read_v3_labels, v3_events
+    from .v3_labels import V3_SUBTYPE, hard_negative_windows, read_v3_labels, v3_events
     cfg = load_dataset_config()
     data = FeederData.load(cfg)
     topo = build_topology(data)
@@ -161,6 +166,17 @@ def run_labelled(clean_windows: int, seed: int, window_steps: int = 8, limit: in
                 s["definite"] += 1
                 s["correct"] += int(o.outcome == exp[sub])
                 s["false_normal"] += int(o.outcome != exp[sub] and o.outcome.endswith(FALSE_NORMAL))
+    # v4's hard negatives: normal events made to look like faults, what a flagged window with no fault looks like.
+    # They count in the clean cells beside the random windows (the agent must answer them as no fault).
+    hard = hard_negative_windows(cfg, after)[:limit]
+    for h in hard:
+        end = min(h["end"] + step, h["start"] + window_steps * step)
+        for ch in ("v", "p"):
+            for check in EXPECTED:
+                o = run_check(check, Ctx(data, topo, h["house_id"], h["start"], end, [ch]), calib)
+                s = stats[(check, f"none:{ch}")]
+                s["n"] += 1
+                s["outcomes"][o.outcome] += 1
     labels = read_v3_labels(cfg)
     flagged = set(zip(labels["house_id"], pd.to_datetime(labels["timestamp"]).dt.tz_localize(tz)))
     rng = np.random.default_rng(seed)
@@ -189,10 +205,17 @@ def run_labelled(clean_windows: int, seed: int, window_steps: int = 8, limit: in
                      "accuracy_when_definite": round(s["correct"] / s["definite"], 3) if s["definite"] else None,
                      "false_normal": s["false_normal"], "outcomes": dict(s["outcomes"])})
     return {"source": "v3", "dataset": cfg["name"], "calibration": calib["version"], "per_cell": "events",
-            "events": len(evs), "seed": seed, "clean_windows": clean_windows, "after": after.isoformat(),
+            "events": len(evs), "seed": seed, "clean_windows": clean_windows, "hard_negative_windows": len(hard),
+            "after": after.isoformat(),
             "note": f"real checks on the labelled events of {cfg['name']} (the teammate's injected readings as "
-                    "measured), after the threshold-learning slice; clean windows have no labelled row",
+                    "measured), after the threshold-learning slice; clean windows have no labelled row; the clean "
+                    "cells also hold the dataset's hard negatives (normal events made to look like faults), if any",
             "rows": rows}
+
+
+def study_file(prefix: str, cfg: dict) -> str:
+    """<prefix>_v3.json / <prefix>_v4.json, after the dataset's name: each source keeps its own study."""
+    return f"{prefix}_{cfg['name'].removeprefix('dataset-')}.json"
 
 
 def main() -> None:
@@ -204,7 +227,7 @@ def main() -> None:
                     help="v3: the teammate's labelled events instead of our generator")
     a = ap.parse_args()
     report = run_labelled(a.clean_windows, a.seed) if a.labels == "v3" else run(a.per_cell, a.seed, a.clean_windows)
-    out = RESULTS_DIR / ("check_power_v3.json" if a.labels == "v3" else "check_power.json")
+    out = RESULTS_DIR / (study_file("check_power", load_dataset_config()) if a.labels == "v3" else "check_power.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=1), encoding="utf-8")
     for r in report["rows"]:

@@ -11,7 +11,7 @@ export const FAMILIES = [
 ];
 
 const CHANNEL = { v: "voltage", p: "active power", q: "reactive power", i: "current", s: "apparent power",
-  pv: "solar output", soc: "battery charge" };
+  pv: "solar output", soc: "battery charge", meter2: "second meter", irradiance: "roof irradiance sensor" };
 
 export function causeName(name) {
   const [kind, channel] = String(name).split(":");
@@ -36,7 +36,7 @@ const CHECKS = {
   neighbour_voltage_consistency: "neighbours' voltage", upstream_voltage_consistency: "transformer voltage",
   feeder_power_balance: "feeder power balance", neighbour_pv_consistency: "neighbours' solar",
   load_context: "load pattern", phase_balance: "phase balance", frozen_run: "frozen register",
-  replay_match: "replayed values", noise_level: "noise level",
+  replay_match: "replayed values", noise_level: "noise level", check_meter_agreement: "second meter",
 };
 export const checkName = (id) => CHECKS[id] || String(id).replaceAll("_", " ");
 

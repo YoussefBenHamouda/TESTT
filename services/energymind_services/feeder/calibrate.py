@@ -14,6 +14,7 @@ import pandas as pd
 
 from ..data.feeder_data import ChannelUnavailable, FeederData
 from ..settings import calibration_dir, load_dataset_config, load_yaml
+from ..data.unclean import UncleanSpans
 from .checks import STATS, Ctx
 from .topology import Topology
 
@@ -44,10 +45,13 @@ def fit_calibration(data: FeederData, topo: Topology, cfg: dict) -> dict:
     lo_idx, hi_idx = hist + params["baseline_steps"] + 1, int(len(index) * cfg["train_fraction"]) - 13
     values: dict[str, dict[str, list]] = {k: {} for k in STATS}
     frozen_runs: dict[str, list[int]] = {}
+    unclean = UncleanSpans.of(data.cfg)          # v4: spans of the clean view that are not clean, never sampled
     for node in data.nodes:
         for _ in range(cfg["windows_per_house"]):
             a = int(rng.integers(lo_idx, hi_idx))
             n = int(rng.integers(cfg["window_steps"][0], cfg["window_steps"][1] + 1))
+            if unclean.overlaps(index[a], index[a] + n * step):
+                continue
             ctx = Ctx(data, topo, node, index[a], index[a] + n * step, ["v", "p"], dict(params))
             for check, fn in STATS.items():
                 if check == "load_context":

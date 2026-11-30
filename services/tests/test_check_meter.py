@@ -1,0 +1,62 @@
+"""check_meter_agreement (v4 plan Task 4): the house's second, independent meter against its main meter. A real grid
+event moves both; a fault of the main meter moves only the main one."""
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+
+from energymind_services.feeder.checks import decide, stat_check_meter
+
+T = pd.date_range("2018-02-12 10:00", periods=8, freq="15min", tz="Europe/Berlin")
+PARAMS = {"min_samples": 3, "check_meter_floor_w": 200}
+CALIB = {"gate_factor": 2.0, "thresholds": {"check_meter_agreement": {"*": 0.05}}}
+
+
+def ctx(p, meter2, base_p=None):
+    w = pd.DataFrame({"p": p, "meter2": meter2}, index=T)
+    b = pd.DataFrame({"p": base_p if base_p is not None else [500.0] * 8, "meter2": [500.0] * 8}, index=T)
+    return SimpleNamespace(w=lambda: w, b=lambda: b, params=PARAMS, node="house_05", channels=["p"],
+                           data=SimpleNamespace(upstream_meter_id="TR-1"))
+
+
+def run(c):
+    return decide("check_meter_agreement", stat_check_meter(c), CALIB, c)
+
+
+def test_a_main_meter_reporting_less_than_the_second_one_disagrees():
+    real = np.array([900.0, 950, 1000, 980, 1020, 990, 960, 1010])
+    o = run(ctx(real * 0.6, real))
+    assert o.outcome == "meters_disagree" and o.supported and "check_meter:house_05" in o.lineage
+
+
+def test_a_real_change_seen_by_both_meters_agrees():
+    real = np.array([1500.0, 1520, 1480, 1510, 1490, 1500, 1530, 1470])
+    o = run(ctx(real + np.random.default_rng(1).normal(0, 5, 8), real))
+    assert o.outcome == "meters_agree" and o.supported
+
+
+def test_agreement_on_a_change_too_small_to_see_is_not_claimed():
+    real = np.array([505.0, 498, 502, 500, 501, 499, 503, 500])          # the house barely moved
+    o = run(ctx(real, real))
+    assert o.outcome == "unsupported" and not o.supported
+
+
+def test_a_silent_main_meter_while_the_second_reads_disagrees():
+    o = run(ctx([np.nan] * 8, [800.0] * 8))
+    assert o.outcome == "meters_disagree"
+
+
+def test_a_frozen_main_meter_disagrees_with_a_moving_second_one():
+    real = np.array([400.0, 900, 1500, 700, 300, 1200, 800, 600])
+    o = run(ctx([700.0] * 8, real))
+    assert o.outcome == "meters_disagree"
+
+
+def test_no_second_meter_cannot_be_evaluated():
+    c = ctx([500.0] * 8, [np.nan] * 8)
+    assert stat_check_meter(c) is None and run(c).outcome == "unsupported"
+    w = pd.DataFrame({"p": [500.0] * 8}, index=T)
+    c2 = SimpleNamespace(w=lambda: w, b=lambda: w, params=PARAMS)
+    assert stat_check_meter(c2) is None

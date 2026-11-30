@@ -6,7 +6,7 @@
 # - only evidence from an INDEPENDENT meter may eliminate a cause of another family;
 # - a local check may only separate causes of its own home_family, except effects flagged `exception`;
 # - `requires` = an earlier outcome that must have been observed; `channels` = suspect channels it applies to.
-name: reasoning-9
+name: reasoning-10
 
 # ADR-6 for checks AND laws: an outcome may rule a cause out only if the power study observed that cause at least this
 # many times under the check/law and never saw the outcome under it (tests/test_check_eliminations.py enforces it for
@@ -118,6 +118,16 @@ checks:
       noise_high: {supports: [sensor_noise]}
       # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: sensor_noise
       noise_normal: {eliminates: [sensor_noise], except: [sensor_noise]}
+  check_meter_agreement:
+    # v4 (2026-11-30): the house's second, independent meter against its main meter. A fault of the main meter moves
+    # it alone; a real event moves both. Another instrument than the suspect: independent evidence.
+    lineage: independent
+    channels: power
+    effects:
+      meters_disagree: {supports: [frozen_or_dropout, delay_or_replay, falsified_reporting, sensor_drift, sensor_bias,
+                                   sensor_scale, sensor_noise], channels: power}
+      meters_agree: {supports: [demand_change, benign_new_load, benign_pv_ramp, outage, grid_voltage_event,
+                                transformer_overload], channels: power}
 
 # Causes considered for the affected channels, independent of the detector's label (rule 0: a label rules nothing out).
 default_hypotheses:

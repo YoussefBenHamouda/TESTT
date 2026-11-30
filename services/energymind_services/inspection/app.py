@@ -47,11 +47,13 @@ class Inspector:
                  labels: Callable[[], list[dict]], open_tickets: Callable[[], list[dict]],
                  report: Callable[[str, dict], object], closed_by_agent: Callable[[], list[dict]],
                  fault_to_cause: dict[str, str] | None = None, delay_s: float = 90,
+                 hard_negatives: Callable[[], list[dict]] | None = None,
                  now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
         self.case_of, self.injections, self.labels = case_of, injections, labels
         self.open_tickets, self.report, self.closed_by_agent = open_tickets, report, closed_by_agent
         self.fault_to_cause = fault_to_cause or FAULT_TO_CAUSE
         self.delay_s, self.now = float(delay_s), now
+        self.hard_negatives: Callable[[], list[dict]] = hard_negatives or (lambda: [])
         self.done: set[str] = set()
 
     def truth(self, incident_id: str, house: str) -> dict:
@@ -66,6 +68,13 @@ class Inspector:
         a, b = _ts(case["data_start"]), _ts(case["data_end"])
         hit = next((e for e in self.labels() if e["house_id"] == house and e["start"] < b and e["end"] >= a), None)
         if hit is None:
+            # v4: a hard negative (a normal event made to look like a fault) is no fault, and the inspector says what
+            hn = next((e for e in self.hard_negatives() if e["house_id"] == house and e["start"] < b and e["end"] >= a),
+                      None)
+            if hn is not None:
+                what = str(hn["kind"]).removeprefix("hn_").replace("_", " ")
+                return {"finding": None, "source": "dataset", "detail": f"no fault: {what} (normal behaviour)",
+                        "no_fault": True}
             return {"finding": None, "source": "dataset", "detail": "nothing found"}
         return {"finding": self.fault_to_cause.get(hit["type"]), "source": "dataset",
                 "detail": hit["type"].replace("_", " ")}
@@ -79,7 +88,8 @@ class Inspector:
             age = (self.now() - datetime.fromisoformat(t["created_at"])).total_seconds()
             if age < self.delay_s:
                 continue
-            self.report(t["ticket_id"], {**self.truth(t["incident_id"], t["node_id"]), "simulated": True})
+            found = {k: v for k, v in self.truth(t["incident_id"], t["node_id"]).items() if k != "no_fault"}
+            self.report(t["ticket_id"], {**found, "simulated": True})
             self.done.add(t["ticket_id"])
             n += 1
         return n
@@ -89,8 +99,10 @@ class Inspector:
         out = {"closed_by_agent": 0, "correct": 0, "wrong": 0, "unknown": 0}
         for c in self.closed_by_agent():
             out["closed_by_agent"] += 1
-            found = self.truth(c["incident_id"], c["node_id"])["finding"]
-            out["unknown" if found is None else "correct" if found == c["verified_cause"] else "wrong"] += 1
+            t = self.truth(c["incident_id"], c["node_id"])
+            found = t["finding"]
+            out["wrong" if t.get("no_fault") else "unknown" if found is None
+                else "correct" if found == c["verified_cause"] else "wrong"] += 1
         return out
 
 
@@ -113,7 +125,14 @@ def _http_inspector(settings: dict) -> Inspector:
             cache["labels"] = v3_events(load_dataset_config(), None)     # the source the stack serves (v3 or v4)
         return cache["labels"]
 
-    return Inspector(
+    def hard_negatives():
+        if "hard" not in cache:
+            from ..benchmark.v3_labels import hard_negative_windows
+            from ..settings import load_dataset_config
+            cache["hard"] = hard_negative_windows(load_dataset_config(), None)
+        return cache["hard"]
+
+    return Inspector(hard_negatives=hard_negatives,
         case_of=lambda inc: get(f"{replay}/v1/replay/cases/{inc}", admin),
         injections=lambda: get(f"{replay}/v1/replay/injections", admin, []),
         labels=labels,

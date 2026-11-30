@@ -1,4 +1,4 @@
-# How the nine checks are calibrated. NO threshold is written here: every threshold is a quantile of the check's own
+# How the checks are calibrated. NO threshold is written here: every threshold is a quantile of the check's own
 # statistic on CLEAN windows of the training slice (report 6.2: first 60 % of the year). Only the target false-positive
 # rate, the power gate and the design sizes of the checks are chosen.
 name: checks-calibration-1
@@ -26,3 +26,4 @@ params:
   daylight_pv_w: 100
   pv_typical_days: 7
   min_current_a: 0.5
+  check_meter_floor_w: 200     # check_meter_agreement: a house at rest is compared on at least 200 W (v4)

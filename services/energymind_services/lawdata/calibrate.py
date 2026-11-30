@@ -22,6 +22,7 @@ from energymind_physics import load_law_params
 from energymind_physics.engine import evaluate_stats
 from energymind_physics.laws import ONE_SIDED, RATING_LAWS, Stat, Window
 
+from ..data.unclean import UncleanSpans
 from ..settings import calibration_dir, load_dataset_config
 from .adapters import DatasetSeriesSource, SimbenchContextSource
 
@@ -56,7 +57,7 @@ def _tol(values: list[float], one_sided: bool, p: dict) -> dict | None:
             "half_width": round(max(center - lo, hi - center), 6), "n": int(len(x))}
 
 
-def learn_tolerances_from(contexts: dict, source, start, end, step, p: dict) -> dict:
+def learn_tolerances_from(contexts: dict, source, start, end, step, p: dict, unclean=None) -> dict:
     """Any topology: `contexts` = {node: NodeContext} (one snapshot), `source.series(meters, start, end)` = the
     measurement store (HTTP or local), [start, end) = the CLEAN history to learn on, `step` = the meters' cadence."""
     rng = np.random.default_rng(p["seed"])
@@ -70,6 +71,8 @@ def learn_tolerances_from(contexts: dict, source, start, end, step, p: dict) -> 
         for pos in rng.integers(lo, hi, size=p["windows_per_node"]):
             w = Window(pd.Timestamp(idx[pos]), pd.Timestamp(idx[pos + p["window_steps"]]),
                        pd.Timestamp(idx[pos - p["baseline_steps"]]))
+            if unclean is not None and unclean.overlaps(w.start, w.end):
+                continue                 # v4: a span of the clean view that is not clean is never learned on
             seen_keys: set[str] = set()
             for law, st in evaluate_stats(ctx, S, w, p).items():
                 if not isinstance(st, Stat) or law in RATING_LAWS:     # a declared bound is never learned
@@ -116,7 +119,7 @@ def learn_tolerances(data, ctx_source: SimbenchContextSource, p: dict, nodes=Non
     n_train = int(len(idx) * p["train_fraction"])
     step = idx[1] - idx[0]
     tol = learn_tolerances_from({n: ctx_source.context(n) for n in nodes}, DatasetSeriesSource(data, ctx_source.cfg),
-                                idx[0], idx[n_train - 1] + step, step, p)
+                                idx[0], idx[n_train - 1] + step, step, p, unclean=UncleanSpans.of(data.cfg))
     tol.pop("learned_on", None)
     return tol
 

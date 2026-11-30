@@ -1,8 +1,9 @@
 """The weighing threshold, measured on held-out labelled events (design 2026-11-28, 5.6). BENCHMARK ONLY: labels are
 opened here (rule R10), offline; nothing at run time reads them.
 
-For every labelled event of the v3 study (after the threshold-learning slice) every check is run once, as the check
-study does. On the events of the detector's val and test blocks only (it never trained on them), the agent's weighing
+For every labelled event of the source's study (after the threshold-learning slice) every check is run once, as the
+check study does; on v4 also on every hard negative (a normal event made to look like a fault: truth NO_FAULT, so
+closing one on any cause is a wrong closure). On the events of the detector's val and test blocks only (it never trained on them), the agent's weighing
 is replayed: the detector re-scores the event window for its per-cause probabilities, the agent's cause list is built
 as the engine builds it, the two checks ranked best by value of information are applied, with likelihood tables
 re-counted leaving the event's own block out (an event never weighs itself). For each threshold: how many events
@@ -62,12 +63,37 @@ def _records(cfg, data, topo, calib, evs, step, window_steps):
     return out
 
 
+def _hard_records(cfg, data, topo, calib, hard, step, window_steps):
+    """v4's hard negatives (no fault, made to look like one), every check on both channels the check study ran them
+    on: their truth is NO_FAULT, so any closure on one is wrong."""
+    from energymind_agent.case.belief import NO_FAULT
+
+    from ..feeder.checks import Ctx, run_check
+    from .check_power import EXPECTED
+    out = []
+    for h in hard:
+        end = min(h["end"] + step, h["start"] + window_steps * step)
+        by_ch = {ch: {chk: run_check(chk, Ctx(data, topo, h["house_id"], h["start"], end, [ch]), calib).outcome
+                      for chk in EXPECTED} for ch in ("v", "p")}
+        out.append({**h, "type": h["kind"], "kind": NO_FAULT, "cell": None, "by_channel": by_ch, "end_w": end})
+    return out
+
+
 def _tables_without(records, block, base):
     """The checks' observed tables re-counted from the events of other blocks; clean-window ('none:*') cells and the
-    laws' tables are kept from the published study."""
+    laws' tables are kept from the published study, less the held-out block's hard negatives (which the study counts
+    in the clean cells): an event never weighs itself."""
     t: dict = {k: {o: {cell: n for cell, n in cells.items() if cell.startswith("none:")} for o, cells in v.items()}
                for k, v in base.items()}
     for r in records:
+        if r.get("by_channel") is not None:                       # a hard negative
+            if r["block"] == block:
+                for ch, outcomes in r["by_channel"].items():
+                    for chk, o in outcomes.items():
+                        cells = t.get(chk, {}).get(o, {})
+                        if cells.get(f"none:{ch}", 0) > 0:
+                            cells[f"none:{ch}"] -= 1
+            continue
         if r["block"] == block:
             continue
         for chk, o in r["outcomes"].items():
@@ -95,7 +121,7 @@ def main() -> None:
     from ..settings import CONFIGS, load_dataset_config
     from .check_power import EXPECTED
     from .injected_study import CELLS
-    from .v3_labels import v3_events
+    from .v3_labels import hard_negative_windows, v3_events
 
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--limit", type=float, default=0.10)
@@ -105,14 +131,15 @@ def main() -> None:
                                          "belief_calibration.json"))
     a = ap.parse_args()
 
-    cfg = load_dataset_config(str(CONFIGS / "dataset_v3.yaml"))
+    cfg = load_dataset_config()                 # EMS_DATASET_CONFIG: the platform's source (v4), or v3 for the record
     data, calib = FeederData.load(cfg), load_current()
     topo = build_topology(data)
     step = pd.Timedelta(minutes=int(cfg["grid"]["step_minutes"]))
     index = data.frame(data.nodes[0]).index
     after = index[int(len(index) * load_law_params()["train_fraction"]) + 8]
     evs = [e for e in v3_events(cfg, after) if e["type"] in CELLS]
-    records = _records(cfg, data, topo, calib, evs, step, a.window_steps)
+    records = _records(cfg, data, topo, calib, evs, step, a.window_steps) \
+        + _hard_records(cfg, data, topo, calib, hard_negative_windows(cfg, after), step, a.window_steps)
 
     agent_cfg = default_config().investigation
     policy = yaml.safe_load((Path(__file__).resolve().parents[3] / "agent" / "configs" / "policy.yaml")
@@ -137,8 +164,9 @@ def main() -> None:
         b = prior(hyps, (v.get("window") or {}).get("cause_probs"), floor=agent_cfg.belief_prior_floor)
         start = dict(b)
         answers = 0
+        outcomes = r["outcomes"] if r.get("by_channel") is None else r["by_channel"].get(chan, r["by_channel"]["p"])
         for chk, _ in best_checks(b, list(EXPECTED), chan, alpha=agent_cfg.belief_alpha, tables=tables)[:2]:
-            o = r["outcomes"][chk]
+            o = outcomes[chk]
             b = update(b, chk, o, chan, alpha=agent_cfg.belief_alpha, tables=tables)
             answers += int(o != "unsupported")
         lead = max(b, key=b.get)

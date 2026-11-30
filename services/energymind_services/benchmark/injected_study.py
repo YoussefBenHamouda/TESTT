@@ -83,16 +83,25 @@ def run(clean_windows: int, seed: int, window_steps: int = 3, limit: int | None 
     step = pd.Timedelta(minutes=int(cfg["grid"]["step_minutes"]))
     index = data.frame(data.nodes[0]).index
     after = index[int(len(index) * params["train_fraction"]) + 8]          # never on the slice tolerances learned on
+    hard: list[dict] = []
     if labels_kind == "v3":
-        from .v3_labels import read_v3_labels, v3_events
+        from .v3_labels import hard_negative_windows, read_v3_labels, v3_events
         labels = read_v3_labels(cfg)
         evs = [e for e in v3_events(cfg, after) if e["type"] in CELLS][:limit]
+        hard = hard_negative_windows(cfg, after)[:limit]      # v4: normal events made to look like faults
     else:
         labels = pd.read_parquet(labels_path(cfg), columns=["timestamp", "house_id", "is_anomaly", "anomaly_type",
                                                              "event_id"])
         evs = events(labels, tz, after)[:limit]
     counts: dict[tuple, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     symptoms: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for h in hard:                       # they count as clean: what a flagged window with no fault looks like
+        end = min(h["end"] + step, h["start"] + window_steps * step)
+        st, sy = _statuses(data, cfg, ctxs.context(h["house_id"]), h["start"], end, tol, params)
+        for law, status in st.items():
+            counts[(law, "clean")][status] += 1
+        for s in sy:
+            symptoms["clean"][s] += 1
     for e in evs:
         kind, ch = CELLS[e["type"]]
         cell = f"{kind}:{ch}" if ch else kind
@@ -126,7 +135,8 @@ def run(clean_windows: int, seed: int, window_steps: int = 3, limit: int | None 
         rows.append({"law": law, "incident": cell, "kind": "none" if cell == "clean" else kind, "channel": ch or None,
                      "severity": 0.0, **dict(stt), "n": sum(stt.values())})
     return {"source": labels_kind, "dataset": cfg["name"], "tolerances": tol.get("snapshot_id"), "per_cell": "events",
-            "events": len(evs), "clean_windows": clean_windows, "seed": seed, "window_steps": window_steps,
+            "events": len(evs), "clean_windows": clean_windows, "hard_negative_windows": len(hard), "seed": seed,
+            "window_steps": window_steps,
             "after": after.isoformat(),
             "note": f"the ML owner's labelled events of {cfg['name']} after the tolerance-learning slice, one "
                     "window per event and house; clean windows have no labelled row in them or their baseline",
@@ -141,7 +151,8 @@ def main() -> None:
     ap.add_argument("--labels", choices=("injected", "v3"), default="injected")
     a = ap.parse_args()
     report = run(a.clean_windows, a.seed, a.window_steps, labels_kind=a.labels)
-    out = RESULTS_DIR / ("law_power_v3.json" if a.labels == "v3" else "law_power_injected.json")
+    from .check_power import study_file
+    out = RESULTS_DIR / (study_file("law_power", load_dataset_config()) if a.labels == "v3" else "law_power_injected.json")
     out.write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
     for r in report["rows"]:
         if r.get("violated") or r.get("verified"):

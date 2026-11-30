@@ -31,8 +31,8 @@ from .checks import STATS, Ctx, run_check
 from .topology import Topology
 
 NORMAL_OUTCOMES = {"neighbours_normal", "upstream_normal", "balance_ok", "pv_not_shared", "within_known_pattern",
-                   "phase_balanced", "not_frozen", "no_replay", "noise_normal"}
-LOCAL_CHECKS = ("load_context", "phase_balance", "frozen_run", "replay_match", "noise_level")
+                   "phase_balanced", "not_frozen", "no_replay", "noise_normal", "meters_agree"}
+LOCAL_CHECKS = ("load_context", "phase_balance", "frozen_run", "replay_match", "noise_level", "check_meter_agreement")
 
 
 # What each check READS (feeder/checks.py), so store mode fetches only that: the meters beyond the node's own, and the

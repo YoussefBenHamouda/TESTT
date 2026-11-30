@@ -48,3 +48,22 @@ def test_the_causes_that_closed_are_recorded():
     events = [ev("frozen_or_dropout", 1.0, "frozen_or_dropout")] * 6 + [ev("delay_or_replay", 1.0, "delay_or_replay")] * 2
     out = calibrate(events, limit=0.10, thresholds=THRESHOLDS, min_closures=5)
     assert out["validated_causes"] == ["delay_or_replay", "frozen_or_dropout"]
+
+
+def test_a_held_out_hard_negative_leaves_the_clean_cells_and_events_of_its_block_never_count():
+    from energymind_services.benchmark.belief_calibration import _tables_without
+    base = {"frozen_run": {"frozen": {"none:p": 5, "frozen_or_dropout": 3},
+                           "not_frozen": {"none:p": 10, "none:v": 4}}}
+    recs = [{"block": 3, "by_channel": {"p": {"frozen_run": "frozen"}, "v": {"frozen_run": "not_frozen"}}},
+            {"block": 5, "cell": "frozen_or_dropout", "outcomes": {"frozen_run": "frozen"}},
+            {"block": 3, "cell": "frozen_or_dropout", "outcomes": {"frozen_run": "frozen"}}]
+    t = _tables_without(recs, 3, base)
+    assert t["frozen_run"]["frozen"] == {"none:p": 4, "frozen_or_dropout": 1}
+    assert t["frozen_run"]["not_frozen"] == {"none:p": 10, "none:v": 3}
+    assert base["frozen_run"]["frozen"]["none:p"] == 5                 # the published tables are not touched
+
+
+def test_closing_a_hard_negative_is_a_wrong_closure():
+    events = [ev("frozen_or_dropout", 0.995, "frozen_or_dropout")] * 6 + [ev("frozen_or_dropout", 0.995, "no_fault")] * 2
+    out = calibrate(events, limit=0.10, thresholds=THRESHOLDS, min_closures=5)
+    assert out["by_threshold"]["0.99"]["wrong"] == 2 and out["close_min"] == 1.0
