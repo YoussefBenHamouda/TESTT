@@ -295,6 +295,8 @@ def stat_check_meter(ctx: Ctx) -> dict | None:
     if p.notna().mean() < 0.5:
         return {"stat": 1.0, "own": 1.0, "meters": [], "observed": 1.0}
     both = p.notna() & m2.notna()
+    if int(both.sum()) < ctx.params["min_samples"]:
+        return None                       # the two meters never read the same steps: nothing to compare
     scale = max(float(m2[both].abs().mean()), float(ctx.params["check_meter_floor_w"]))
     stat = float((p[both] - m2[both]).abs().median()) / scale
     return {"stat": stat, "own": own, "meters": [], "observed": stat}

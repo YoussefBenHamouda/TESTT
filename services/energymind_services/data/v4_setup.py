@@ -49,20 +49,25 @@ def _labels(inj: Path, out: Path) -> None:
     _csv(cal.reset_index(), out / "split_calendar.csv")
 
 
-UNCLEAN_BEFORE = pd.Timedelta(hours=3)    # covers the checks' and the laws' 2-hour baseline before a window
-FEEDER_WIDE = ("sustained_undervoltage", "transformer_overload")   # what the transformer meter carries
+# the 2-hour baseline of the checks and laws before a window (checks reading days of history, e.g. replay_match, may
+# still see an older event there: what they learn is then more cautious, not wrong)
+UNCLEAN_BEFORE = pd.Timedelta(hours=3)
 UNCLEAN_AFTER = pd.Timedelta(hours=1)
+REAL = ("real_grid_event", "real_equipment_event")
 
 
 def unclean_windows(events: pd.DataFrame, pv_houses: set[str]) -> pd.DataFrame:
-    """The spans of the clean view that are NOT clean: every fault event on a PV house (whose clean view is its
-    measured series) and every feeder-wide grid event (the measured transformer meter, which stands in for a clean
-    one, carries them), padded. Calibration never samples a window that overlaps one (setup-time only, like the clean
-    folder itself; no service reads it)."""
+    """The spans of the clean view that are NOT clean, padded: every fault event on a PV house (whose clean view is its
+    measured series); every real grid or equipment event (the measured transformer meter, which stands in for a clean
+    one, and the houses' second meters see them); every hard negative (real behaviour the second meters see but the
+    clean houses do not). A measurement fault of a grid-only house is clean there (its clean house and its second meter
+    are both untouched). Calibration never samples a window that overlaps a span (setup-time only, like the clean
+    folder itself; no service reads it). `events`: faults and hard negatives (is_hard_negative)."""
     out = []
     for r in events.itertuples():
         on_pv = bool(set(str(r.houses).split(";")) & pv_houses)
-        if on_pv or r.label in FEEDER_WIDE:
+        hard = str(getattr(r, "is_hard_negative", False)).lower() == "true"
+        if on_pv or hard or r.category in REAL:
             out.append({"start": pd.Timestamp(r.start) - UNCLEAN_BEFORE, "end": pd.Timestamp(r.end) + UNCLEAN_AFTER,
                         "event_id": int(r.event_id)})
     return pd.DataFrame(out, columns=["start", "end", "event_id"]).sort_values("start")
@@ -97,8 +102,7 @@ def setup(source: Path, clean: Path, cfg: dict, feeder_inventory: Path = FEEDER_
     _csv(tm, dest / "3_clean_data_without_anomalies" / "transformer.csv")     # v4 has no clean transformer meter
     _labels(inj, dest / "2_labels")
     ev = pd.read_csv(inj / "events.csv")
-    faults = ev[ev["is_hard_negative"].astype(str).str.lower() != "true"]
-    _csv(unclean_windows(faults, set(V3_EQUIPMENT)), dest / "3_clean_data_without_anomalies" / "unclean_windows.csv")
+    _csv(unclean_windows(ev, set(V3_EQUIPMENT)), dest / "3_clean_data_without_anomalies" / "unclean_windows.csv")
     inv = v3_inventory(pd.read_csv(feeder_inventory))
     lacking = sorted(set(houses) - set(inv["house_id"]))
     if lacking:

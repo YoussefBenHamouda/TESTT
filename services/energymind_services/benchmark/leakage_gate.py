@@ -3,7 +3,8 @@
     set EMS_DATASET_CONFIG=configs\\dataset_v3.yaml
     python -m energymind_services.benchmark.leakage_gate
 
-Their `leakage_lib.audit` (detector/training/scripts) is run unchanged on every validation-block step of the 13 houses:
+Their `leakage_lib.audit` (detector/training/scripts) is run as they wrote it, with its EXPECTED list extended for v4
+(the duration and PV-reference features; each extension states its reason in leakage_lib.py) on every validation-block step of the 13 houses:
 the bundle's own feature code over the whole year of raw readings (as the runtime computes them), then the validation
 rows. A single feature that separates an anomaly type with ROC-AUC >= 0.99 is 'expected' by definition of the anomaly
 or SUSPECT. The runtime refuses a bundle with a SUSPECT feature (detector/runtime/gate.py). Labels are read HERE ONLY.

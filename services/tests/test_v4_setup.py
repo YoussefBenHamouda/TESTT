@@ -132,7 +132,7 @@ def test_a_pv_house_keeps_its_measured_series_as_its_clean_view(tmp_path):
     assert "P_PV_W" in c01.columns                                                            # the clean folder's
 
 
-def test_unclean_spans_cover_pv_faults_and_grid_events_only():
+def test_unclean_spans_cover_pv_faults_real_events_and_hard_negatives_only():
     from energymind_services.data.unclean import UncleanSpans
     from energymind_services.data.v4_setup import unclean_windows
     ev = pd.DataFrame([
@@ -141,9 +141,11 @@ def test_unclean_spans_cover_pv_faults_and_grid_events_only():
         {"event_id": 3, "houses": "house_05;house_06", "category": "real_grid_event", "start": "2018-05-01 10:00",
          "end": "2018-05-01 11:00", "label": "sustained_undervoltage"},
         {"event_id": 4, "houses": "house_05", "category": "real_grid_event", "start": "2018-06-01 10:00",
-         "end": "2018-06-01 11:00", "label": "localized_grid_outage"}])
+         "end": "2018-06-01 11:00", "label": "localized_grid_outage"},
+        {"event_id": 5, "houses": "house_07", "category": "hard_negative", "start": "2018-07-01 10:00",
+         "end": "2018-07-01 11:00", "label": "hn_holiday_absence", "is_hard_negative": True}])
     u = unclean_windows(ev, {"house_02"})
-    assert list(u["event_id"]) == [1, 3]
+    assert list(u["event_id"]) == [1, 3, 4, 5]          # not 2: a grid-only house's own meter fault is clean there
     tz = "Europe/Berlin"
     sp = UncleanSpans(pd.DatetimeIndex(u["start"]).tz_localize(tz).tz_convert("UTC").tz_localize(None).to_numpy("datetime64[ns]"),
                       pd.DatetimeIndex(u["end"]).tz_localize(tz).tz_convert("UTC").tz_localize(None).to_numpy("datetime64[ns]"))
@@ -153,3 +155,15 @@ def test_unclean_spans_cover_pv_faults_and_grid_events_only():
     assert not sp.overlaps(t("2018-02-28 12:00"), t("2018-02-28 13:00"))
     assert not sp.overlaps(t("2018-04-01 10:00"), t("2018-04-01 12:00"))        # a grid-only house's sensor fault
     assert not sp.overlaps(t("2018-03-01 13:30"), t("2018-03-01 14:00"))
+
+
+def test_unclean_spans_read_from_the_config_in_the_grid_s_local_time(tmp_path):
+    from energymind_services.data.unclean import UncleanSpans
+    (tmp_path / "u.csv").write_text("\n".join(["start,end,event_id", "2018-03-01 10:00:00,2018-03-01 12:00:00,1", ""]))
+    cfg = {"layout": {"root_abs": str(tmp_path), "unclean_windows": "u.csv"}, "grid": {"timezone": "Europe/Berlin"}}
+    sp = UncleanSpans.of(cfg)
+    t = lambda s: pd.Timestamp(s, tz="Europe/Berlin")                                    # noqa: E731
+    assert sp.overlaps(t("2018-03-01 11:45"), t("2018-03-01 12:30"))
+    assert not sp.overlaps(t("2018-03-01 12:00"), t("2018-03-01 13:00"))                # end is exclusive
+    assert not sp.overlaps(t("2018-03-01 10:30") + pd.Timedelta(hours=2), t("2018-03-01 13:00"))
+    assert len(UncleanSpans.of({"layout": {}, "grid": {"timezone": "Europe/Berlin"}})) == 0

@@ -85,6 +85,9 @@ def fit_calibration(data: FeederData, topo: Topology, cfg: dict) -> dict:
         else:
             thresholds[check] = {"*": float(np.quantile(allv, 1 - fpr)),
                                  **{n: float(np.quantile(v, 1 - fpr)) for n, v in per_node.items() if len(v) >= 30}}
+    for check, floor in (cfg.get("min_threshold") or {}).items():       # below a meter's own resolution nothing is seen
+        if check in thresholds:
+            thresholds[check] = {k: max(v, float(floor)) for k, v in thresholds[check].items()}
     thresholds["frozen_run"] = {"*": float(np.quantile(np.concatenate(list(map(np.asarray, frozen_runs.values()))),
                                                        1 - fpr)),
                                 **{c: float(np.quantile(r, 1 - fpr)) for c, r in frozen_runs.items()}}

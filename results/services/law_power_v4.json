@@ -877,8 +877,8 @@
    "channel": null,
    "severity": 0.0,
    "not_applicable": 815,
-   "verified": 450,
-   "violated": 1,
+   "verified": 449,
+   "violated": 2,
    "n": 1266
   },
   {
@@ -1499,8 +1499,8 @@
    "kind": "battery_charge_failure",
    "channel": null,
    "severity": 0.0,
-   "verified": 13,
-   "violated": 1,
+   "violated": 3,
+   "verified": 11,
    "not_applicable": 1,
    "n": 15
   },
@@ -1510,9 +1510,9 @@
    "kind": "battery_discharge_failure",
    "channel": null,
    "severity": 0.0,
-   "verified": 13,
+   "verified": 12,
+   "violated": 2,
    "not_applicable": 1,
-   "violated": 1,
    "n": 15
   },
   {
@@ -1521,8 +1521,8 @@
    "kind": "none",
    "channel": null,
    "severity": 0.0,
-   "verified": 1186,
-   "violated": 50,
+   "violated": 409,
+   "verified": 827,
    "not_applicable": 30,
    "n": 1266
   },
@@ -1532,7 +1532,8 @@
    "kind": "delay_or_replay",
    "channel": null,
    "severity": 0.0,
-   "verified": 16,
+   "violated": 3,
+   "verified": 13,
    "n": 16
   },
   {
@@ -1541,7 +1542,8 @@
    "kind": "falsified_reporting",
    "channel": null,
    "severity": 0.0,
-   "verified": 19,
+   "violated": 8,
+   "verified": 11,
    "n": 19
   },
   {
@@ -1550,8 +1552,8 @@
    "kind": "frozen_or_dropout",
    "channel": null,
    "severity": 0.0,
-   "verified": 17,
-   "violated": 3,
+   "violated": 8,
+   "verified": 12,
    "not_applicable": 16,
    "n": 36
   },
@@ -1561,7 +1563,8 @@
    "kind": "grid_voltage_event",
    "channel": null,
    "severity": 0.0,
-   "verified": 104,
+   "violated": 6,
+   "verified": 98,
    "n": 104
   },
   {
@@ -1570,7 +1573,8 @@
    "kind": "outage",
    "channel": null,
    "severity": 0.0,
-   "verified": 91,
+   "verified": 76,
+   "violated": 15,
    "not_applicable": 4,
    "n": 95
   },
@@ -1580,7 +1584,8 @@
    "kind": "pv_underperformance",
    "channel": null,
    "severity": 0.0,
-   "verified": 6,
+   "violated": 1,
+   "verified": 5,
    "n": 6
   },
   {
@@ -1589,7 +1594,8 @@
    "kind": "sensor_bias",
    "channel": "i",
    "severity": 0.0,
-   "verified": 15,
+   "verified": 12,
+   "violated": 3,
    "not_applicable": 1,
    "n": 16
   },
@@ -1609,7 +1615,8 @@
    "kind": "sensor_drift",
    "channel": "p",
    "severity": 0.0,
-   "verified": 14,
+   "violated": 1,
+   "verified": 13,
    "not_applicable": 2,
    "n": 16
   },
@@ -1619,7 +1626,8 @@
    "kind": "sensor_noise",
    "channel": "p",
    "severity": 0.0,
-   "verified": 21,
+   "verified": 19,
+   "violated": 2,
    "n": 21
   },
   {
@@ -1628,8 +1636,7 @@
    "kind": "transformer_overload",
    "channel": null,
    "severity": 0.0,
-   "verified": 141,
-   "violated": 28,
+   "violated": 169,
    "n": 169
   },
   {
@@ -1785,8 +1792,8 @@
    "kind": "none",
    "channel": null,
    "severity": 0.0,
-   "verified": 943,
-   "violated": 293,
+   "verified": 1045,
+   "violated": 191,
    "not_applicable": 30,
    "n": 1266
   },
@@ -1796,8 +1803,8 @@
    "kind": "delay_or_replay",
    "channel": null,
    "severity": 0.0,
-   "verified": 3,
-   "violated": 13,
+   "violated": 15,
+   "verified": 1,
    "n": 16
   },
   {
@@ -1806,8 +1813,8 @@
    "kind": "falsified_reporting",
    "channel": null,
    "severity": 0.0,
-   "violated": 4,
-   "verified": 15,
+   "violated": 2,
+   "verified": 17,
    "n": 19
   },
   {
@@ -1827,8 +1834,8 @@
    "kind": "grid_voltage_event",
    "channel": null,
    "severity": 0.0,
-   "violated": 34,
-   "verified": 70,
+   "violated": 22,
+   "verified": 82,
    "n": 104
   },
   {
@@ -1888,8 +1895,8 @@
    "kind": "sensor_noise",
    "channel": "p",
    "severity": 0.0,
-   "verified": 17,
-   "violated": 4,
+   "verified": 18,
+   "violated": 3,
    "n": 21
   },
   {
@@ -1898,8 +1905,8 @@
    "kind": "transformer_overload",
    "channel": null,
    "severity": 0.0,
-   "violated": 51,
-   "verified": 118,
+   "violated": 39,
+   "verified": 130,
    "n": 169
   },
   {
@@ -1926,8 +1933,8 @@
    "kind": "none",
    "channel": null,
    "severity": 0.0,
-   "verified": 1204,
-   "violated": 19,
+   "verified": 1186,
+   "violated": 37,
    "not_applicable": 19,
    "n": 1242
   },
@@ -1937,8 +1944,7 @@
    "kind": "delay_or_replay",
    "channel": null,
    "severity": 0.0,
-   "verified": 4,
-   "violated": 12,
+   "violated": 16,
    "n": 16
   },
   {
@@ -1994,8 +2000,8 @@
    "kind": "sensor_bias",
    "channel": "v",
    "severity": 0.0,
-   "verified": 10,
-   "violated": 5,
+   "verified": 4,
+   "violated": 11,
    "n": 15
   },
   {
@@ -2013,7 +2019,8 @@
    "kind": "sensor_noise",
    "channel": "p",
    "severity": 0.0,
-   "verified": 21,
+   "verified": 20,
+   "violated": 1,
    "n": 21
   },
   {
@@ -2022,8 +2029,8 @@
    "kind": "transformer_overload",
    "channel": null,
    "severity": 0.0,
-   "verified": 168,
-   "violated": 1,
+   "verified": 167,
+   "violated": 2,
    "n": 169
   },
   {

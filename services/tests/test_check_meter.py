@@ -70,3 +70,30 @@ def test_the_check_is_offered_only_where_the_house_has_a_second_meter(tmp_path):
     svc = FeederService(FeederData.load(load_dataset_config()), load_current(), tmp_path)   # the default source: none
     row = next(x for x in svc.capabilities("house_01").checks if x.check_id == "check_meter_agreement")
     assert not row.runnable and row.missing == ["a second meter at the house"]
+
+
+def test_two_meters_that_never_read_the_same_steps_cannot_be_compared():
+    p = [500.0] * 4 + [np.nan] * 4
+    m2 = [np.nan] * 4 + [500.0] * 4
+    c = ctx(p, m2)
+    assert stat_check_meter(c) is None and run(c).outcome == "unsupported"
+
+
+def test_on_v4_a_house_with_a_second_meter_is_offered_the_check(tmp_path):
+    import pytest
+    from pathlib import Path
+    from energymind_services.data.feeder_data import FeederData
+    from energymind_services.feeder.calibrate import load_current
+    from energymind_services.feeder.service import FeederService
+    from energymind_services.settings import CONFIGS, calibration_dir, load_dataset_config
+    cfg = load_dataset_config(str(CONFIGS / "dataset_v4.yaml"))
+    if not (Path(cfg["layout"]["root_abs"]) / "references").exists():
+        pytest.skip("services/data/v4 not set up")
+    svc = FeederService(FeederData.load(cfg), load_current(calibration_dir(cfg)), tmp_path)
+    row = next(x for x in svc.capabilities("house_05").checks if x.check_id == "check_meter_agreement")
+    assert row.runnable
+
+
+def test_a_learned_threshold_never_goes_below_the_meter_s_resolution():
+    from energymind_services.settings import load_yaml
+    assert load_yaml("checks_calibration.yaml")["min_threshold"]["check_meter_agreement"] == 0.1

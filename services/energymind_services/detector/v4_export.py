@@ -53,6 +53,7 @@ def house_inputs(dcfg: dict, house: str) -> tuple[pd.DataFrame, pd.DataFrame, pd
 
 
 def export_background(bundle: Path, dcfg: dict, houses=BACKGROUND_HOUSES, rows=BACKGROUND_ROWS, seed=0) -> Path:
+    from ..data.v3_setup import V3_EQUIPMENT
     sys.path.insert(0, str(bundle))
     import v4_features
     cfg = json.loads((bundle / "model" / "model_config.json").read_text(encoding="utf-8"))
@@ -61,7 +62,8 @@ def export_background(bundle: Path, dcfg: dict, houses=BACKGROUND_HOUSES, rows=B
     parts = []
     for h in houses:
         m, tm, refs = house_inputs(dcfg, h)
-        F = v4_features.build_single_house_features(m, tm, h, refs=refs)
+        kwp = V3_EQUIPMENT.get(h, (None, None))[0]                     # the runtime's inventory value, as live
+        F = v4_features.build_single_house_features(m, tm, h, pv_kwp=kwp, refs=refs)
         keep = np.zeros(len(F), bool)
         for r in train.itertuples():
             keep |= ((F["timestamp"] >= r.start) & (F["timestamp"] <= r.end)).to_numpy()
