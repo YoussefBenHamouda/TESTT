@@ -136,10 +136,12 @@ def test_unclean_spans_cover_pv_faults_and_grid_events_only():
     from energymind_services.data.unclean import UncleanSpans
     from energymind_services.data.v4_setup import unclean_windows
     ev = pd.DataFrame([
-        {"event_id": 1, "houses": "house_02", "category": "sensor_problem", "start": "2018-03-01 10:00", "end": "2018-03-01 12:00"},
-        {"event_id": 2, "houses": "house_05", "category": "sensor_problem", "start": "2018-04-01 10:00", "end": "2018-04-01 12:00"},
+        {"event_id": 1, "houses": "house_02", "category": "sensor_problem", "label": "meter_frozen", "start": "2018-03-01 10:00", "end": "2018-03-01 12:00"},
+        {"event_id": 2, "houses": "house_05", "category": "sensor_problem", "label": "meter_frozen", "start": "2018-04-01 10:00", "end": "2018-04-01 12:00"},
         {"event_id": 3, "houses": "house_05;house_06", "category": "real_grid_event", "start": "2018-05-01 10:00",
-         "end": "2018-05-01 11:00"}])
+         "end": "2018-05-01 11:00", "label": "sustained_undervoltage"},
+        {"event_id": 4, "houses": "house_05", "category": "real_grid_event", "start": "2018-06-01 10:00",
+         "end": "2018-06-01 11:00", "label": "localized_grid_outage"}])
     u = unclean_windows(ev, {"house_02"})
     assert list(u["event_id"]) == [1, 3]
     tz = "Europe/Berlin"
@@ -147,6 +149,7 @@ def test_unclean_spans_cover_pv_faults_and_grid_events_only():
                       pd.DatetimeIndex(u["end"]).tz_localize(tz).tz_convert("UTC").tz_localize(None).to_numpy("datetime64[ns]"))
     t = lambda s: pd.Timestamp(s, tz=tz)                                        # noqa: E731
     assert sp.overlaps(t("2018-03-01 11:00"), t("2018-03-01 11:45"))
-    assert sp.overlaps(t("2018-02-28 12:00"), t("2018-02-28 13:00"))            # inside the day before (baseline)
+    assert sp.overlaps(t("2018-03-01 08:00"), t("2018-03-01 08:30"))            # in the 3 hours before (baseline)
+    assert not sp.overlaps(t("2018-02-28 12:00"), t("2018-02-28 13:00"))
     assert not sp.overlaps(t("2018-04-01 10:00"), t("2018-04-01 12:00"))        # a grid-only house's sensor fault
     assert not sp.overlaps(t("2018-03-01 13:30"), t("2018-03-01 14:00"))

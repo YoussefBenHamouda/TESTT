@@ -18,9 +18,9 @@ def plan(hyps, supported, used=(), remaining=3, channels=("v",), **kw):
 def test_i17_chooses_neighbours_then_stops_when_only_terminal_voltage_remains():
     sup = ["neighbour_voltage_consistency", "upstream_voltage_consistency", "apparent_power"]
     d = plan(V, sup)
-    # both separate the same causes; on real data the upstream check decided 100 % of the time, the neighbour check
-    # 96.7 % (configs/check_power.yaml): the measured stronger one goes first (it used to win on the alphabet)
-    assert d.next_step == "run_check" and d.check_id == "upstream_voltage_consistency"
+    # both separate the same causes; the measured stronger one goes first (it used to win on the alphabet). On v4's
+    # labelled events the neighbour check decided 93 % of the time, the upstream check 87 % (configs/check_power.yaml)
+    assert d.next_step == "run_check" and d.check_id == "neighbour_voltage_consistency"
     after = update_hypotheses(V, result("neighbour_voltage_consistency", "neighbours_normal",
                                         ["meter:H11", "meter:H13"]), "meter:H12", ["v"])
     d2 = plan(after, sup, used=["neighbour_voltage_consistency"])
@@ -138,6 +138,7 @@ def test_only_a_check_that_could_rule_something_out_makes_the_stop_a_budget_stop
     from energymind_agent.case.hypotheses import default_hypotheses, from_strings
     from energymind_agent.case.planner import could_rule_out
     hyps = from_strings(default_hypotheses(["p"], per_phase=False))
-    assert could_rule_out(hyps, ["frozen_run"], set(), channels=["p"])                 # not_frozen rules a cause out
+    assert could_rule_out(hyps, ["replay_match"], set(), channels=["p"])     # a replay match rules a sensor bias out
+    assert not could_rule_out(hyps, ["frozen_run"], set(), channels=["p"])   # v4: not_frozen rules nothing out
     assert not could_rule_out(hyps, ["load_context"], set(), channels=["p"], prior_outcomes=["balance_ok"])
     assert not could_rule_out(hyps, ["frozen_run"], {"frozen_run"}, channels=["p"])   # already used

@@ -97,7 +97,8 @@ def test_the_tables_hold_checks_and_laws():
 def test_a_clean_law_answer_weighs_no_fault():
     # final review: law tables store clean windows as "none", which no_fault never looked up
     b = {"frozen_or_dropout": 0.5, NO_FAULT: 0.5}
-    after = update(b, "L1_meter_consistency", "verified", "p", alpha=ALPHA)
+    # v4: L1 cannot be learned on v4's meters (current is derived from power and voltage); L18 is tabled
+    after = update(b, "L18_data_completeness", "verified", "p", alpha=ALPHA)
     assert after[NO_FAULT] != 0.5
 
 

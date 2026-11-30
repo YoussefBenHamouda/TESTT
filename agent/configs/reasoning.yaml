@@ -39,7 +39,8 @@ checks:
     channels: v
     effects:
       # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: delay_or_replay, falsified_reporting, sensor_bias, sensor_drift, sensor_scale
-      neighbours_moved: {supports: [grid_voltage_event, outage], eliminates: ["group:voltage_sensor_causes"], channels: v, except: [delay_or_replay, falsified_reporting, sensor_bias, sensor_drift, sensor_scale]}
+      # v4 study (2026-11-30, check_power_v4): seen once under a frozen meter: frozen_or_dropout is no longer ruled out
+      neighbours_moved: {supports: [grid_voltage_event, outage], eliminates: ["group:voltage_sensor_causes"], channels: v, except: [delay_or_replay, falsified_reporting, frozen_or_dropout, sensor_bias, sensor_drift, sensor_scale]}
       # MEASURED (check_power.json): an outage behind a line that feeds only the suspect leaves every neighbour
       # normal, so normal neighbours rule out a feeder-wide voltage event, never an outage
       neighbours_normal: {eliminates: [grid_voltage_event]}
@@ -97,7 +98,9 @@ checks:
       frozen_confirmed: {supports: [frozen_or_dropout], exception: true,
                          eliminates: [falsified_reporting, outage, phase_imbalance, service_connection_fault,
                                       sensor_scale], except: [falsified_reporting, phase_imbalance, sensor_scale, service_connection_fault]}
-      not_frozen: {eliminates: [frozen_or_dropout]}
+      # v4 study (2026-11-30, check_power_v4): 'not frozen' was seen 21x under real frozen or dropped-out meters (v4's
+      # harder injection): it no longer rules them out; it weighs against them (configs/check_power.yaml)
+      not_frozen: {supports: [demand_change, benign_new_load]}
   replay_match:
     lineage: local
     home_family: measurement
@@ -124,8 +127,10 @@ checks:
     lineage: independent
     channels: power
     effects:
+      # v4 study (check_power_v4): a disagreement was never seen under an outage (95 windows): it rules one out. It was
+      # seen under real grid events (6 of 104) and on no-fault windows (62 of 1266): it rules nothing else out
       meters_disagree: {supports: [frozen_or_dropout, delay_or_replay, falsified_reporting, sensor_drift, sensor_bias,
-                                   sensor_scale, sensor_noise], channels: power}
+                                   sensor_scale, sensor_noise], eliminates: [outage], channels: power}
       meters_agree: {supports: [demand_change, benign_new_load, benign_pv_ramp, outage, grid_voltage_event,
                                 transformer_overload], channels: power}
 

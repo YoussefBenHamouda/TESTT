@@ -117,7 +117,7 @@ function showStream(st) {
   const parts = [at ? `Scored at ${at}` : "Our detector is scoring the first step",
     pace, found, st.current ? `1 case under investigation${q.length ? `, ${q.length} waiting` : ""}` : (q.length ? `${q.length} waiting` : "")];
   line.textContent = [...parts.filter(Boolean), "readings from the simulated feeder"].join(" · ");
-  line.title = st.position ? `Data time of the simulated feeder (v3 dataset, 2018 weather): ${dataTime(st.position)}` : "";
+  line.title = st.position ? `Data time of the simulated feeder (2018 weather): ${dataTime(st.position)}` : "";
   for (const [h, kw] of Object.entries(sum.power_kw || {})) S.drawn?.setPower?.(h, kw);
   for (const [h, v] of Object.entries(sum.scores || {})) S.drawn?.setVerdict?.(h, v);
   drawStrip(st.strip || []);

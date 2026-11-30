@@ -49,19 +49,20 @@ def _labels(inj: Path, out: Path) -> None:
     _csv(cal.reset_index(), out / "split_calendar.csv")
 
 
-UNCLEAN_BEFORE = pd.Timedelta(days=1)     # covers the checks' baseline and the laws' baseline before a window
+UNCLEAN_BEFORE = pd.Timedelta(hours=3)    # covers the checks' and the laws' 2-hour baseline before a window
+FEEDER_WIDE = ("sustained_undervoltage", "transformer_overload")   # what the transformer meter carries
 UNCLEAN_AFTER = pd.Timedelta(hours=1)
 
 
 def unclean_windows(events: pd.DataFrame, pv_houses: set[str]) -> pd.DataFrame:
     """The spans of the clean view that are NOT clean: every fault event on a PV house (whose clean view is its
-    measured series) and every real grid event (the measured transformer meter, which stands in for a clean one,
-    carries them), padded. Calibration never samples a window that overlaps one (setup-time only, like the clean
+    measured series) and every feeder-wide grid event (the measured transformer meter, which stands in for a clean
+    one, carries them), padded. Calibration never samples a window that overlaps one (setup-time only, like the clean
     folder itself; no service reads it)."""
     out = []
     for r in events.itertuples():
         on_pv = bool(set(str(r.houses).split(";")) & pv_houses)
-        if on_pv or r.category == "real_grid_event":
+        if on_pv or r.label in FEEDER_WIDE:
             out.append({"start": pd.Timestamp(r.start) - UNCLEAN_BEFORE, "end": pd.Timestamp(r.end) + UNCLEAN_AFTER,
                         "event_id": int(r.event_id)})
     return pd.DataFrame(out, columns=["start", "end", "event_id"]).sort_values("start")

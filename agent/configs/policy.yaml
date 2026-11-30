@@ -24,12 +24,15 @@ consequence_unknown_review: true
 flag_only_bases: [physics_unscored, model_only]
 # design 2026-11-28 (weighing the evidence): a case closes with the flag alone when one meter/data fault reaches
 # close_min AND is one of validated_causes AND the check/law answers raised it above the detector's own start.
-# Measured on held-out labelled events (results/agent/belief_calibration.json): 21 eligible event rows, all frozen or
-# dropout (15) and replay (6), 0 named the wrong cause; with 0 of 21 the true wrong-closure rate is below ~14 % at 95 %
-# confidence, the user's limit being 1 in 10 on a reversible flag. No other cause closes alone.
+# Measured on held-out labelled events (results/agent/belief_calibration.json). v3 (2026-11-28): 21 eligible event
+# rows, frozen or dropout and replay, 0 wrong. v4 (2026-11-30) adds the hard negatives (normal events made to look like
+# faults) to the replay: at every threshold from 0.80 to 0.99 about 4 in 10 automatic closures would be wrong (15 at
+# 0.99, 6 wrong: planned comms maintenance reads as a dropout, a cloud passage as replayed data). Above the user's limit
+# of 1 in 10: close_min 1.0, no cause closes on weighing alone; the weighed estimate is shown and the case goes to a
+# person (a check that CONFIRMS the model's suspect still closes it, model_confirmed).
 # falsified_alert: falsified reporting at or above this probability always goes to a person.
-belief: {close_min: 0.99, validated_causes: [delay_or_replay, frozen_or_dropout], falsified_alert: 0.05,
-         min_supported_answers: 1, source: "results/agent/belief_calibration.json sha256:ca5576b505ed4417"}
+belief: {close_min: 1.0, validated_causes: [], falsified_alert: 0.05,
+         min_supported_answers: 1, source: "results/agent/belief_calibration.json sha256:e9bd812e8787797c"}
 actions:
   flag_sample:        {authority: auto,  mutates_asset: false, min_conf: 0.0,  expiry_min: 60}
   advisory_estimate:  {authority: auto,  mutates_asset: false, min_conf: 0.70, expiry_min: 60}

@@ -9,13 +9,13 @@ from energymind_agent.case.remaining import checks_that_could_rule_out, unfinish
 from doubles import PlannerLLM
 from env import Env, planner_agent
 
-HYPS = from_strings(["frozen_or_dropout:p", "sensor_scale:p", "falsified_reporting:p"])
+HYPS = from_strings(["frozen_or_dropout:p", "delay_or_replay:p", "sensor_bias:p", "falsified_reporting:p"])
 SUPPORTED = ["frozen_run", "noise_level", "replay_match"]
 
 
 def test_checks_that_could_rule_out_name_the_useful_unused_checks():
     got = checks_that_could_rule_out(HYPS, SUPPORTED, used=set(), channels=["p"])
-    assert "frozen_run" in got and got == sorted(got)
+    assert "replay_match" in got and got == sorted(got)
     assert checks_that_could_rule_out(HYPS, SUPPORTED, used=set(SUPPORTED), channels=["p"]) == []
 
 
@@ -44,7 +44,7 @@ class SubmitsAtOnce(PlannerLLM):
 
 def test_a_submission_with_a_useful_check_left_is_returned_once(tmp_path):
     env = Env(tmp_path, truth="frozen_or_dropout", label="measurement_problem", conf=0.99,
-              hypotheses=("frozen_or_dropout:p",), channels=("p",))
+              hypotheses=("frozen_or_dropout:p", "delay_or_replay:p", "sensor_bias:p"), channels=("p",))
     holder = []
     agent = planner_agent(lambda: holder[0], env.audit, llm=SubmitsAtOnce(lambda: holder[0]))
     eng = env.engine(agent=agent)

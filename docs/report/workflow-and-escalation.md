@@ -9,16 +9,19 @@ Report section (TSYP14 Phase 2: "complete workflow, escalation logic"). Design: 
 
 ## The workflow, one alarm from start to finish
 
-1. **Readings.** The feeder service serves the v3 dataset (13 houses, 15-minute raw meter and transformer readings,
-   simulated faults injected and labelled by the ML teammate) on a clock: fast while nothing is investigated, at the
+1. **Readings.** The feeder service serves the v4 dataset (13 houses, 15-minute raw meter and transformer readings,
+   a second meter on every house and a roof sensor on the PV houses; simulated faults and hard negatives, normal
+   events made to look like faults, injected and labelled by the ML teammate) on a clock: fast while nothing is investigated, at the
    agent's measured pace while a case runs. Each run starts at a random step of a test block the detector never
    trained on. Times on screen are the wall clock; the data time is on hover.
-2. **Detection.** At every step our XGBoost detector (111 leakage-audited features, 15 classes, frozen weights) scores
+2. **Detection.** At every step our XGBoost detector (148 leakage-audited causal features, 15 classes, frozen weights,
+   per-type thresholds and a review band near them) scores
    every house. Its verdict for every house is shown on the feeder. A flagged house becomes an incident, with the
    model's probability, its suspected fault and the SHAP reasons; a late SHAP/LIME record attaches to it.
 3. **Investigation.** An LLM agent (Groq `openai/gpt-oss-120b`) investigates at "now". Its case file names the model's
    suspect and the check that tests it (frozen or dropout → `frozen_run`, delay or replay → `replay_match`, noise →
-   `noise_level`, phase imbalance → `phase_balance`). It chooses its tools turn by turn: the grid graph (Neo4j), the
+   `noise_level`, phase imbalance → `phase_balance`); every house's second meter is compared with its main meter by
+   `check_meter_agreement`. It chooses its tools turn by turn: the grid graph (Neo4j), the
    readings, the feeder's physical laws, the checks, reviewed past cases (Qdrant). Causes move only through rules
    measured on the dataset's labelled events; the label and the agent's text never move one. If it submits while a
    check it has could still rule out an open cause, it is sent back once.
@@ -58,7 +61,7 @@ superseded on resume.
 ## Measured on a live run
 
 Live platform, 28 November 2026, 06:15-06:25 UTC, after the fixes of that morning (free Groq tier, test block 3 of
-the v3 dataset, random start):
+the v3 dataset, random start; recorded before the platform moved to v4 on 30 November):
 
 | Measure | Value |
 |---|---|

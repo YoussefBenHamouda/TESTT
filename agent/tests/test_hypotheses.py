@@ -68,10 +68,17 @@ def test_neighbours_moved_supports_grid_and_clears_voltage_measurement_causes():
 
 
 def test_local_check_separates_inside_measurement_family():
-    r = result("frozen_run", "not_frozen", ["meter:H12"])
+    # v4 (2026-11-30): not_frozen no longer rules a frozen meter out (seen 21x under one); a replay match still rules
+    # out a sensor bias, inside the measurement family
+    r = result("replay_match", "replay_confirmed", ["meter:H12"])
     out = update_hypotheses(H_P, r, "meter:H12", ["p"])
-    assert status(out, "frozen_or_dropout") == "eliminated"
+    assert status(out, "sensor_bias") == "eliminated"
     assert status(out, "demand_change") == "open"
+
+
+def test_not_frozen_no_longer_rules_out_a_frozen_meter_on_v4():
+    out = update_hypotheses(H_P, result("frozen_run", "not_frozen", ["meter:H12"]), "meter:H12", ["p"])
+    assert status(out, "frozen_or_dropout") != "eliminated"
 
 
 def test_local_check_never_crosses_family_without_the_documented_exception(monkeypatch):

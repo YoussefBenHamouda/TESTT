@@ -1,1439 +1,56 @@
 {
- "close_min": 0.99,
- "validated_causes": [
-  "delay_or_replay",
-  "frozen_or_dropout"
- ],
- "reason": "highest threshold among those closing the most held-out events with wrong closures <= 10% (at least 20 closures)",
+ "close_min": 1.0,
+ "validated_causes": [],
+ "reason": "no threshold keeps wrong closures within the limit of 10%",
  "by_threshold": {
   "0.8": {
    "closed": 21,
-   "wrong": 0,
-   "wrong_share": 0.0
+   "wrong": 9,
+   "wrong_share": 0.4286
   },
   "0.85": {
-   "closed": 21,
-   "wrong": 0,
-   "wrong_share": 0.0
+   "closed": 19,
+   "wrong": 8,
+   "wrong_share": 0.4211
   },
   "0.9": {
-   "closed": 21,
-   "wrong": 0,
-   "wrong_share": 0.0
+   "closed": 18,
+   "wrong": 7,
+   "wrong_share": 0.3889
   },
   "0.92": {
-   "closed": 21,
-   "wrong": 0,
-   "wrong_share": 0.0
+   "closed": 18,
+   "wrong": 7,
+   "wrong_share": 0.3889
   },
   "0.95": {
-   "closed": 21,
-   "wrong": 0,
-   "wrong_share": 0.0
+   "closed": 18,
+   "wrong": 7,
+   "wrong_share": 0.3889
   },
   "0.97": {
-   "closed": 21,
-   "wrong": 0,
-   "wrong_share": 0.0
+   "closed": 16,
+   "wrong": 6,
+   "wrong_share": 0.375
   },
   "0.99": {
-   "closed": 21,
-   "wrong": 0,
-   "wrong_share": 0.0
+   "closed": 15,
+   "wrong": 6,
+   "wrong_share": 0.4
   }
  },
  "limit": 0.1,
- "min_closures": 20,
- "held_out_events": 191,
+ "min_closures": 5,
+ "held_out_events": 415,
  "skipped": {
-  "detector did not flag it": 18
+  "detector did not flag it": 270
  },
- "study_events": 450,
+ "study_events": 1609,
  "events": [
   {
-   "lead": "transformer_overload",
-   "p": 0.9994,
-   "prior_p": 0.9669,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9841,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9992,
-   "prior_p": 0.9244,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9832,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9992,
-   "prior_p": 0.9347,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9992,
-   "prior_p": 0.9528,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9993,
-   "prior_p": 0.9506,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9957,
-   "prior_p": 0.8258,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9826,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9992,
-   "prior_p": 0.9485,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9847,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
+   "lead": "grid_voltage_event",
    "p": 0.999,
-   "prior_p": 0.897,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9734,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "delay_or_replay",
-   "p": 0.9999,
-   "prior_p": 0.9877,
-   "truth": "delay_or_replay",
-   "eligible": true,
-   "block": 16,
-   "split": "test",
-   "type": "falsified_replay"
-  },
-  {
-   "lead": "delay_or_replay",
-   "p": 0.9999,
-   "prior_p": 0.9864,
-   "truth": "delay_or_replay",
-   "eligible": true,
-   "block": 16,
-   "split": "test",
-   "type": "falsified_replay"
-  },
-  {
-   "lead": "battery_charge_failure",
-   "p": 0.9778,
-   "prior_p": 0.9284,
-   "truth": "battery_charge_failure",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "battery_charge_failure"
-  },
-  {
-   "lead": "battery_charge_failure",
-   "p": 0.9963,
-   "prior_p": 0.9779,
-   "truth": "battery_charge_failure",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "battery_charge_failure"
-  },
-  {
-   "lead": "frozen_or_dropout",
-   "p": 1.0,
-   "prior_p": 0.9835,
-   "truth": "frozen_or_dropout",
-   "eligible": true,
-   "block": 16,
-   "split": "test",
-   "type": "meter_frozen"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9769,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9882,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9762,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9789,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9814,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9783,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9808,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9756,
-   "prior_p": 0.4585,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9786,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9832,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.988,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9994,
-   "prior_p": 0.9711,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9812,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9508,
-   "prior_p": 0.7632,
-   "truth": "outage",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9508,
-   "prior_p": 0.7632,
-   "truth": "battery_discharge_failure",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "battery_discharge_failure"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9992,
-   "prior_p": 0.989,
-   "truth": "outage",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9992,
-   "prior_p": 0.9881,
-   "truth": "outage",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9992,
-   "prior_p": 0.9889,
-   "truth": "outage",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9739,
-   "prior_p": 0.9377,
-   "truth": "outage",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9739,
-   "prior_p": 0.9377,
-   "truth": "battery_discharge_failure",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "battery_discharge_failure"
-  },
-  {
-   "lead": "battery_discharge_failure",
-   "p": 0.7097,
-   "prior_p": 0.9774,
-   "truth": "battery_discharge_failure",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "battery_discharge_failure"
-  },
-  {
-   "lead": "battery_discharge_failure",
-   "p": 0.7274,
-   "prior_p": 0.9798,
-   "truth": "battery_discharge_failure",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "battery_discharge_failure"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9951,
-   "prior_p": 0.9888,
-   "truth": "outage",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.994,
-   "prior_p": 0.9882,
-   "truth": "outage",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9953,
-   "prior_p": 0.9793,
-   "truth": "outage",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "frozen_or_dropout",
-   "p": 1.0,
-   "prior_p": 0.9895,
-   "truth": "frozen_or_dropout",
-   "eligible": true,
-   "block": 16,
-   "split": "test",
-   "type": "meter_dropout"
-  },
-  {
-   "lead": "battery_charge_failure",
-   "p": 0.9907,
-   "prior_p": 0.969,
-   "truth": "battery_charge_failure",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "battery_charge_failure"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9955,
-   "prior_p": 0.989,
-   "truth": "outage",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "frozen_or_dropout",
-   "p": 1.0,
-   "prior_p": 0.9854,
-   "truth": "frozen_or_dropout",
-   "eligible": true,
-   "block": 16,
-   "split": "test",
-   "type": "meter_frozen"
-  },
-  {
-   "lead": "frozen_or_dropout",
-   "p": 1.0,
-   "prior_p": 0.9895,
-   "truth": "frozen_or_dropout",
-   "eligible": true,
-   "block": 16,
-   "split": "test",
-   "type": "meter_dropout"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9768,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9792,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9805,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9788,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.977,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9994,
-   "prior_p": 0.9719,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9994,
-   "prior_p": 0.9782,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9827,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9786,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9738,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.979,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9842,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9994,
-   "prior_p": 0.9684,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 16,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "frozen_or_dropout",
-   "p": 1.0,
-   "prior_p": 0.9893,
-   "truth": "frozen_or_dropout",
-   "eligible": true,
-   "block": 16,
-   "split": "test",
-   "type": "meter_dropout"
-  },
-  {
-   "lead": "frozen_or_dropout",
-   "p": 0.9983,
-   "prior_p": 0.9796,
-   "truth": "frozen_or_dropout",
-   "eligible": true,
-   "block": 16,
-   "split": "test",
-   "type": "meter_frozen"
-  },
-  {
-   "lead": "battery_charge_failure",
-   "p": 0.9959,
-   "prior_p": 0.976,
-   "truth": "battery_charge_failure",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "battery_charge_failure"
-  },
-  {
-   "lead": "battery_charge_failure",
-   "p": 0.9972,
-   "prior_p": 0.9807,
-   "truth": "battery_charge_failure",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "battery_charge_failure"
-  },
-  {
-   "lead": "frozen_or_dropout",
-   "p": 1.0,
-   "prior_p": 0.9892,
-   "truth": "frozen_or_dropout",
-   "eligible": true,
-   "block": 19,
-   "split": "val",
-   "type": "meter_dropout"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9803,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9994,
-   "prior_p": 0.9755,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9993,
-   "prior_p": 0.9633,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9884,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9823,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9994,
-   "prior_p": 0.9738,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9831,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9839,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9789,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9778,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9821,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9993,
-   "prior_p": 0.963,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9994,
-   "prior_p": 0.977,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9839,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9804,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9993,
-   "prior_p": 0.9686,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9786,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9811,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9741,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9849,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9752,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9791,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9777,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9787,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9712,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9854,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9992,
-   "prior_p": 0.989,
-   "truth": "outage",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9992,
-   "prior_p": 0.989,
-   "truth": "outage",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9991,
-   "prior_p": 0.9794,
-   "truth": "outage",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9992,
-   "prior_p": 0.9889,
-   "truth": "outage",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9939,
-   "prior_p": 0.9857,
-   "truth": "outage",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9808,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9877,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9775,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9788,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9725,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9772,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9692,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9783,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9872,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9812,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9865,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9991,
-   "prior_p": 0.917,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9799,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "frozen_or_dropout",
-   "p": 1.0,
-   "prior_p": 0.9892,
-   "truth": "frozen_or_dropout",
-   "eligible": true,
-   "block": 19,
-   "split": "val",
-   "type": "meter_dropout"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9991,
-   "prior_p": 0.9877,
-   "truth": "outage",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9991,
-   "prior_p": 0.9794,
-   "truth": "outage",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9991,
-   "prior_p": 0.9794,
-   "truth": "outage",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "delay_or_replay",
-   "p": 0.9999,
-   "prior_p": 0.9876,
-   "truth": "delay_or_replay",
-   "eligible": true,
-   "block": 19,
-   "split": "val",
-   "type": "falsified_replay"
-  },
-  {
-   "lead": "frozen_or_dropout",
-   "p": 1.0,
-   "prior_p": 0.9893,
-   "truth": "frozen_or_dropout",
-   "eligible": true,
-   "block": 19,
-   "split": "val",
-   "type": "meter_dropout"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9957,
-   "prior_p": 0.9883,
-   "truth": "outage",
-   "eligible": false,
-   "block": 19,
-   "split": "val",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "delay_or_replay",
-   "p": 0.9996,
-   "prior_p": 0.9867,
-   "truth": "delay_or_replay",
-   "eligible": true,
-   "block": 22,
-   "split": "test",
-   "type": "falsified_replay"
-  },
-  {
-   "lead": "delay_or_replay",
-   "p": 0.4351,
-   "prior_p": 0.2472,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9858,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9994,
-   "prior_p": 0.9634,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9855,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9994,
-   "prior_p": 0.9683,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9994,
-   "prior_p": 0.9656,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9822,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9844,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9858,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9994,
-   "prior_p": 0.9704,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9837,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9994,
-   "prior_p": 0.9754,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9991,
-   "prior_p": 0.9213,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9966,
-   "prior_p": 0.7255,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9986,
-   "prior_p": 0.916,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9994,
-   "prior_p": 0.9724,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9883,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9994,
-   "prior_p": 0.9635,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9743,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9994,
-   "prior_p": 0.9803,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9872,
+   "prior_p": 0.9749,
    "truth": "grid_voltage_event",
    "eligible": false,
    "block": 22,
@@ -1443,7 +60,7 @@
   {
    "lead": "grid_voltage_event",
    "p": 0.9984,
-   "prior_p": 0.8282,
+   "prior_p": 0.9661,
    "truth": "grid_voltage_event",
    "eligible": false,
    "block": 22,
@@ -1452,8 +69,8 @@
   },
   {
    "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9764,
+   "p": 0.999,
+   "prior_p": 0.9839,
    "truth": "grid_voltage_event",
    "eligible": false,
    "block": 22,
@@ -1462,18 +79,8 @@
   },
   {
    "lead": "grid_voltage_event",
-   "p": 0.9992,
-   "prior_p": 0.9475,
-   "truth": "grid_voltage_event",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "sustained_undervoltage"
-  },
-  {
-   "lead": "grid_voltage_event",
-   "p": 0.9995,
-   "prior_p": 0.9757,
+   "p": 0.9988,
+   "prior_p": 0.9823,
    "truth": "grid_voltage_event",
    "eligible": false,
    "block": 22,
@@ -1483,7 +90,7 @@
   {
    "lead": "grid_voltage_event",
    "p": 0.9991,
-   "prior_p": 0.9678,
+   "prior_p": 0.9852,
    "truth": "grid_voltage_event",
    "eligible": false,
    "block": 22,
@@ -1492,458 +99,1818 @@
   },
   {
    "lead": "grid_voltage_event",
+   "p": 0.9985,
+   "prior_p": 0.9761,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.999,
+   "prior_p": 0.9843,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.999,
+   "prior_p": 0.9831,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9974,
+   "prior_p": 0.9346,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.999,
+   "prior_p": 0.985,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9987,
+   "prior_p": 0.9743,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.999,
+   "prior_p": 0.9844,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9501,
+   "prior_p": 0.1317,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9991,
+   "prior_p": 0.9851,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9991,
+   "prior_p": 0.9766,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9991,
+   "prior_p": 0.9835,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9991,
+   "prior_p": 0.9857,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
    "p": 0.9992,
-   "prior_p": 0.9591,
-   "truth": "pv_underperformance",
+   "prior_p": 0.9847,
+   "truth": "grid_voltage_event",
    "eligible": false,
-   "block": 22,
+   "block": 16,
    "split": "test",
-   "type": "pv_partial_shading"
+   "type": "sustained_undervoltage"
   },
   {
-   "lead": "sensor_bias",
-   "p": 0.9919,
-   "prior_p": 0.9606,
-   "truth": "sensor_bias",
+   "lead": "grid_voltage_event",
+   "p": 0.9977,
+   "prior_p": 0.9464,
+   "truth": "grid_voltage_event",
    "eligible": false,
-   "block": 22,
+   "block": 16,
    "split": "test",
-   "type": "voltage_sensor_fault"
+   "type": "sustained_undervoltage"
   },
   {
-   "lead": "delay_or_replay",
-   "p": 0.9999,
-   "prior_p": 0.9867,
-   "truth": "delay_or_replay",
+   "lead": "grid_voltage_event",
+   "p": 0.9991,
+   "prior_p": 0.9755,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9991,
+   "prior_p": 0.9832,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9991,
+   "prior_p": 0.9765,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.999,
+   "prior_p": 0.9816,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9991,
+   "prior_p": 0.9766,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9991,
+   "prior_p": 0.9755,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9991,
+   "prior_p": 0.9834,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5114,
+   "prior_p": 0.8973,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9109,
+   "prior_p": 0.3905,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.6472,
+   "prior_p": 0.1029,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9054,
+   "prior_p": 0.3751,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.8707,
+   "prior_p": 0.3082,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.8125,
+   "prior_p": 0.1924,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5785,
+   "prior_p": 0.9222,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.8796,
+   "prior_p": 0.3291,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9131,
+   "prior_p": 0.4142,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5328,
+   "prior_p": 0.914,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.8793,
+   "prior_p": 0.3286,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5507,
+   "prior_p": 0.9025,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5406,
+   "prior_p": 0.9156,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9984,
+   "prior_p": 0.9723,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9988,
+   "prior_p": 0.9807,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9982,
+   "prior_p": 0.9671,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9986,
+   "prior_p": 0.9778,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9983,
+   "prior_p": 0.9704,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.998,
+   "prior_p": 0.9604,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9987,
+   "prior_p": 0.9769,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9986,
+   "prior_p": 0.9766,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9987,
+   "prior_p": 0.9791,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9986,
+   "prior_p": 0.9756,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9977,
+   "prior_p": 0.9608,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9987,
+   "prior_p": 0.9763,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9985,
+   "prior_p": 0.9731,
+   "truth": "grid_voltage_event",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "sustained_undervoltage"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9806,
+   "prior_p": 0.9709,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9909,
+   "prior_p": 0.9857,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.895,
+   "prior_p": 0.9237,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9888,
+   "prior_p": 0.9762,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9708,
+   "prior_p": 0.9785,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.988,
+   "prior_p": 0.9753,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9876,
+   "prior_p": 0.9747,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9873,
+   "prior_p": 0.9743,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9889,
+   "prior_p": 0.9763,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9882,
+   "prior_p": 0.9754,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9888,
+   "prior_p": 0.9761,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9885,
+   "prior_p": 0.983,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.99,
+   "prior_p": 0.9848,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9904,
+   "prior_p": 0.9851,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.989,
+   "prior_p": 0.9764,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9862,
+   "prior_p": 0.9723,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9886,
+   "prior_p": 0.9758,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.988,
+   "prior_p": 0.975,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9795,
+   "prior_p": 0.9626,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9885,
+   "prior_p": 0.9756,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.988,
+   "prior_p": 0.975,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9889,
+   "prior_p": 0.9763,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9856,
+   "prior_p": 0.9719,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9889,
+   "prior_p": 0.9762,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9876,
+   "prior_p": 0.9744,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9885,
+   "prior_p": 0.9759,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9862,
+   "prior_p": 0.9725,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "sensor_noise",
+   "p": 0.8463,
+   "prior_p": 0.7876,
+   "truth": "transformer_overload",
    "eligible": true,
-   "block": 22,
-   "split": "test",
-   "type": "falsified_replay"
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
   },
   {
-   "lead": "sensor_bias",
-   "p": 0.9919,
-   "prior_p": 0.9589,
-   "truth": "sensor_bias",
+   "lead": "transformer_overload",
+   "p": 0.9878,
+   "prior_p": 0.9748,
+   "truth": "transformer_overload",
    "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "voltage_sensor_fault"
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
   },
   {
-   "lead": "frozen_or_dropout",
-   "p": 0.9999,
+   "lead": "transformer_overload",
+   "p": 0.9908,
+   "prior_p": 0.9858,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9902,
+   "prior_p": 0.9848,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9882,
+   "prior_p": 0.9752,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9124,
+   "prior_p": 0.9367,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9879,
+   "prior_p": 0.9747,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.991,
+   "prior_p": 0.986,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9885,
+   "prior_p": 0.9755,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9889,
+   "prior_p": 0.9759,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9877,
+   "prior_p": 0.9741,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9876,
+   "prior_p": 0.9741,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9875,
+   "prior_p": 0.9743,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9909,
+   "prior_p": 0.9859,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9861,
+   "prior_p": 0.9724,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9909,
+   "prior_p": 0.9858,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9872,
+   "prior_p": 0.98,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9884,
+   "prior_p": 0.9827,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9875,
+   "prior_p": 0.9743,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9881,
+   "prior_p": 0.975,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.991,
+   "prior_p": 0.986,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9877,
+   "prior_p": 0.9746,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.989,
+   "prior_p": 0.9763,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9898,
    "prior_p": 0.9846,
-   "truth": "frozen_or_dropout",
-   "eligible": true,
-   "block": 22,
-   "split": "test",
-   "type": "meter_frozen"
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
   },
   {
-   "lead": "frozen_or_dropout",
-   "p": 1.0,
-   "prior_p": 0.9803,
-   "truth": "frozen_or_dropout",
-   "eligible": true,
-   "block": 22,
-   "split": "test",
-   "type": "meter_frozen"
+   "lead": "transformer_overload",
+   "p": 0.9875,
+   "prior_p": 0.9743,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "sensor_bias",
+   "p": 0.9914,
+   "prior_p": 0.9732,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.9893,
+   "prior_p": 0.8084,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.5203,
+   "prior_p": 0.0387,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9915,
+   "prior_p": 0.9822,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.986,
+   "prior_p": 0.9742,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9916,
+   "prior_p": 0.983,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9737,
+   "prior_p": 0.9527,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9897,
+   "prior_p": 0.972,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9866,
+   "prior_p": 0.98,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.986,
+   "prior_p": 0.9743,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.7713,
+   "prior_p": 0.9785,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9347,
+   "prior_p": 0.9077,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "transformer_overload"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9918,
+   "prior_p": 0.975,
+   "truth": "transformer_overload",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "transformer_overload"
   },
   {
    "lead": "outage",
-   "p": 0.5853,
-   "prior_p": 0.7398,
-   "truth": "battery_discharge_failure",
+   "p": 0.9992,
+   "prior_p": 0.9786,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9992,
+   "prior_p": 0.9882,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9778,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9769,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9776,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9768,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9876,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9785,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9784,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9992,
+   "prior_p": 0.9779,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9992,
+   "prior_p": 0.988,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9991,
+   "prior_p": 0.9783,
+   "truth": "outage",
    "eligible": false,
    "block": 22,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9992,
+   "prior_p": 0.9877,
+   "truth": "outage",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9781,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9782,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9873,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9783,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9781,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9784,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9784,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9785,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9782,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9782,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9874,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9784,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9875,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9883,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9439,
+   "prior_p": 0.8372,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9784,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9781,
+   "truth": "outage",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9439,
+   "prior_p": 0.8372,
+   "truth": "battery_discharge_failure",
+   "eligible": false,
+   "block": 16,
    "split": "test",
    "type": "battery_discharge_failure"
   },
   {
    "lead": "outage",
-   "p": 0.9992,
-   "prior_p": 0.989,
-   "truth": "outage",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.5853,
-   "prior_p": 0.7398,
-   "truth": "outage",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.999,
-   "prior_p": 0.9793,
-   "truth": "outage",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.9992,
-   "prior_p": 0.9888,
-   "truth": "outage",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9775,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9816,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9992,
-   "prior_p": 0.9499,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9853,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9796,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9816,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
    "p": 0.9994,
-   "prior_p": 0.9698,
-   "truth": "transformer_overload",
+   "prior_p": 0.9872,
+   "truth": "outage",
    "eligible": false,
-   "block": 22,
+   "block": 16,
    "split": "test",
-   "type": "transformer_overload"
+   "type": "localized_grid_outage"
   },
   {
-   "lead": "transformer_overload",
-   "p": 0.9966,
-   "prior_p": 0.7651,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9863,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.978,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9996,
-   "prior_p": 0.9857,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9993,
-   "prior_p": 0.9571,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
+   "lead": "outage",
    "p": 0.9994,
-   "prior_p": 0.9673,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "outage",
-   "p": 0.999,
-   "prior_p": 0.9793,
+   "prior_p": 0.9881,
    "truth": "outage",
    "eligible": false,
-   "block": 22,
+   "block": 16,
    "split": "test",
    "type": "localized_grid_outage"
   },
   {
    "lead": "outage",
-   "p": 0.999,
-   "prior_p": 0.9793,
-   "truth": "outage",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.999,
-   "prior_p": 0.9793,
-   "truth": "outage",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "outage",
-   "p": 0.999,
-   "prior_p": 0.9793,
-   "truth": "outage",
-   "eligible": false,
-   "block": 22,
-   "split": "test",
-   "type": "localized_grid_outage"
-  },
-  {
-   "lead": "sensor_noise",
-   "p": 0.9617,
-   "prior_p": 0.9688,
-   "truth": "sensor_noise",
-   "eligible": false,
-   "block": 24,
-   "split": "val",
-   "type": "meter_noise"
-  },
-  {
-   "lead": "frozen_or_dropout",
-   "p": 0.9973,
-   "prior_p": 0.977,
-   "truth": "frozen_or_dropout",
-   "eligible": true,
-   "block": 24,
-   "split": "val",
-   "type": "meter_frozen"
-  },
-  {
-   "lead": "transformer_overload",
    "p": 0.9994,
-   "prior_p": 0.9771,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 24,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9811,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 24,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9993,
-   "prior_p": 0.9611,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 24,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9992,
-   "prior_p": 0.927,
-   "truth": "transformer_overload",
-   "eligible": false,
-   "block": 24,
-   "split": "val",
-   "type": "transformer_overload"
-  },
-  {
-   "lead": "transformer_overload",
-   "p": 0.9995,
    "prior_p": 0.9786,
-   "truth": "transformer_overload",
+   "truth": "outage",
    "eligible": false,
-   "block": 24,
-   "split": "val",
-   "type": "transformer_overload"
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
   },
   {
-   "lead": "transformer_overload",
-   "p": 0.999,
-   "prior_p": 0.9354,
-   "truth": "transformer_overload",
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9872,
+   "truth": "battery_discharge_failure",
    "eligible": false,
-   "block": 24,
-   "split": "val",
-   "type": "transformer_overload"
+   "block": 16,
+   "split": "test",
+   "type": "battery_discharge_failure"
   },
   {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9832,
-   "truth": "transformer_overload",
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9786,
+   "truth": "outage",
    "eligible": false,
-   "block": 24,
-   "split": "val",
-   "type": "transformer_overload"
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
   },
   {
-   "lead": "transformer_overload",
-   "p": 0.9993,
-   "prior_p": 0.9458,
-   "truth": "transformer_overload",
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.988,
+   "truth": "outage",
    "eligible": false,
-   "block": 24,
-   "split": "val",
-   "type": "transformer_overload"
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
   },
   {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9865,
-   "truth": "transformer_overload",
+   "lead": "outage",
+   "p": 0.9321,
+   "prior_p": 0.8259,
+   "truth": "outage",
    "eligible": false,
-   "block": 24,
-   "split": "val",
-   "type": "transformer_overload"
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
   },
   {
-   "lead": "transformer_overload",
-   "p": 0.9993,
-   "prior_p": 0.9565,
-   "truth": "transformer_overload",
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9785,
+   "truth": "outage",
    "eligible": false,
-   "block": 24,
-   "split": "val",
-   "type": "transformer_overload"
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
   },
   {
-   "lead": "transformer_overload",
-   "p": 0.9995,
-   "prior_p": 0.9844,
-   "truth": "transformer_overload",
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9781,
+   "truth": "outage",
    "eligible": false,
-   "block": 24,
-   "split": "val",
-   "type": "transformer_overload"
+   "block": 16,
+   "split": "test",
+   "type": "localized_grid_outage"
   },
   {
-   "lead": "transformer_overload",
-   "p": 0.9987,
-   "prior_p": 0.8938,
-   "truth": "transformer_overload",
+   "lead": "outage",
+   "p": 0.9321,
+   "prior_p": 0.8259,
+   "truth": "battery_discharge_failure",
    "eligible": false,
-   "block": 24,
-   "split": "val",
-   "type": "transformer_overload"
+   "block": 16,
+   "split": "test",
+   "type": "battery_discharge_failure"
   },
   {
-   "lead": "transformer_overload",
-   "p": 0.9974,
-   "prior_p": 0.8958,
-   "truth": "transformer_overload",
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9782,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9606,
+   "prior_p": 0.8754,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9878,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9868,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9606,
+   "prior_p": 0.8754,
+   "truth": "battery_discharge_failure",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "battery_discharge_failure"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9992,
+   "prior_p": 0.9722,
+   "truth": "outage",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9992,
+   "prior_p": 0.9722,
+   "truth": "battery_discharge_failure",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "battery_discharge_failure"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9782,
+   "truth": "outage",
    "eligible": false,
    "block": 24,
    "split": "val",
-   "type": "transformer_overload"
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9875,
+   "truth": "outage",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9861,
+   "truth": "outage",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9785,
+   "truth": "outage",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9785,
+   "truth": "outage",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "localized_grid_outage"
+  },
+  {
+   "lead": "outage",
+   "p": 0.9994,
+   "prior_p": 0.9861,
+   "truth": "battery_discharge_failure",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "battery_discharge_failure"
+  },
+  {
+   "lead": "battery_charge_failure",
+   "p": 0.9125,
+   "prior_p": 0.8518,
+   "truth": "battery_charge_failure",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "battery_charge_failure"
+  },
+  {
+   "lead": "battery_charge_failure",
+   "p": 0.9682,
+   "prior_p": 0.9522,
+   "truth": "battery_charge_failure",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "battery_charge_failure"
+  },
+  {
+   "lead": "pv_underperformance",
+   "p": 0.9694,
+   "prior_p": 0.9786,
+   "truth": "battery_charge_failure",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "battery_charge_failure"
+  },
+  {
+   "lead": "battery_charge_failure",
+   "p": 0.8878,
+   "prior_p": 0.7667,
+   "truth": "battery_charge_failure",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "battery_charge_failure"
+  },
+  {
+   "lead": "battery_charge_failure",
+   "p": 0.9914,
+   "prior_p": 0.9936,
+   "truth": "battery_charge_failure",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "battery_charge_failure"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8086,
+   "prior_p": 0.7091,
+   "truth": "battery_discharge_failure",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "battery_discharge_failure"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8302,
+   "prior_p": 0.7004,
+   "truth": "frozen_or_dropout",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "meter_frozen"
   },
   {
    "lead": "frozen_or_dropout",
-   "p": 0.9972,
-   "prior_p": 0.9767,
+   "p": 0.8477,
+   "prior_p": 0.2758,
    "truth": "frozen_or_dropout",
    "eligible": true,
+   "block": 22,
+   "split": "test",
+   "type": "meter_frozen"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.9763,
+   "prior_p": 0.778,
+   "truth": "frozen_or_dropout",
+   "eligible": false,
    "block": 24,
    "split": "val",
    "type": "meter_frozen"
   },
   {
-   "lead": "frozen_or_dropout",
-   "p": 1.0,
-   "prior_p": 0.9843,
+   "lead": "sensor_drift",
+   "p": 0.784,
+   "prior_p": 0.7175,
    "truth": "frozen_or_dropout",
-   "eligible": true,
+   "eligible": false,
    "block": 24,
    "split": "val",
    "type": "meter_frozen"
   },
   {
+   "lead": "no_fault",
+   "p": 0.913,
+   "prior_p": 0.825,
+   "truth": "frozen_or_dropout",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "meter_frozen"
+  },
+  {
    "lead": "frozen_or_dropout",
-   "p": 1.0,
-   "prior_p": 0.9895,
+   "p": 0.9996,
+   "prior_p": 0.9618,
+   "truth": "frozen_or_dropout",
+   "eligible": true,
+   "block": 22,
+   "split": "test",
+   "type": "meter_dropout"
+  },
+  {
+   "lead": "frozen_or_dropout",
+   "p": 0.9998,
+   "prior_p": 0.9845,
+   "truth": "frozen_or_dropout",
+   "eligible": true,
+   "block": 22,
+   "split": "test",
+   "type": "meter_dropout"
+  },
+  {
+   "lead": "frozen_or_dropout",
+   "p": 0.8038,
+   "prior_p": 0.9656,
+   "truth": "frozen_or_dropout",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "meter_dropout"
+  },
+  {
+   "lead": "frozen_or_dropout",
+   "p": 0.587,
+   "prior_p": 0.9032,
+   "truth": "frozen_or_dropout",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "meter_dropout"
+  },
+  {
+   "lead": "frozen_or_dropout",
+   "p": 0.9994,
+   "prior_p": 0.9524,
    "truth": "frozen_or_dropout",
    "eligible": true,
    "block": 24,
@@ -1951,14 +1918,2284 @@
    "type": "meter_dropout"
   },
   {
-   "lead": "delay_or_replay",
-   "p": 0.9999,
-   "prior_p": 0.9873,
-   "truth": "delay_or_replay",
+   "lead": "frozen_or_dropout",
+   "p": 0.9998,
+   "prior_p": 0.9799,
+   "truth": "frozen_or_dropout",
    "eligible": true,
    "block": 24,
    "split": "val",
+   "type": "meter_dropout"
+  },
+  {
+   "lead": "frozen_or_dropout",
+   "p": 0.9998,
+   "prior_p": 0.9744,
+   "truth": "frozen_or_dropout",
+   "eligible": true,
+   "block": 19,
+   "split": "val",
+   "type": "meter_dropout"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.889,
+   "prior_p": 0.858,
+   "truth": "sensor_drift",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "meter_drift"
+  },
+  {
+   "lead": "sensor_noise",
+   "p": 0.9977,
+   "prior_p": 0.9964,
+   "truth": "sensor_noise",
+   "eligible": true,
+   "block": 22,
+   "split": "test",
+   "type": "meter_noise"
+  },
+  {
+   "lead": "sensor_noise",
+   "p": 0.975,
+   "prior_p": 0.9457,
+   "truth": "sensor_noise",
+   "eligible": true,
+   "block": 19,
+   "split": "val",
+   "type": "meter_noise"
+  },
+  {
+   "lead": "sensor_noise",
+   "p": 0.9966,
+   "prior_p": 0.9947,
+   "truth": "sensor_noise",
+   "eligible": true,
+   "block": 19,
+   "split": "val",
+   "type": "meter_noise"
+  },
+  {
+   "lead": "sensor_noise",
+   "p": 0.9688,
+   "prior_p": 0.9473,
+   "truth": "sensor_noise",
+   "eligible": true,
+   "block": 19,
+   "split": "val",
+   "type": "meter_noise"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.9801,
+   "prior_p": 0.7355,
+   "truth": "sensor_bias",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "meter_bias_current"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.6361,
+   "prior_p": 0.6744,
+   "truth": "sensor_bias",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "voltage_sensor_fault"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.9107,
+   "prior_p": 0.1817,
+   "truth": "sensor_bias",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "voltage_sensor_fault"
+  },
+  {
+   "lead": "sensor_bias",
+   "p": 0.8936,
+   "prior_p": 0.843,
+   "truth": "sensor_bias",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "voltage_sensor_fault"
+  },
+  {
+   "lead": "sensor_bias",
+   "p": 0.9824,
+   "prior_p": 0.9614,
+   "truth": "sensor_bias",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "voltage_sensor_fault"
+  },
+  {
+   "lead": "sensor_bias",
+   "p": 0.9945,
+   "prior_p": 0.9691,
+   "truth": "sensor_bias",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "voltage_sensor_fault"
+  },
+  {
+   "lead": "sensor_bias",
+   "p": 0.9938,
+   "prior_p": 0.9681,
+   "truth": "sensor_bias",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "voltage_sensor_fault"
+  },
+  {
+   "lead": "sensor_bias",
+   "p": 0.9836,
+   "prior_p": 0.9632,
+   "truth": "sensor_bias",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "voltage_sensor_fault"
+  },
+  {
+   "lead": "delay_or_replay",
+   "p": 0.9982,
+   "prior_p": 0.9973,
+   "truth": "sensor_bias",
+   "eligible": true,
+   "block": 19,
+   "split": "val",
+   "type": "voltage_sensor_fault"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.9987,
+   "prior_p": 0.9775,
+   "truth": "falsified_reporting",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "falsified_under_report"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.9083,
+   "prior_p": 0.7504,
+   "truth": "falsified_reporting",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "falsified_under_report"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.9707,
+   "prior_p": 0.652,
+   "truth": "falsified_reporting",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "falsified_under_report"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.9316,
+   "prior_p": 0.6969,
+   "truth": "falsified_reporting",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "falsified_under_report"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.5825,
+   "prior_p": 0.2225,
+   "truth": "falsified_reporting",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "falsified_under_report"
+  },
+  {
+   "lead": "frozen_or_dropout",
+   "p": 0.5448,
+   "prior_p": 0.1061,
+   "truth": "falsified_reporting",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "falsified_under_report"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.8669,
+   "prior_p": 0.5945,
+   "truth": "falsified_reporting",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "falsified_under_report"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.7766,
+   "prior_p": 0.6458,
+   "truth": "falsified_reporting",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "falsified_under_report"
+  },
+  {
+   "lead": "delay_or_replay",
+   "p": 0.9965,
+   "prior_p": 0.9885,
+   "truth": "delay_or_replay",
+   "eligible": true,
+   "block": 16,
+   "split": "test",
    "type": "falsified_replay"
+  },
+  {
+   "lead": "delay_or_replay",
+   "p": 0.9959,
+   "prior_p": 0.9938,
+   "truth": "delay_or_replay",
+   "eligible": true,
+   "block": 22,
+   "split": "test",
+   "type": "falsified_replay"
+  },
+  {
+   "lead": "delay_or_replay",
+   "p": 0.9905,
+   "prior_p": 0.9932,
+   "truth": "delay_or_replay",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "falsified_replay"
+  },
+  {
+   "lead": "delay_or_replay",
+   "p": 0.9937,
+   "prior_p": 0.9956,
+   "truth": "delay_or_replay",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "falsified_replay"
+  },
+  {
+   "lead": "sensor_scale",
+   "p": 0.465,
+   "prior_p": 0.0099,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_appliance_failure"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9146,
+   "prior_p": 0.9027,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8898,
+   "prior_p": 0.732,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.6113,
+   "prior_p": 0.9755,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "pv_underperformance",
+   "p": 0.9765,
+   "prior_p": 0.4008,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "sensor_drift",
+   "p": 0.5163,
+   "prior_p": 0.7218,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.6922,
+   "prior_p": 0.9826,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.9949,
+   "prior_p": 0.9089,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "sensor_bias",
+   "p": 0.9004,
+   "prior_p": 0.8688,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8525,
+   "prior_p": 0.7947,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8781,
+   "prior_p": 0.8495,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.7647,
+   "prior_p": 0.7901,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.5711,
+   "prior_p": 0.1028,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8103,
+   "prior_p": 0.7844,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "sensor_bias",
+   "p": 0.7172,
+   "prior_p": 0.6012,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8564,
+   "prior_p": 0.8724,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "delay_or_replay",
+   "p": 0.9971,
+   "prior_p": 0.9955,
+   "truth": "no_fault",
+   "eligible": true,
+   "block": 24,
+   "split": "val",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.903,
+   "prior_p": 0.9217,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.955,
+   "prior_p": 0.9242,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "delay_or_replay",
+   "p": 0.9226,
+   "prior_p": 0.9941,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8764,
+   "prior_p": 0.8508,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.9976,
+   "prior_p": 0.9476,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "sensor_bias",
+   "p": 0.5742,
+   "prior_p": 0.1624,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.7827,
+   "prior_p": 0.8193,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_cloud_passage"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5616,
+   "prior_p": 0.9425,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.8414,
+   "prior_p": 0.1762,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "delay_or_replay",
+   "p": 0.9676,
+   "prior_p": 0.9495,
+   "truth": "no_fault",
+   "eligible": true,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.529,
+   "prior_p": 0.9252,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.4968,
+   "prior_p": 0.9192,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.7264,
+   "prior_p": 0.1348,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.7142,
+   "prior_p": 0.1267,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.7337,
+   "prior_p": 0.1396,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8783,
+   "prior_p": 0.3069,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.6707,
+   "prior_p": 0.1065,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.7626,
+   "prior_p": 0.1659,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.7058,
+   "prior_p": 0.1243,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.706,
+   "prior_p": 0.1236,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.7189,
+   "prior_p": 0.1295,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.6394,
+   "prior_p": 0.0936,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8248,
+   "prior_p": 0.2202,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9762,
+   "prior_p": 0.9162,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.6949,
+   "prior_p": 0.1201,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8214,
+   "prior_p": 0.2187,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.6688,
+   "prior_p": 0.1044,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.6904,
+   "prior_p": 0.1155,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.7896,
+   "prior_p": 0.1807,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.7768,
+   "prior_p": 0.173,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5955,
+   "prior_p": 0.0826,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.665,
+   "prior_p": 0.1056,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.6941,
+   "prior_p": 0.117,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.7519,
+   "prior_p": 0.151,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5271,
+   "prior_p": 0.0607,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.813,
+   "prior_p": 0.206,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.7342,
+   "prior_p": 0.14,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.6569,
+   "prior_p": 0.1025,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.6185,
+   "prior_p": 0.0967,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.5661,
+   "prior_p": 0.0805,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.5357,
+   "prior_p": 0.0708,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5881,
+   "prior_p": 0.9383,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.5371,
+   "prior_p": 0.0713,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.5916,
+   "prior_p": 0.0822,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.568,
+   "prior_p": 0.0803,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.572,
+   "prior_p": 0.0819,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.5264,
+   "prior_p": 0.0694,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.6772,
+   "prior_p": 0.119,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5028,
+   "prior_p": 0.9169,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.5345,
+   "prior_p": 0.071,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5109,
+   "prior_p": 0.0491,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.7303,
+   "prior_p": 0.1189,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.9763,
+   "prior_p": 0.9066,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.6369,
+   "prior_p": 0.0953,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5196,
+   "prior_p": 0.0513,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5483,
+   "prior_p": 0.0579,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5336,
+   "prior_p": 0.0561,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.4483,
+   "prior_p": 0.0406,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.4851,
+   "prior_p": 0.0434,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5049,
+   "prior_p": 0.0486,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5754,
+   "prior_p": 0.0624,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.4718,
+   "prior_p": 0.0428,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5011,
+   "prior_p": 0.0481,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_dip_ok"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9849,
+   "prior_p": 0.7755,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9737,
+   "prior_p": 0.6743,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9817,
+   "prior_p": 0.7432,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9737,
+   "prior_p": 0.6746,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9751,
+   "prior_p": 0.6817,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9829,
+   "prior_p": 0.7571,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9825,
+   "prior_p": 0.7487,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9775,
+   "prior_p": 0.7054,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9712,
+   "prior_p": 0.6548,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9812,
+   "prior_p": 0.736,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9766,
+   "prior_p": 0.7011,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9766,
+   "prior_p": 0.6976,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9864,
+   "prior_p": 0.7934,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.989,
+   "prior_p": 0.9126,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.5068,
+   "prior_p": 0.0687,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.5294,
+   "prior_p": 0.0747,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.7927,
+   "prior_p": 0.7342,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "delay_or_replay",
+   "p": 0.8876,
+   "prior_p": 0.8469,
+   "truth": "no_fault",
+   "eligible": true,
+   "block": 22,
+   "split": "test",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.5152,
+   "prior_p": 0.0655,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.6053,
+   "prior_p": 0.8259,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.993,
+   "prior_p": 0.9024,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.5713,
+   "prior_p": 0.0807,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9777,
+   "prior_p": 0.7443,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9873,
+   "prior_p": 0.8264,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.5624,
+   "prior_p": 0.0798,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9881,
+   "prior_p": 0.8389,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9913,
+   "prior_p": 0.8751,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9915,
+   "prior_p": 0.8815,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9903,
+   "prior_p": 0.7587,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9879,
+   "prior_p": 0.8424,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9778,
+   "prior_p": 0.6565,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9913,
+   "prior_p": 0.8791,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9888,
+   "prior_p": 0.8497,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.99,
+   "prior_p": 0.8664,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9757,
+   "prior_p": 0.7301,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.999,
+   "prior_p": 0.9772,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9789,
+   "prior_p": 0.7341,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5629,
+   "prior_p": 0.9115,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9762,
+   "prior_p": 0.7311,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9899,
+   "prior_p": 0.8593,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9922,
+   "prior_p": 0.8919,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9898,
+   "prior_p": 0.8681,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5556,
+   "prior_p": 0.9114,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9877,
+   "prior_p": 0.8434,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9883,
+   "prior_p": 0.8471,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9899,
+   "prior_p": 0.8652,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9688,
+   "prior_p": 0.6736,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9925,
+   "prior_p": 0.8972,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9792,
+   "prior_p": 0.7586,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9826,
+   "prior_p": 0.7208,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.977,
+   "prior_p": 0.737,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.8877,
+   "prior_p": 0.086,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5804,
+   "prior_p": 0.9082,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9836,
+   "prior_p": 0.7994,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9944,
+   "prior_p": 0.9212,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.972,
+   "prior_p": 0.7015,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9862,
+   "prior_p": 0.8265,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "grid_voltage_event",
+   "p": 0.9849,
+   "prior_p": 0.804,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5968,
+   "prior_p": 0.9137,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_voltage_transient"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9533,
+   "prior_p": 0.9131,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9565,
+   "prior_p": 0.9168,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9266,
+   "prior_p": 0.8689,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9441,
+   "prior_p": 0.9047,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9407,
+   "prior_p": 0.8913,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9779,
+   "prior_p": 0.6643,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9541,
+   "prior_p": 0.9136,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9466,
+   "prior_p": 0.9039,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9554,
+   "prior_p": 0.9143,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9014,
+   "prior_p": 0.8249,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9557,
+   "prior_p": 0.9149,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9444,
+   "prior_p": 0.8981,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "transformer_overload",
+   "p": 0.9511,
+   "prior_p": 0.9087,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "sensor_drift",
+   "p": 0.9459,
+   "prior_p": 0.8865,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8206,
+   "prior_p": 0.7401,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.6825,
+   "prior_p": 0.6421,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_heavy_load_day"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9293,
+   "prior_p": 0.1988,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.989,
+   "prior_p": 0.1732,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9244,
+   "prior_p": 0.2314,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9894,
+   "prior_p": 0.1854,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8978,
+   "prior_p": 0.1795,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.5333,
+   "prior_p": 0.0406,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9302,
+   "prior_p": 0.2097,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9196,
+   "prior_p": 0.2051,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9857,
+   "prior_p": 0.1439,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9128,
+   "prior_p": 0.1981,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9887,
+   "prior_p": 0.1757,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9792,
+   "prior_p": 0.134,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8795,
+   "prior_p": 0.1741,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 16,
+   "split": "test",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8454,
+   "prior_p": 0.5601,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 22,
+   "split": "test",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "falsified_reporting",
+   "p": 0.8192,
+   "prior_p": 0.9655,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 24,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9496,
+   "prior_p": 0.0385,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9686,
+   "prior_p": 0.0608,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9601,
+   "prior_p": 0.0511,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9476,
+   "prior_p": 0.0385,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9627,
+   "prior_p": 0.0772,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9517,
+   "prior_p": 0.052,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9285,
+   "prior_p": 0.0294,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9515,
+   "prior_p": 0.0376,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9621,
+   "prior_p": 0.0481,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9516,
+   "prior_p": 0.0426,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9526,
+   "prior_p": 0.0358,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9525,
+   "prior_p": 0.0442,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.962,
+   "prior_p": 0.0579,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8547,
+   "prior_p": 0.1375,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9802,
+   "prior_p": 0.1241,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9777,
+   "prior_p": 0.1662,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9832,
+   "prior_p": 0.1459,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9797,
+   "prior_p": 0.1354,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9693,
+   "prior_p": 0.1292,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8444,
+   "prior_p": 0.1359,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9817,
+   "prior_p": 0.1581,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.982,
+   "prior_p": 0.14,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.98,
+   "prior_p": 0.1442,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9836,
+   "prior_p": 0.1535,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.8392,
+   "prior_p": 0.1483,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "no_fault",
+   "p": 0.9802,
+   "prior_p": 0.1358,
+   "truth": "no_fault",
+   "eligible": false,
+   "block": 19,
+   "split": "val",
+   "type": "hn_overload_transient"
+  },
+  {
+   "lead": "frozen_or_dropout",
+   "p": 0.9975,
+   "prior_p": 0.966,
+   "truth": "no_fault",
+   "eligible": true,
+   "block": 16,
+   "split": "test",
+   "type": "hn_comms_maintenance"
+  },
+  {
+   "lead": "frozen_or_dropout",
+   "p": 0.9995,
+   "prior_p": 0.9553,
+   "truth": "no_fault",
+   "eligible": true,
+   "block": 16,
+   "split": "test",
+   "type": "hn_comms_maintenance"
+  },
+  {
+   "lead": "frozen_or_dropout",
+   "p": 0.9944,
+   "prior_p": 0.935,
+   "truth": "no_fault",
+   "eligible": true,
+   "block": 19,
+   "split": "val",
+   "type": "hn_comms_maintenance"
+  },
+  {
+   "lead": "frozen_or_dropout",
+   "p": 0.9998,
+   "prior_p": 0.9794,
+   "truth": "no_fault",
+   "eligible": true,
+   "block": 24,
+   "split": "val",
+   "type": "hn_comms_maintenance"
   }
  ],
  "note": "held-out = the detector's val and test blocks; likelihoods re-counted leaving the event's block out; evidence = the two checks ranked best by value of information (laws and hard rules not replayed: see the design's ruling)"
