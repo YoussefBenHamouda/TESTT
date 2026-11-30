@@ -211,6 +211,10 @@ class FeederService:
         add("neighbour_pv_consistency", [f"{need_n} PV neighbours", "daylight (checked at run time)"],
             [] if len(pv) >= need_n else [f"{need_n} PV neighbours"])
         for cid in LOCAL_CHECKS:
+            if cid == "check_meter_agreement":          # v4: only where the house has a second, check meter
+                has = not self.store_mode and "meter2" in self.data.frame(asset_id).columns
+                add(cid, ["a second meter at the house"], [] if has else ["a second meter at the house"])
+                continue
             add(cid, ["the house's own three-phase meter"], [])
         return c.CheckCapabilities(asset_id=asset_id, topology_snapshot_id=snapshot,
                                    calibration_version=self.calib["version"], checks=rows)

@@ -60,3 +60,13 @@ def test_no_second_meter_cannot_be_evaluated():
     w = pd.DataFrame({"p": [500.0] * 8}, index=T)
     c2 = SimpleNamespace(w=lambda: w, b=lambda: w, params=PARAMS)
     assert stat_check_meter(c2) is None
+
+
+def test_the_check_is_offered_only_where_the_house_has_a_second_meter(tmp_path):
+    from energymind_services.data.feeder_data import FeederData
+    from energymind_services.feeder.calibrate import load_current
+    from energymind_services.feeder.service import FeederService
+    from energymind_services.settings import load_dataset_config
+    svc = FeederService(FeederData.load(load_dataset_config()), load_current(), tmp_path)   # the default source: none
+    row = next(x for x in svc.capabilities("house_01").checks if x.check_id == "check_meter_agreement")
+    assert not row.runnable and row.missing == ["a second meter at the house"]
