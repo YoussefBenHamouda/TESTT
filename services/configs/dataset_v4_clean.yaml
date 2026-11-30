@@ -1,0 +1,9 @@
+# The v4 houses before injection (Cleandt/_baseline_measured_with_battery): the same simulation with its own meter
+# noise draw, the view the law tolerances are learned on. v4 ships no clean transformer meter: the measured one is used
+# (v4_setup copies it), whose injected boundary events stay in; the house readings are clean. Never served to the
+# agent's checks as measurements of the live feeder.
+extends: dataset_v4.yaml
+name: dataset-v4-clean
+layout:
+  measured_dir: 3_clean_data_without_anomalies/houses
+  boundary_file: 3_clean_data_without_anomalies/transformer.csv
