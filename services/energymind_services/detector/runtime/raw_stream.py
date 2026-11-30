@@ -45,16 +45,23 @@ def _naive(df: pd.DataFrame) -> pd.DataFrame:
     return out.rename_axis("timestamp").reset_index()
 
 
-class _Bundle:
-    """The teammate's modules, loaded once from their folder."""
+V3_MODULES = {"features": "energymind_features", "explain": "explain", "predict": "predict"}
 
-    def __init__(self, folder: Path):
+
+class _Bundle:
+    """The teammate's modules, loaded once from their folder. `modules` names them (v3's names by default; the v4
+    bundle's are prefixed v4_ so both bundles can be loaded in one process). A features module that sets NEEDS_REFS
+    takes the house's reference readings (v4: the check meter and roof sensor)."""
+
+    def __init__(self, folder: Path, modules: dict | None = None):
+        import importlib
         if str(folder) not in sys.path:
             sys.path.insert(0, str(folder))
-        import energymind_features
-        import explain
-        import predict
-        self.features_mod, self.explain_mod, self.predict_mod = energymind_features, explain, predict
+        names = {**V3_MODULES, **(modules or {})}
+        self.features_mod, self.explain_mod, self.predict_mod = (importlib.import_module(names[k])
+                                                                 for k in ("features", "explain", "predict"))
+        predict = self.predict_mod
+        self.needs_refs = bool(getattr(self.features_mod, "NEEDS_REFS", False))
         self.detector = predict.Detector()
         self.cfg = predict.CFG
         self.labels: list[str] = list(predict.LABELS)
@@ -72,6 +79,7 @@ class RawStreamSource:
             raise ValueError("raw_stream needs the transformer meter: the dataset config declares no layout.boundary_file")
         self._trafo = _naive(read_timed_csv(Path(measured.root) / rel, cfg, measured.opened_files))
         self._houses: dict[str, pd.DataFrame] = {}
+        self._refs: dict[str, pd.DataFrame] = {}
         self.report: list[str] = []
 
     def nodes(self) -> list[str]:
@@ -91,6 +99,18 @@ class RawStreamSource:
             self._houses[node] = _naive(raw)
         return self._houses[node]
 
+    def _references(self, node: str, window: pd.DataFrame) -> pd.DataFrame:
+        """The house's reference readings on the window's own timestamps (a missing step is NaN, never shifted)."""
+        if node not in self._refs:
+            cfg = self.measured.cfg
+            rel = cfg["layout"].get("references_dir")
+            if not rel:
+                raise ValueError("this detector needs reference readings: the dataset config declares no "
+                                 "layout.references_dir")
+            self._refs[node] = _naive(read_timed_csv(Path(self.measured.root) / rel / f"{node}.csv", cfg,
+                                                     self.measured.opened_files))
+        return align_transformer(window, self._refs[node])
+
     def _one(self, node: str, a: pd.Timestamp, b: pd.Timestamp) -> pd.DataFrame | None:
         house = self._house(node)
         t = house["timestamp"].to_numpy()
@@ -102,8 +122,9 @@ class RawStreamSource:
                                f"({i} of {self.history} steps): not scored")
             return None
         window = house.iloc[i - self.history:j].reset_index(drop=True)
+        kw = {"refs": self._references(node, window)} if self.b.needs_refs else {}
         F = self.b.features_mod.build_single_house_features(window, align_transformer(window, self._trafo), node,
-                                                            pv_kwp=self.pv_kwp.get(node))
+                                                            pv_kwp=self.pv_kwp.get(node), **kw)
         F = F.iloc[self.history:].reset_index(drop=True)
         return self._score(F)
 
@@ -144,7 +165,7 @@ class V3Plugin:
         self.manifest, self.tz, self.b, self.folder = manifest, tz, bundle, bundle.folder
         self.margin, self.pv_houses = margin, pv_houses
         self.constant_run_id: str | None = manifest.get("constant_model_run_id")
-        self.model_version = f"xgb-v3-{bundle.cfg.get('framework_version', 'unknown')}"
+        self.model_version = f"{manifest.get('model_version_prefix', 'xgb-v3')}-{bundle.cfg.get('framework_version', 'unknown')}"
         self.feature_columns: list[str] = []
         self.node_col, self.time_col = "house_id", "timestamp"
         self._lime = None
@@ -216,7 +237,7 @@ def open_raw_stream(manifest: dict, dcfg: dict, folder: Path):
     mode = manifest.get("leakage_gate", "refuse")
     gate = None if mode == "skip" else check_gate(folder, mode)
     measured = FeederData.load(dcfg)
-    bundle = _Bundle(folder)
+    bundle = _Bundle(folder, manifest.get("modules"))
     inv = measured.inventory
     pv_kwp = {str(r.house_id): float(r.pv_kwp) for r in inv.itertuples() if bool(r.has_pv) and float(r.pv_kwp) > 0}
     plugin = V3Plugin(manifest, dcfg["grid"]["timezone"], bundle, margin=float(manifest["unresolved_margin"]),

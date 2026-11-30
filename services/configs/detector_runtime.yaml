@@ -1,11 +1,14 @@
-# The detector runtime (spec 4.2, v3 spec 5.3): the ML teammate's v3 detector folder run as a plugin over RAW readings
-# of the measurement source, and the stream to the agent. A new delivery of their folder is a change here, never in
-# code. The old LightGBM hand-over and its feature table: detector_runtime_lgbm.yaml (test fixture).
-name: detector-runtime-v3
+# The detector runtime (spec 4.2, v4 plan Task 2): the ML teammate's v4 detector (improve_xgb final model, exported
+# by `python -m energymind_services.detector.v4_export`) run as a plugin over RAW readings of the measurement source
+# (dataset_v4.yaml, with the reference readings), and the stream to the agent. A new delivery of their folder is a
+# change here, never in code. The v3 detector: detector_runtime_v3.yaml; the old LightGBM: detector_runtime_lgbm.yaml.
+name: detector-runtime-v4
 plugin:
   kind: raw_stream
-  dir: ../detector/bundle                      # EMS_DETECTOR_DIR overrides
-  history_steps: 2688                          # the teammate's MIN_HISTORY_STEPS (28 days of 15-min steps)
+  dir: ../detector/bundle_v4                   # EMS_DETECTOR_DIR overrides
+  modules: {features: v4_features, explain: v4_explain, predict: v4_predict}
+  model_version_prefix: xgb-v4
+  history_steps: 2688                          # the teammate's MIN_HISTORY_STEPS (28 days; they ask for at least 21)
   unresolved_margin: 0.15                      # both families' probabilities within 15 % of each other -> unresolved
   constant_model_run_id: run-1                 # minted per run by the stream (RunIdentity)
   leakage_gate: refuse                         # refuse | warn (Task 5)

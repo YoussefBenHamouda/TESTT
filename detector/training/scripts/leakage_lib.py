@@ -23,8 +23,18 @@ EXPECTED = {
     "sustained_undervoltage": ("transformer_U", "U_"),
     # an overloaded transformer lowers every voltage; the overload load is UNMETERED (illegal connections), so it
     # appears as transformer power that no meter explains (monitored-group power, energy-balance gap)
-    "transformer_overload": ("transformer_", "trafo_", "U_", "group_P", "rest_of_group"),
+    "transformer_overload": ("transformer_", "trafo_", "U_", "group_P", "rest_of_group",
+                             "dur_run_load", "dur_epi_load", "dur_ext_load"),
 }
+# sypen, v4 (2026-11-30): the improve_xgb duration features (dur_*) count how long the SAME signals stay out of norm
+# (house voltage hU, transformer voltage tU, transformer loading): expected wherever those signals are
+EXPECTED["localized_grid_outage"] += ("dur_run_hU", "dur_epi_hU", "dur_ext_hU")
+EXPECTED["sustained_undervoltage"] += ("dur_run_tU", "dur_epi_tU", "dur_ext_tU", "dur_run_hU", "dur_epi_hU",
+                                       "dur_ext_hU")
+# v4 injects a battery charge failure as PV the hybrid inverter no longer harvests (its causes: MPPT charge-controller
+# fault, BMS charge block with no export), so the PV measured against the roof sensor's expected PV (ref_pv_*) shows
+# it by definition. A house that exports its surplus would not: a dataset assumption, stated in the README.
+EXPECTED["battery_charge_failure"] = ("ref_pv_", "charge_", "curtail_")
 MIN_COVERAGE = 0.5      # a feature defined for fewer positives than this cannot leak much: reported as 'low coverage'
 
 

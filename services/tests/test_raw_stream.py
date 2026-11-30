@@ -22,7 +22,7 @@ STEP = pd.Timedelta(minutes=15)
 def v3():
     pytest.importorskip("xgboost")
     from energymind_services.detector.runtime.open import open_runtime
-    plugin, source = open_runtime(load_yaml("detector_runtime.yaml"), load_dataset_config(V3CFG))
+    plugin, source = open_runtime(load_yaml("detector_runtime_v3.yaml"), load_dataset_config(V3CFG))
     return plugin, source
 
 
@@ -70,6 +70,7 @@ def test_one_verdict_per_row_and_valid_shap_artifacts(v3):
 @needs_v3
 def test_dry_run_over_one_test_day_posts_valid_verdicts(tmp_path, monkeypatch):
     monkeypatch.setenv("EMS_DATASET_CONFIG", V3CFG)
+    monkeypatch.setenv("EMS_DETECTOR_RUNTIME", "detector_runtime_v3.yaml")
     load_dataset_config.cache_clear()
     from energymind_services.detector.runtime.__main__ import main
     try:

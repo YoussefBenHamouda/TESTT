@@ -43,8 +43,9 @@ def run(cfg: dict, rt: dict) -> dict:
     feats = []
     for node in source.nodes():
         house = source._house(node)
+        kw = {"refs": source._references(node, house)} if b.needs_refs else {}
         F = b.features_mod.build_single_house_features(house, align_transformer(house, source._trafo), node,
-                                                        pv_kwp=source.pv_kwp.get(node))
+                                                        pv_kwp=source.pv_kwp.get(node), **kw)
         feats.append(F)
     F = pd.concat(feats, ignore_index=True)
     Y = validation_labels(cfg)
