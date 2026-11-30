@@ -3,6 +3,7 @@
 # Set up once with `python -m energymind_services.data.v3_setup --from <dataset dir>` (copies into services/data/v3).
 extends: dataset.yaml
 name: dataset-v3
+detector_runtime: detector_runtime_v3.yaml   # the v3 detector (configs/detector_runtime.yaml runs v4's)
 source:
   kaggle: null              # the published link is an open question for the user (spec section 8)
   url: null

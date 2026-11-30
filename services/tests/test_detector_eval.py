@@ -7,6 +7,8 @@ import pytest
 
 from energymind_services.benchmark.detector_eval import score_steps
 
+STEP = pd.Timedelta(minutes=15)
+
 T = pd.date_range("2018-02-12", periods=96, freq="15min")
 
 
@@ -40,3 +42,23 @@ def test_disabled_types_are_named_not_scored_as_zero():
     assert s["macro_f1"] == pytest.approx(s["per_type"]["meter_frozen"]["f1"])
     # the teammate's convention: every type of the model, a disabled one counting 0
     assert s["macro_f1_all_types"] == pytest.approx(s["per_type"]["meter_frozen"]["f1"] / 2)
+
+
+def test_a_hard_negative_counts_as_alarmed_only_on_its_own_house_and_window():
+    from energymind_services.benchmark.detector_eval import score_hard_negatives
+    t = pd.Timestamp("2018-02-12 10:00")
+    pred = pd.DataFrame({"timestamp": [t, t + STEP, t, t + 4 * STEP],
+                         "house_id": ["house_01", "house_01", "house_02", "house_03"],
+                         "anomalies": ["normal", "meter_frozen", "meter_drift", "meter_noise"]})
+    hn = pd.DataFrame({"label": ["hn_cloud_passage", "hn_cloud_passage", "hn_meter_exchange"],
+                       "houses": ["house_01", "house_03", "house_04"],
+                       "start": [str(t)] * 3, "end": [str(t + 2 * STEP)] * 3})
+    out = score_hard_negatives(pred, hn)
+    assert out["windows"] == 3 and out["alarmed"] == 1
+    assert out["per_kind"]["hn_cloud_passage"] == {"windows": 2, "alarmed": 1, "types": {"meter_frozen": 1}}
+
+
+def test_the_report_file_is_named_after_the_dataset():
+    from energymind_services.benchmark.detector_eval import out_path
+    assert out_path({"name": "dataset-v4"}).name == "v4_test.json"
+    assert out_path({"name": "dataset-v3"}).name == "v3_test.json"

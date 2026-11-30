@@ -1,10 +1,10 @@
 # EnergyMind: start the whole platform in one step.
-#   powershell -ExecutionPolicy Bypass -File scripts\up.ps1 [-DatasetDir C:\path\to\energymind_v3_dataset]
+#   powershell -ExecutionPolicy Bypass -File scripts\up.ps1 [-DatasetDir C:\path\to\dtstfinal\data] [-CleanDir C:\path\to\Cleandt\_baseline_measured_with_battery]
 #
 # Needs Python 3.14 and Docker Desktop running. Asks for your Groq API key once (stored in .env, never printed).
-# First run: installs the packages, copies the v3 dataset into services\data\v3 and learns this site's calibration
+# First run: installs the packages, lays the v4 dataset out in services\data\v4 and learns this site's calibration
 # (about 10 minutes); later runs start in about a minute. Opens http://127.0.0.1:8000/platform when it is ready.
-param([string]$DatasetDir = $env:EM_V3_DATASET)
+param([string]$DatasetDir = $env:EM_V4_DATASET, [string]$CleanDir = $env:EM_V4_CLEAN)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
@@ -35,25 +35,26 @@ try {
         }
     }
 
-    # the dataset (git-ignored): copied once from the v3 dataset folder
-    if (-not (Test-Path "services\data\v3\house_inventory.csv")) {
-        if (-not $DatasetDir) { $DatasetDir = Read-Host "3/6 path to the energymind_v3_dataset folder" }
-        Write-Host "3/6 setting up the v3 dataset"
+    # the dataset (git-ignored): laid out once from the teammate's v4 folders (dtstfinal\data and Cleandt)
+    if (-not (Test-Path "services\data\v4\house_inventory.csv")) {
+        if (-not $DatasetDir) { $DatasetDir = Read-Host "3/6 path to the v4 data folder (dtstfinal\data)" }
+        if (-not $CleanDir) { $CleanDir = Read-Host "3/6 path to the clean houses (Cleandt\_baseline_measured_with_battery)" }
+        Write-Host "3/6 setting up the v4 dataset"
         Push-Location services
         try {
-            & $py -m energymind_services.data.v3_setup --from $DatasetDir
-            if ($LASTEXITCODE -ne 0) { throw "setting up the v3 dataset failed (see above)" }
+            & $py -m energymind_services.data.v4_setup --from $DatasetDir --clean $CleanDir
+            if ($LASTEXITCODE -ne 0) { throw "setting up the v4 dataset failed (see above)" }
         } finally { Pop-Location }
-    } else { Write-Host "3/6 dataset: in services\data\v3" }
+    } else { Write-Host "3/6 dataset: in services\data\v4" }
 
     # this site's calibration (git-ignored): learned once on the clean history
-    if (-not (Test-Path "services\data\work\calibration-v3\laws.json")) {
+    if (-not (Test-Path "services\data\work\calibration-v4\laws.json")) {
         Write-Host "4/6 learning this site's law tolerances and check thresholds on clean data (about 10 minutes, once)"
         Push-Location services
         try {
-            $env:EMS_DATASET_CONFIG = "configs/dataset_v3_clean.yaml"
+            $env:EMS_DATASET_CONFIG = "configs/dataset_v4_clean.yaml"
             & $py -m energymind_services.lawdata.calibrate --from 2018-01-01T00:00+01:00 --to 2018-08-07T00:00+01:00 `
-                --out data/work/calibration-v3/laws.json
+                --out data/work/calibration-v4/laws.json
             if ($LASTEXITCODE -ne 0) { throw "learning the law tolerances failed (see above)" }
             & $py -m energymind_services.feeder.calibrate
             if ($LASTEXITCODE -ne 0) { throw "learning the check thresholds failed (see above)" }

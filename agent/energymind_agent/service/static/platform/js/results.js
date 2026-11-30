@@ -9,13 +9,27 @@ const n = (x) => (x == null ? "not measured" : esc(x));
 const share = (x) => (x == null ? "not measured" : pct(x));
 const day = (s) => { const d = new Date(String(s || "").slice(0, 10)); return isNaN(d) ? esc(s || "") : d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); };
 
-// Our detector, measured by our scripts on the test blocks (results/detector/v3_test.json), beside the scores
-// reported when it was trained.
+// Our detector, measured by our scripts on the test blocks (results/detector/v4_test.json), beside the scores
+// reported when it was trained (v4: on the validation blocks).
 const num = (x, d = 2) => (x == null ? "not measured" : Number(x).toFixed(d));
+function hardNegatives(h) {
+  if (!h || !h.windows) return "";
+  const kinds = Object.entries(h.per_kind || {}).sort((a, b) => b[1].windows - a[1].windows);
+  return `<h2 style="margin-top:24px">Normal events made to look like faults</h2>
+      <p>The test blocks also hold ${esc(h.windows)} normal events built to fool a detector: a cloud passing, a meter
+        exchanged, a family away on holiday, a heavy load day. They are not faults. The detector raised an alarm on
+        ${esc(h.alarmed)} of them (${pct(h.alarmed_share)}). Each one would reach the agent, which checks it against the
+        physics before anything can happen.</p>
+      <table class="compare"><thead><tr><th scope="col">Normal event</th><th scope="col">Windows</th>
+        <th scope="col">Raised an alarm</th></tr></thead>
+        <tbody>${kinds.map(([k, v]) => `<tr><th scope="row">${esc(k.replace(/^hn_/, "").replaceAll("_", " "))}</th>
+          <td class="num">${esc(v.windows)}</td><td class="num">${esc(v.alarmed)}</td></tr>`).join("")}</tbody></table>`;
+}
 function detectorSection(d) {
   if (!d) return `<section class="sheet"><h2>The detector</h2><p class="note">Not measured yet: run
-    services benchmark.detector_eval on the v3 test blocks.</p></section>`;
+    services benchmark.detector_eval on the test blocks.</p></section>`;
   const t = d.training_report || {}, det = d.detect || {};
+  const reportedOn = t.on ? "Measured on validation while tuning" : "Reported at training";
   const rows = [
     ["Macro F1, every type of the model (a disabled type counts 0)", d.macro_f1_all_types, t.macro_f1],
     ["Macro F1, over the types the model detects", d.macro_f1, null],
@@ -28,10 +42,11 @@ function detectorSection(d) {
   return `<section class="sheet">
       <h2>The detector, on data it never trained on ${marker(1)}</h2>
       <p>Our detector, run by the platform's own streaming runtime, scored every 15-minute step of
-        v3's test blocks (${esc((d.blocks || []).join(", "))}) on ${esc(d.houses)} houses. The labels were opened only
-        afterwards. The scores reported when the model was trained sit beside the ones we measured.</p>
+        the test blocks (${esc((d.blocks || []).join(", "))}) on ${esc(d.houses)} houses. The labels were opened only
+        afterwards. ${t.on ? "The scores measured on the validation blocks while the model was tuned"
+          : "The scores reported when the model was trained"} sit beside the ones we measured.</p>
       <table class="compare"><thead><tr><th scope="col">Measure</th><th scope="col">Our measurement</th>
-        <th scope="col">Reported at training</th></tr></thead>
+        <th scope="col">${esc(reportedOn)}</th></tr></thead>
         <tbody>${rows.map(([k, a, b]) => `<tr><th scope="row">${esc(k)}</th><td class="num">${num(a, 3)}</td>
           <td class="num">${num(b, 3)}</td></tr>`).join("")}</tbody></table>
       <h2 style="margin-top:24px">By anomaly type</h2>
@@ -42,6 +57,7 @@ function detectorSection(d) {
           : `<tr><th scope="row">${esc(k.replaceAll("_", " "))}</th><td class="num">${esc(v.events)}</td>
              <td class="num">${esc(v.events_found)}</td><td class="num">${num(v.precision)}</td>
              <td class="num">${num(v.recall)}</td></tr>`).join("")}</tbody></table>
+      ${hardNegatives(d.hard_negatives)}
       <p class="note">${esc(d.note || "")} Events found counts each event once per house it touched; the training
         report counts events differently, and runs of alarm steps are split differently for false alarms.</p>
     </section>`;

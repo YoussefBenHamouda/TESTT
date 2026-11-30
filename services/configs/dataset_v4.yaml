@@ -6,6 +6,7 @@
 # (copies into services/data/v4), so every reader of v3 reads it unchanged. It states only what differs from v3.
 extends: dataset_v3.yaml
 name: dataset-v4
+detector_runtime: detector_runtime.yaml       # the v4 detector (the teammate's improve_xgb final model)
 source:
   teammate_commit: null       # delivered as a folder (dtstfinal), not a commit
 layout:

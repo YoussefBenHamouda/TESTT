@@ -91,6 +91,26 @@ def house_ids() -> list[str]:
     return ids
 
 
+_PATHS = ("from energymind_services.settings import calibration_dir, load_dataset_config; "
+          "from energymind_services.detector.runtime.open import bundle_folder, runtime_config; "
+          "c = load_dataset_config(); print(calibration_dir(c)); print(bundle_folder(runtime_config()['plugin']) / "
+          "'leakage_audit.json'); print(c['name'].removeprefix('dataset-'))")
+
+
+def source_paths() -> tuple[str, str, str]:
+    """(calibration dir, detector leakage audit, detector test report) of the source the services serve, through the
+    services' own loaders (a v4 stack reads calibration-v4, the v4 bundle's audit and v4_test.json; a v3 stack v3's),
+    never a path of its own."""
+    env = {**os.environ}
+    if os.environ.get("EM_STACK_DATASET_CONFIG"):
+        env["EMS_DATASET_CONFIG"] = os.environ["EM_STACK_DATASET_CONFIG"]
+    out = subprocess.run([str(SPY), "-c", _PATHS], cwd=SERVICES, env=env, capture_output=True, text=True, timeout=60)
+    lines = out.stdout.strip().splitlines()
+    if out.returncode != 0 or len(lines) != 3:
+        raise SystemExit(f"cannot read the source's calibration and detector paths: {out.stderr.strip()[-300:]}")
+    return lines[0], lines[1], str(ROOT / "results" / "detector" / f"{lines[2]}_test.json")
+
+
 def watch_env() -> dict[str, str]:
     """EM_WATCH_ENABLED=1 in the environment of this script turns the agent's watch on; the nodes are the dataset's houses."""
     if os.environ.get("EM_WATCH_ENABLED") != "1":
@@ -114,6 +134,7 @@ def env_for(s: dict[str, str], p: dict[str, int], state: Path) -> dict[str, dict
     k = knowledge_env()
     neo4j = {x: k[x] for x in ("NEO4J_URI", "NEO4J_USER", "NEO4J_PASSWORD") if x in k} if "NEO4J_PASSWORD" in k else {}
     graph_urls = {"EM_NODE_CONTEXT_URL": url["graph"]} if neo4j else {}      # node context + explorer from Neo4j
+    calib_dir, audit_file, detector_results = source_paths()
     return {
         "graph": {**svc, **neo4j},
         "feeder": {**svc, "EMS_STATE_DIR": str(state / "feeder"), **http_store},
@@ -136,13 +157,13 @@ def env_for(s: dict[str, str], p: dict[str, int], state: Path) -> dict[str, dict
                   "EM_APPROVALS_API_KEY": s["APPROVALS_KEY"], "EM_OPS_API_KEY": s["OPS_KEY"],
                   "EM_FEEDER_URL": url["feeder"], "EM_CASES_URL": url["cases"], "EM_APPROVALS_URL": url["approvals"],
                   "EM_CASES_CURATION_KEY": s["CURATION_KEY"], "EM_CASES_REVIEWER_KEY": s["REVIEWER_KEY"],
-                  "EM_CALIBRATION_DIR": str(SERVICES / "data" / "work" / "calibration-v3"), "EM_DATA_DIR": str(state / "agent"),
+                  "EM_CALIBRATION_DIR": calib_dir, "EM_DATA_DIR": str(state / "agent"),
                   "EM_TESTBENCH": "true", "EM_TESTBENCH_API_KEY": s["TESTBENCH_KEY"], "EM_BENCH_URL": url["bench"],
                   "EM_BENCH_API_KEY": s["BENCH_KEY"], "EM_SERVICES_ADMIN_KEY": s["ADMIN_KEY"],
                   "EM_TESTBENCH_OPERATOR_KEY": s["OPERATOR_KEY"], "EM_OPERATOR_API_KEY": s["OPERATOR_KEY"], "EM_PORT": str(p["agent"]),
                   "EM_MAINTENANCE_INTERVAL_S": "5", "EM_REPLAY_URL": url["replay"],
                   "EM_REPLAY_ADMIN_KEY": s["ADMIN_KEY"], **graph_urls, **watch_env(),
-                  "EM_DETECTOR_AUDIT": str(ROOT / "detector" / "bundle" / "leakage_audit.json"),
+                  "EM_DETECTOR_AUDIT": audit_file, "EM_DETECTOR_RESULTS": detector_results,
                   # the recorded demo run, when it seeded this store: the footer says so, with its date
                   **({"EM_DEMO_RECORDED": (state / "RECORDED").read_text(encoding="utf-8").strip()}
                      if (state / "RECORDED").exists() else {}), **no_model_env()},
@@ -249,7 +270,7 @@ def main() -> None:
         print(f"secrets written to {STACK_ENV}")
         return
     if "--platform" in sys.argv:
-        os.environ.setdefault("EM_STACK_DATASET_CONFIG", "configs/dataset_v3.yaml")
+        os.environ.setdefault("EM_STACK_DATASET_CONFIG", "configs/dataset_v4.yaml")
         os.environ.setdefault("EM_LLM_ENABLED", "true")
         if seed_demo_store(AGENT / "data" / "stack"):
             print(f"no history yet: the recorded demo run ({DEMO_STORE}) was copied in")

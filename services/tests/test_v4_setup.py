@@ -95,3 +95,16 @@ def test_the_v4_configs_never_read_labels_and_extend_v3():
     assert any("2_labels" in p for p in v4["never_read"])
     assert clean["layout"]["measured_dir"] == "3_clean_data_without_anomalies/houses"
     assert v4["layout"]["references_dir"] == "references"
+
+
+def test_each_source_names_its_own_detector(monkeypatch):
+    from energymind_services.detector.runtime.open import runtime_config
+    monkeypatch.delenv("EMS_DETECTOR_RUNTIME", raising=False)
+    for cfg, bundle in (("dataset_v3.yaml", "detector/bundle"), ("dataset_v4.yaml", "detector/bundle_v4"),
+                        ("dataset_v4_clean.yaml", "detector/bundle_v4")):
+        monkeypatch.setenv("EMS_DATASET_CONFIG", str(CONFIGS / cfg))
+        load_dataset_config.cache_clear()
+        try:
+            assert runtime_config()["plugin"]["dir"].endswith(bundle), cfg
+        finally:
+            load_dataset_config.cache_clear()

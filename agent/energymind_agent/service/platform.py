@@ -389,8 +389,9 @@ def build_router(engine, store, audit, settings, require, ports, cfg_path: str |
     def results():
         from ..infra.paths import RESULTS_DIR
         path = Path(os.environ.get("EM_AGENT_RESULTS") or RESULTS_DIR / "ml_impact_agent.json")
-        # the detector measured by our scripts on v3's test blocks (services benchmark.detector_eval)
-        det = Path(os.environ.get("EM_DETECTOR_RESULTS") or RESULTS_DIR.parent / "detector" / "v3_test.json")
+        # the detector measured by our scripts on the test blocks (services benchmark.detector_eval): the stack's
+        # source (run_stack sets EM_DETECTOR_RESULTS), else v4's
+        det = Path(os.environ.get("EM_DETECTOR_RESULTS") or RESULTS_DIR.parent / "detector" / "v4_test.json")
         detector = json.loads(det.read_text(encoding="utf-8")) if det.exists() else None
         # what running the agent costs, measured from its audit (services benchmark.running_cost)
         rc = Path(os.environ.get("EM_RUNNING_COST") or RESULTS_DIR / "running_cost.json")

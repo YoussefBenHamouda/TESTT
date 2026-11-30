@@ -109,8 +109,8 @@ def _http_inspector(settings: dict) -> Inspector:
     def labels():
         if "labels" not in cache:
             from ..benchmark.v3_labels import v3_events          # R10: the one service allowed to open them
-            from ..settings import CONFIGS, load_dataset_config
-            cache["labels"] = v3_events(load_dataset_config(str(CONFIGS / "dataset_v3.yaml")), None)
+            from ..settings import load_dataset_config
+            cache["labels"] = v3_events(load_dataset_config(), None)     # the source the stack serves (v3 or v4)
         return cache["labels"]
 
     return Inspector(

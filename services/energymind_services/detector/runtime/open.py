@@ -15,9 +15,11 @@ def bundle_folder(manifest: dict) -> Path:
 
 
 def runtime_config() -> dict:
-    """configs/detector_runtime.yaml, or the file EMS_DETECTOR_RUNTIME names (e.g. the LightGBM fixture)."""
-    from ...settings import load_yaml
-    return load_yaml(os.environ.get("EMS_DETECTOR_RUNTIME") or "detector_runtime.yaml")
+    """The file EMS_DETECTOR_RUNTIME names (e.g. the LightGBM fixture), else the one the dataset config names
+    (`detector_runtime`: v3's data runs the v3 detector), else configs/detector_runtime.yaml (the v4 detector)."""
+    from ...settings import load_dataset_config, load_yaml
+    return load_yaml(os.environ.get("EMS_DETECTOR_RUNTIME") or load_dataset_config().get("detector_runtime")
+                     or "detector_runtime.yaml")
 
 
 def open_runtime(rt: dict, dcfg: dict):

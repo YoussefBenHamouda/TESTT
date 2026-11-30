@@ -102,3 +102,11 @@ def test_the_stack_runs_the_simulated_inspector_with_its_own_key(stack, tmp_path
     assert envs["agent"]["EM_INSPECTOR_API_KEY"] == "s-INSPECTOR_KEY"
     assert envs["agent"]["EM_INSPECTION_URL"].endswith(str(stack.ports()["inspection"]))
     assert "INSPECTOR_KEY" not in str({k: v for k, v in envs["replay"].items() if "INSPECTOR" in k})
+
+
+def test_a_v4_stack_reads_the_v4_calibration_and_detector_audit(stack, tmp_path, monkeypatch):
+    monkeypatch.setenv("EM_STACK_DATASET_CONFIG", "configs/dataset_v4.yaml")
+    monkeypatch.delenv("EMS_DETECTOR_DIR", raising=False)
+    env = _env(stack, tmp_path)
+    assert Path(env["EM_CALIBRATION_DIR"]).name == "calibration-v4"
+    assert Path(env["EM_DETECTOR_AUDIT"]).parent.name == "bundle_v4"

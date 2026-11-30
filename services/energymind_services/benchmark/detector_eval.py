@@ -1,14 +1,17 @@
-"""The v3 detector measured by OUR code on v3's test blocks (v3 spec 5.5, G4).
+"""The detector measured by OUR code on the dataset's test blocks (v3 spec 5.5, G4; v4 plan Task 4).
 
-    set EMS_DATASET_CONFIG=configs\\dataset_v3.yaml
-    python -m energymind_services.benchmark.detector_eval        # -> results/detector/v3_test.json
+    set EMS_DATASET_CONFIG=configs\\dataset_v4.yaml
+    python -m energymind_services.benchmark.detector_eval        # -> results/detector/v4_test.json
+    (v3: dataset_v3.yaml with EMS_DETECTOR_RUNTIME=detector_runtime_v3.yaml -> v3_test.json)
 
 1. Predict: the runtime's own raw_stream source scores every step of the test blocks for every house (28 days of
    history before each block), exactly what the live platform runs. No label is open yet.
 2. Score: only then the test labels decide. Per type: step precision / recall / F1 and events found (an event is
    found when one of its steps on its house has its type active). Detection: any anomaly per step. A false alarm is a
    run of consecutive alarm steps on a house with no labelled step in it, per house-day. Types the model disables are
-   named, never scored as 0. The scores reported at training are shown beside ours.
+   named, never scored as 0. The scores reported at training are shown beside ours (v4 reports validation scores).
+3. Hard negatives (v4): normal events made to look like faults (2_labels/hard_negatives.csv). One raised an alarm
+   when any step of its window on its house was flagged.
 """
 from __future__ import annotations
 
@@ -21,7 +24,31 @@ import pandas as pd
 from ..detector.runtime.open import bundle_folder, runtime_config
 from ..settings import ROOT, load_dataset_config
 
-OUT = ROOT.parent / "results" / "detector" / "v3_test.json"
+RESULTS = ROOT.parent / "results" / "detector"
+
+
+def out_path(cfg: dict) -> Path:
+    """results/detector/<v3|v4>_test.json, from the dataset's name (dataset-v4 -> v4_test.json)."""
+    return RESULTS / f"{cfg['name'].removeprefix('dataset-')}_test.json"
+
+
+def score_hard_negatives(pred: pd.DataFrame, hn: pd.DataFrame) -> dict:
+    """pred: timestamp, house_id, anomalies; hn: label, houses, start, end (exclusive), naive times. Per kind: the
+    windows, how many raised an alarm on their house, and the types raised."""
+    alarm = pred[pred["anomalies"] != "normal"]
+    per: dict = {}
+    for r in hn.itertuples():
+        a, b = pd.Timestamp(r.start), pd.Timestamp(r.end)
+        for h in str(r.houses).split(";"):
+            on = alarm[(alarm["house_id"] == h) & (alarm["timestamp"] >= a) & (alarm["timestamp"] < b)]
+            k = per.setdefault(r.label, {"windows": 0, "alarmed": 0, "types": {}})
+            k["windows"] += 1
+            if len(on):
+                k["alarmed"] += 1
+                for t in set("|".join(on["anomalies"]).split("|")):
+                    k["types"][t] = k["types"].get(t, 0) + 1
+    n, al = sum(v["windows"] for v in per.values()), sum(v["alarmed"] for v in per.values())
+    return {"windows": n, "alarmed": al, "alarmed_share": al / n if n else None, "per_kind": per}
 STEP = pd.Timedelta(minutes=15)
 
 
@@ -108,15 +135,25 @@ def main() -> None:
     pred = predict(cfg, rt, blocks)                                        # 1. predictions, no label open
     truth = read_v3_labels(cfg, splits=("labels_test.csv",))               # 2. only now the labels
     s = score_steps(pred, truth, types=list(mcfg["labels"]), disabled=list(mcfg.get("disabled_labels") or []))
+    hn_file = Path(cfg["layout"]["root_abs"]) / "2_labels" / "hard_negatives.csv"
+    if hn_file.exists():                                                   # 3. v4's hard negatives
+        hn = pd.read_csv(hn_file)
+        s["hard_negatives"] = score_hard_negatives(pred, hn[hn["split"] == "test"])
+    reported = mcfg.get("test_scores") or {"macro_f1": mcfg.get("validation_macro_f1"),
+                                           "false_alarms_per_house_day": mcfg.get("validation_false_alarms_per_house_day"),
+                                           "on": "validation blocks (the teammate has not read the test blocks)"}
     report = {"dataset": cfg["name"], "model": mcfg["model"], "blocks": [b for b, _, _ in blocks],
-              "houses": int(pred["house_id"].nunique()), **s, "training_report": mcfg.get("test_scores"),
-              "note": "computed by our scripts from the platform's own streaming runtime on v3's test blocks; labels "
+              "houses": int(pred["house_id"].nunique()), **s, "training_report": reported,
+              "note": "computed by our scripts from the platform's own streaming runtime on the test blocks; labels "
                       "opened only after every step was scored. Simulated feeder, injected anomalies: not field "
                       "performance."}
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(report, indent=1, default=str), encoding="utf-8", newline="\n")
-    print(f"macro F1 {s['macro_f1']:.3f} (training report {mcfg['test_scores']['macro_f1']}), detect P {s['detect']['precision']:.3f}"
-          f" R {s['detect']['recall']:.3f}, false alarms {s['false_alarms_per_house_day']:.3f}/house-day -> {OUT}")
+    out = out_path(cfg)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, indent=1, default=str), encoding="utf-8", newline="\n")
+    hn = s.get("hard_negatives")
+    print(f"macro F1 {s['macro_f1']:.3f} (reported {reported['macro_f1']}), detect P {s['detect']['precision']:.3f}"
+          f" R {s['detect']['recall']:.3f}, false alarms {s['false_alarms_per_house_day']:.3f}/house-day"
+          + (f", hard negatives alarmed {hn['alarmed']}/{hn['windows']}" if hn else "") + f" -> {out}")
 
 
 if __name__ == "__main__":
