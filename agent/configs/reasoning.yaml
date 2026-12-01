@@ -49,7 +49,8 @@ checks:
     channels: v
     effects:
       # v3 study (2026-11-25, law_power_v3 / check_power_v3): no longer backed, supports only: delay_or_replay, falsified_reporting, sensor_bias, sensor_drift, sensor_scale
-      upstream_moved: {supports: [grid_voltage_event], eliminates: ["group:voltage_sensor_causes"], channels: v, except: [delay_or_replay, falsified_reporting, sensor_bias, sensor_drift, sensor_scale]}
+      # v4 study (2026-12-01, check_power_v4 on the corrected clean view): seen once under a frozen meter
+      upstream_moved: {supports: [grid_voltage_event], eliminates: ["group:voltage_sensor_causes"], channels: v, except: [delay_or_replay, falsified_reporting, frozen_or_dropout, sensor_bias, sensor_drift, sensor_scale]}
       upstream_normal: {eliminates: [grid_voltage_event]}
   feeder_power_balance:
     lineage: independent
@@ -128,7 +129,8 @@ checks:
     channels: power
     effects:
       # v4 study (check_power_v4): a disagreement was never seen under an outage (95 windows): it rules one out. It was
-      # seen under real grid events (6 of 104) and on no-fault windows (62 of 1266): it rules nothing else out
+      # seen under real grid events (1 of 104), transformer overloads (3 of 169) and no-fault windows (33 of 1266): it rules
+      # nothing else out
       meters_disagree: {supports: [frozen_or_dropout, delay_or_replay, falsified_reporting, sensor_drift, sensor_bias,
                                    sensor_scale, sensor_noise], eliminates: [outage], channels: power}
       meters_agree: {supports: [demand_change, benign_new_load, benign_pv_ramp, outage, grid_voltage_event,

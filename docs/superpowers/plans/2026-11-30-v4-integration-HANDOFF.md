@@ -28,7 +28,12 @@ Branch `phase2`, all committed locally, **not pushed** (push only on the user's 
    - A NaN overlap now gives "not evaluated".
    - Docstrings, LIME background `pv_kwp`, and tests.
 
-## Next steps, in order
+## 2026-12-01: steps 1-3 done
+Tables re-imported, upstream_moved excepted, the weighing re-run (close_min 1.0: 14 closures at 0.99, 6 wrong;
+without comms maintenance still 2 of 10, so step 2's question does not change the outcome), policy, pins and README
+updated, all suites pass.
+
+## Next steps, in order (as written 2026-11-30)
 
 1. **Re-run the weighing calibration.** It was interrupted; `results/agent/belief_calibration.json` and `policy.yaml` are still from the previous tables. The new studies (`results/services/check_power_v4.json`, `law_power_v4.json`) are already re-run with the fixes, on the local calibration `calibration-161769b6318a`.
    ```

@@ -46,9 +46,9 @@ Numbered markers on the platform open each goal's card; **Guide** walks through 
   Leakage audit: 0 suspect features (the duration features and, for battery charge failures, the PV-against-roof-
   sensor ratio are expected by definition; the latter is a dataset assumption: v4 injects a charge failure as PV the
   inverter no longer harvests). `results/detector/v4_test.json`
-- **The second meter** (`check_meter_agreement`, v4 study on labelled events): it disagreed with the main meter on 15 of
-  16 definite tampering windows and 18 of 19 frozen or dropped-out ones, never under 38 outages; it also disagreed on
-  62 of 284 definite no-fault windows, so it weighs the evidence and rules out only an outage.
+- **The second meter** (`check_meter_agreement`, v4 study on labelled events): it disagreed with the main meter on 14 of
+  18 definite tampering windows and 23 of 25 frozen or dropped-out ones, never under 48 outages; it also disagreed on
+  33 of 339 definite no-fault windows, so it weighs the evidence and rules out only an outage.
   `results/services/check_power_v4.json`
 - **Agent with policy vs the Phase 1 rule** (v3, 26 November), same verdicts (5 events, free model tier): wrong automatic repairs 0 vs 1,
   true cause never ruled out, kept open in every event, backed by evidence in 67 %. `results/agent/ml_impact_agent.json`
@@ -119,12 +119,13 @@ agent is told which check would tell it the most. A frozen or dropped-out meter,
 the reversible flag when the weighed evidence reaches the measured threshold and the check/law answers raised it above
 the detector's own start; everything else goes to a person. The threshold is measured on events the detector never
 trained on (`results/agent/belief_calibration.json`). On v3 it was 0.99 (21 closures, none wrong). On v4 the replay
-includes the hard negatives, and at every threshold about 4 in 10 automatic closures would be wrong: planned comms
-maintenance reads as a dropped-out meter, a cloud passage as replayed data. So on v4 nothing closes on the weighing
+includes the hard negatives, and at every threshold about 4 in 10 automatic closures would be wrong (14 at 0.99, 6
+wrong): planned comms maintenance reads as a dropped-out meter, a cloud passage as replayed data; even counting comms
+maintenance as a real dropout, 2 of 10 would be wrong. So on v4 nothing closes on the weighing
 alone (close_min 1.0): the estimate is shown and a person decides. A check that confirms the model's suspect still
 closes a meter fault with the reversible flag. Every rule that rules a cause out was re-audited on v4's labelled
 events: `not_frozen` no longer rules a frozen meter out (seen 21 times under one), and the second meter's disagreement
-now rules an outage out.
+now rules an outage out; `neighbours_moved` and `upstream_moved` no longer rule a frozen meter out.
 
 ### Inspiration (for the pitch)
 

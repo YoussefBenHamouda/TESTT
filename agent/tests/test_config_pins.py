@@ -10,8 +10,8 @@ def test_reasoning_version_is_the_pre_reorganisation_pin():
     # 2026-11-25: eliminations the v3 studies do not back moved to `except` (supports only, ADR-6)
     # 2026-11-27: model_leads (the model's suspect and the check that tests it, design 5.3)
     # 2026-11-30: v4 - check_meter_agreement; eliminations the v4 study no longer backs moved out (not_frozen,
-    # neighbours_moved on frozen_or_dropout); meters_disagree rules out an outage (ADR-6)
-    assert REASONING.version == "sha256:e6b3dd380e2068df7c6b6ce2c2f32449c89d3511435abf7e738ce34f1cd64a1e"
+    # neighbours_moved on frozen_or_dropout; 12-01: upstream_moved too); meters_disagree rules out an outage (ADR-6)
+    assert REASONING.version == "sha256:81e2798442895968ee448918ef8715f195b2562c30b34f55a7ee5d1138f95c5b"
 
 
 def test_runtime_config_version_is_the_sypen_llm_pin():

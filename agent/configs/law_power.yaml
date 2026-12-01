@@ -216,13 +216,13 @@ observed:
       delay_or_replay: 4
       frozen_or_dropout: 10
       grid_voltage_event: 4
-      none: 450
+      none: 449
       outage: 14
       sensor_bias:v: 1
       sensor_noise:p: 4
       transformer_overload: 28
     violated:
-      none: 1
+      none: 2
   L18_data_completeness:
     verified:
       battery_charge_failure: 15
@@ -244,76 +244,83 @@ observed:
       none: 31
   L4_zone_balance_p:
     verified:
-      battery_charge_failure: 13
-      battery_discharge_failure: 13
-      delay_or_replay: 16
-      falsified_reporting: 19
-      frozen_or_dropout: 17
-      grid_voltage_event: 104
-      none: 1186
-      outage: 91
-      pv_underperformance: 6
-      sensor_bias:i: 15
+      battery_charge_failure: 11
+      battery_discharge_failure: 12
+      delay_or_replay: 13
+      falsified_reporting: 11
+      frozen_or_dropout: 12
+      grid_voltage_event: 98
+      none: 827
+      outage: 76
+      pv_underperformance: 5
+      sensor_bias:i: 12
       sensor_bias:v: 14
-      sensor_drift:p: 14
-      sensor_noise:p: 21
-      transformer_overload: 141
+      sensor_drift:p: 13
+      sensor_noise:p: 19
     violated:
-      battery_charge_failure: 1
-      battery_discharge_failure: 1
-      frozen_or_dropout: 3
-      none: 50
+      battery_charge_failure: 3
+      battery_discharge_failure: 2
+      delay_or_replay: 3
+      falsified_reporting: 8
+      frozen_or_dropout: 8
+      grid_voltage_event: 6
+      none: 409
+      outage: 15
+      pv_underperformance: 1
+      sensor_bias:i: 3
       sensor_bias:v: 1
-      transformer_overload: 28
+      sensor_drift:p: 1
+      sensor_noise:p: 2
+      transformer_overload: 169
   L6_branch_kvl:
     verified:
       battery_charge_failure: 14
       battery_discharge_failure: 4
-      delay_or_replay: 3
-      falsified_reporting: 15
+      delay_or_replay: 1
+      falsified_reporting: 17
       frozen_or_dropout: 18
-      grid_voltage_event: 70
-      none: 943
+      grid_voltage_event: 82
+      none: 1045
       pv_underperformance: 6
       sensor_bias:i: 14
       sensor_bias:v: 5
       sensor_drift:p: 12
-      sensor_noise:p: 17
-      transformer_overload: 118
+      sensor_noise:p: 18
+      transformer_overload: 130
     violated:
       battery_discharge_failure: 10
-      delay_or_replay: 13
-      falsified_reporting: 4
+      delay_or_replay: 15
+      falsified_reporting: 2
       frozen_or_dropout: 2
-      grid_voltage_event: 34
-      none: 293
+      grid_voltage_event: 22
+      none: 191
       outage: 91
       sensor_bias:i: 1
       sensor_bias:v: 10
       sensor_drift:p: 2
-      sensor_noise:p: 4
-      transformer_overload: 51
+      sensor_noise:p: 3
+      transformer_overload: 39
   L7_voltage_sensitivity:
     verified:
       battery_charge_failure: 14
       battery_discharge_failure: 4
-      delay_or_replay: 4
       falsified_reporting: 19
       frozen_or_dropout: 20
       grid_voltage_event: 99
-      none: 1204
+      none: 1186
       pv_underperformance: 6
       sensor_bias:i: 15
-      sensor_bias:v: 10
+      sensor_bias:v: 4
       sensor_drift:p: 14
-      sensor_noise:p: 21
-      transformer_overload: 168
+      sensor_noise:p: 20
+      transformer_overload: 167
     violated:
-      delay_or_replay: 12
+      delay_or_replay: 16
       grid_voltage_event: 5
-      none: 19
-      sensor_bias:v: 5
-      transformer_overload: 1
+      none: 37
+      sensor_bias:v: 11
+      sensor_noise:p: 1
+      transformer_overload: 2
   L7_voltage_sensitivity:no_impedance:
     verified:
       battery_charge_failure: 1
